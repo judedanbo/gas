@@ -15,18 +15,25 @@ import {
   type SQL
 } from 'drizzle-orm'
 import { getDatabase, schema } from '../database'
-import type { ReportUploadJob, ReportUploadJobStatus } from '../database/schema/report-upload-jobs'
+import type {
+  ReportUploadJob,
+  ReportUploadJobStatus,
+  UploadJobKind
+} from '../database/schema/report-upload-jobs'
 import type { ReportOptimizationMeta } from '../database/schema/audit-reports'
 import type { CompressionPreset } from './pdfOptimizer'
+import { UPLOAD_JOB_URL_PREFIX } from './uploadJobKinds'
 import { logError } from './logger'
 
 /**
- * Persistent store for background A-G report uploads (see the schema file for
- * the rationale). This module owns the row lifecycle and the DTO shape the
- * admin API returns; the pipeline (reportUploadPipeline.ts) drives it.
+ * Persistent store for background PDF uploads — A-G reports and publications
+ * (see the schema file for the rationale). This module owns the row lifecycle
+ * and the DTO shape the admin API returns; the pipeline
+ * (reportUploadPipeline.ts) drives it.
  */
 
-export type { ReportUploadJob, ReportUploadJobStatus }
+export type { ReportUploadJob, ReportUploadJobStatus, UploadJobKind }
+export { UPLOAD_JOB_URL_PREFIX }
 
 export const ACTIVE_UPLOAD_STATUSES: readonly ReportUploadJobStatus[] = [
   'queued',
@@ -193,6 +200,7 @@ export function effectiveUploadJob(
 
 export interface ReportUploadJobDTO {
   id: string
+  kind: UploadJobKind
   status: ReportUploadJobStatus
   active: boolean
   progress: number
@@ -218,6 +226,8 @@ export interface ReportUploadJobDTO {
   interruptedAt: string | null
   reportId: number | null
   reportTitle: string | null
+  publicationId: number | null
+  publicationTitle: string | null
   user: { id: number; name: string } | null
   dismissedAt: string | null
   createdAt: string
@@ -227,6 +237,7 @@ export interface ReportUploadJobDTO {
 
 export interface UploadJobExtras {
   reportTitle?: string | null
+  publicationTitle?: string | null
   userName?: string | null
 }
 
@@ -238,6 +249,7 @@ export function toUploadJobDTO(
   const row = effectiveUploadJob(raw, now)
   return {
     id: row.id,
+    kind: row.kind,
     status: row.status,
     active: isActiveUploadStatus(row.status),
     progress: row.status === 'completed' ? 100 : row.progress,
@@ -261,6 +273,8 @@ export function toUploadJobDTO(
     interruptedAt: row.interruptedAt ? row.interruptedAt.toISOString() : null,
     reportId: row.reportId ?? null,
     reportTitle: extras.reportTitle ?? null,
+    publicationId: row.publicationId ?? null,
+    publicationTitle: extras.publicationTitle ?? null,
     user: row.userId ? { id: row.userId, name: extras.userName ?? 'Unknown' } : null,
     dismissedAt: row.dismissedAt ? row.dismissedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
@@ -273,6 +287,8 @@ export function toUploadJobDTO(
 
 export interface CreateUploadJobInput {
   userId: number | null
+  /** What the PDF is (default: an A-G report). */
+  kind?: UploadJobKind
   originalName: string
   filename: string
   fileUrl: string
@@ -291,7 +307,9 @@ export async function createUploadJob(input: CreateUploadJobInput): Promise<Repo
   const row: ReportUploadJob = {
     id: randomUUID(),
     userId: input.userId,
+    kind: input.kind ?? 'report',
     reportId: null,
+    publicationId: null,
     status: 'queued',
     progress: STAGE_PROGRESS.queued,
     phase: null,
@@ -449,10 +467,13 @@ export interface ListUploadJobsOptions {
   limit?: number
   /** Only jobs started by this user (the notification center's feed). */
   userId?: number
+  /** Only jobs of these kinds (what the caller's modules let them see). */
+  kinds?: readonly UploadJobKind[]
 }
 
 export type UploadJobListRow = ReportUploadJob & {
   reportTitle: string | null
+  publicationTitle: string | null
   userName: string | null
 }
 
@@ -472,11 +493,14 @@ export async function listUploadJobs(
     ? gt(schema.reportUploadJobs.createdAt, since)
     : and(gt(schema.reportUploadJobs.createdAt, since), isNull(schema.reportUploadJobs.dismissedAt))
 
+  if (opts.kinds && opts.kinds.length === 0) return []
+
   const visible = opts.activeOnly ? active : or(active, recentTerminal)
-  const where =
-    opts.userId === undefined
-      ? visible
-      : and(eq(schema.reportUploadJobs.userId, opts.userId), visible)
+  const where = and(
+    opts.userId === undefined ? undefined : eq(schema.reportUploadJobs.userId, opts.userId),
+    opts.kinds ? inArray(schema.reportUploadJobs.kind, [...opts.kinds]) : undefined,
+    visible
+  )
 
   const activeFirst = sql<number>`CASE WHEN ${schema.reportUploadJobs.status} IN ('queued','storing','thumbnail','optimizing') THEN 0 ELSE 1 END`
 
@@ -484,7 +508,8 @@ export async function listUploadJobs(
     .select({
       job: schema.reportUploadJobs,
       userName: schema.users.name,
-      reportTitle: schema.auditReportTranslations.title
+      reportTitle: schema.auditReportTranslations.title,
+      publicationTitle: schema.publicationTranslations.title
     })
     .from(schema.reportUploadJobs)
     .leftJoin(schema.users, eq(schema.users.id, schema.reportUploadJobs.userId))
@@ -495,6 +520,13 @@ export async function listUploadJobs(
         eq(schema.auditReportTranslations.locale, 'en')
       )
     )
+    .leftJoin(
+      schema.publicationTranslations,
+      and(
+        eq(schema.publicationTranslations.publicationId, schema.reportUploadJobs.publicationId),
+        eq(schema.publicationTranslations.locale, 'en')
+      )
+    )
     .where(where)
     .orderBy(activeFirst, desc(schema.reportUploadJobs.createdAt))
     .limit(limit)
@@ -502,26 +534,33 @@ export async function listUploadJobs(
   return rows.map((r) => ({
     ...r.job,
     reportTitle: r.reportTitle ?? null,
+    publicationTitle: r.publicationTitle ?? null,
     userName: r.userName ?? null
   }))
 }
 
 /**
- * Attach a saved report to the job that uploaded its file. Refuses when the
- * job's file is not the one the report references, so a stale uploadJobId in
- * a form can never link the wrong file. Returns the (fresh) job, or
- * undefined when nothing was linked.
+ * Attach a saved report or publication to the job that uploaded its file.
+ * Refuses when the job is of another kind, or its file is not the one the
+ * row references, so a stale uploadJobId in a form can never link the wrong
+ * file. Returns the (fresh) job, or undefined when nothing was linked.
  */
-export async function linkUploadJobToReport(
+export async function linkUploadJobToTarget(
   jobId: string,
-  reportId: number,
+  kind: UploadJobKind,
+  targetId: number,
   expectedFileUrl: string
 ): Promise<ReportUploadJob | undefined> {
   const job = await getUploadJob(jobId)
-  if (!job || job.fileUrl !== expectedFileUrl) return undefined
-  if (job.reportId !== reportId) {
-    await updateUploadJob(jobId, { reportId })
-    job.reportId = reportId
+  if (!job || job.kind !== kind || job.fileUrl !== expectedFileUrl) return undefined
+  if (kind === 'publication') {
+    if (job.publicationId !== targetId) {
+      await updateUploadJob(jobId, { publicationId: targetId })
+      job.publicationId = targetId
+    }
+  } else if (job.reportId !== targetId) {
+    await updateUploadJob(jobId, { reportId: targetId })
+    job.reportId = targetId
   }
   return job
 }
@@ -718,7 +757,7 @@ export async function finalizeExhaustedUploadJobs(now: Date = new Date()): Promi
       .where(and(eq(t.id, row.id), isNotNull(t.interruptedAt), isNull(t.runId)))
     if (affectedRows(result) === 0) continue
     finalized++
-    await applyUploadJobToReport({ ...row, ...patch, updatedAt: now })
+    await applyUploadJobToTarget({ ...row, ...patch, updatedAt: now })
   }
   return finalized
 }
@@ -737,16 +776,43 @@ export async function pruneUploadJobs(now: Date = new Date()): Promise<void> {
 }
 
 /**
- * Copy a finished job's outputs onto the report row that uses its file:
- * thumbnail (only if the report has none), the post-optimization size, and
- * the optimization snapshot (only if none was recorded yet). Targets the
- * linked report when its fileUrl still matches, else any live report that
- * references the file (create flow saved while the job ran). Idempotent —
- * both the pipeline and the create/update handlers call it, so whichever
- * side finishes second still lands the data.
+ * Copy a finished job's outputs onto the report or publication row that uses
+ * its file: thumbnail (only if the row has none), the post-optimization size
+ * and, for reports, the optimization snapshot (only if none was recorded
+ * yet). Targets the linked row when its fileUrl still matches, else any live
+ * row that references the file (create flow saved while the job ran).
+ * Idempotent — both the pipeline and the create/update handlers call it, so
+ * whichever side finishes second still lands the data.
  */
-export async function applyUploadJobToReport(job: ReportUploadJob): Promise<void> {
+export async function applyUploadJobToTarget(job: ReportUploadJob): Promise<void> {
   if (job.status !== 'completed') return
+  if (job.kind === 'publication') await applyUploadJobToPublication(job)
+  else await applyUploadJobToReport(job)
+}
+
+async function applyUploadJobToPublication(job: ReportUploadJob): Promise<void> {
+  const t = schema.publications
+  const values: Record<string, unknown> = {}
+  if (job.thumbnailUrl) {
+    values.thumbnail = sql`COALESCE(${t.thumbnail}, ${job.thumbnailUrl})`
+  }
+  if (job.finalSize) {
+    values.fileSize = String(job.finalSize)
+  }
+  if (Object.keys(values).length === 0) return
+
+  const target = job.publicationId
+    ? and(eq(t.id, job.publicationId), eq(t.fileUrl, job.fileUrl))
+    : and(eq(t.fileUrl, job.fileUrl), isNull(t.deletedAt))
+
+  try {
+    await getDatabase().update(t).set(values).where(target)
+  } catch (err) {
+    logError('reportUploadJobs', err)
+  }
+}
+
+async function applyUploadJobToReport(job: ReportUploadJob): Promise<void> {
   const db = getDatabase()
   const values: Record<string, unknown> = {}
 

@@ -62,20 +62,36 @@ const BIN = {
   gs: 'gs'
 } as const
 
-// Hard timeouts per child invocation. Tesseract can be slow on dense pages;
-// Ghostscript on a 100 MB book is the longest-tail call.
+// Hard timeouts per child invocation. The per-page tools work on one split
+// page whatever the size of the document; qpdf's split/merge and Ghostscript
+// read or write the whole file, so theirs scale with the upload limit
+// (PDF_UPLOAD_MAX_BYTES, 200 MB). Measured on synthetic 200 MB PDFs with two
+// cores, qpdf takes under a second and Ghostscript 10–40 s, a small fraction
+// of these budgets (OCR, the slow part at ~3 s a page, is per page). The
+// headroom is for the pod's CPU limit, which the optimizer shares with the
+// web server, and for PDFs that are harder than their size suggests: a
+// timeout here leaves a 200 MB file unoptimized. Ghostscript is the
+// longest-tail call.
 const TIMEOUT = {
   pdfinfo: 30_000,
   qpdfInfo: 60_000,
-  qpdfSplit: 5 * 60_000,
-  qpdfMerge: 5 * 60_000,
+  qpdfSplit: 10 * 60_000,
+  qpdfMerge: 10 * 60_000,
   pdftotext: 60_000,
   pdffonts: 30_000,
   pdfimages: 30_000,
   pdftoppm: 90_000,
   tesseract: 90_000,
-  gs: 10 * 60_000
+  gs: 20 * 60_000
 } as const
+
+/**
+ * The longest a single tool may run before it is killed. While one runs the
+ * optimizer emits no progress events, so anything that watches a job for
+ * signs of life (pdfOptimizationJobs' stall watchdog) has to wait longer
+ * than this before calling it dead.
+ */
+export const LONGEST_TOOL_TIMEOUT_MS = Math.max(...Object.values(TIMEOUT))
 
 // At most this many scanned pages OCR in parallel — Tesseract is single-thread
 // per page but CPU-hungry, so we cap to keep dev hosts responsive.
@@ -94,6 +110,16 @@ const TESSERACT_THREAD_ENV = { OMP_THREAD_LIMIT: '1' }
 // and Ghostscript never downsamples its "70 DPI" image.
 const OCR_DPI = 300
 
+// Ghostscript's memory grows with every page it reads in one run: measured at
+// about 1.5 MB per OCRed page (each carries its own copy of Tesseract's
+// font) and 0.25 MB per native page, on top of ~35 MB. A 137-page scan peaks
+// at ~250 MB; a 500-page one would need ~800 MB, more than the pod has to
+// spare beside the web server (1Gi between them), and an OOM kill takes every
+// in-flight upload with it. So a long document is compressed in runs of at
+// most this many pages (~270 MB at worst) and the results are joined. Shorter
+// documents — the usual case — are one run, exactly as before.
+export const COMPRESS_RUN_PAGES = 150
+
 // qpdf exits 3 when it had to repair the input (e.g. a wrong xref offset) but
 // still wrote correct output; such PDFs open fine in every viewer. Treat that
 // as success — real errors still exit 2.
@@ -110,8 +136,11 @@ export interface OptimizeOptions {
   preset?: CompressionPreset
   ocrLanguage?: string
   onProgress?: (event: ProgressEvent) => void
-  // Allow optimization to run even when the source PDF has bookmarks (which
-  // qpdf --pages does not preserve). Off by default.
+  // What to do with a PDF that has bookmarks. The page-by-page route (split,
+  // OCR, merge) cannot carry them over — qpdf --pages drops the outline. By
+  // default such a PDF is therefore only compressed, as one document, which
+  // keeps its bookmarks but leaves scanned pages without OCR. Set this to run
+  // the page-by-page route anyway and lose the bookmarks.
   allowDropBookmarks?: boolean
   // Stop early: kills the running tool and rejects at the next step. Once
   // aborted, the input file is never replaced — a background upload handed
@@ -135,6 +164,8 @@ export type ProgressEvent =
       nativePages: number
       scannedPages: number
       ocrFailedPages: number
+      bookmarksKept?: boolean
+      ocrSkippedPages?: number
     }
 
 export interface OptimizeResult {
@@ -143,9 +174,14 @@ export interface OptimizeResult {
   savedBytes: number
   skippedCompression: boolean
   nativePages: number
+  /** Pages that are scans: OCRed, unless counted in ocrSkippedPages. */
   scannedPages: number
   ocrFailedPages: number
   pageCount: number
+  /** The PDF had bookmarks and was compressed as one document to keep them. */
+  bookmarksKept: boolean
+  /** Scanned pages left without OCR because the bookmarks were kept. */
+  ocrSkippedPages: number
 }
 
 export class PdfOptimizerError extends Error {
@@ -184,10 +220,14 @@ const PRESET_TO_GS: Record<
 
 /**
  * Optimize an audit-report PDF in place:
- *  - page 1 (cover) is preserved byte-for-byte
+ *  - page 1 (cover) is never OCRed
  *  - pages 2..N are classified per-page; only flat scans are rasterized + OCRed
  *  - vector pages (tables, charts, native text) pass through structurally intact
  *  - the merged result is recompressed by Ghostscript with image-only downsampling
+ *
+ * A PDF with bookmarks skips the OCR and merge steps: Ghostscript compresses
+ * the original as one document, which keeps the bookmarks (and reports the
+ * scanned pages it left without OCR). See OptimizeOptions.allowDropBookmarks.
  *
  * Replaces the input file when the output is strictly smaller; otherwise leaves
  * the original alone and reports skippedCompression: true.
@@ -216,17 +256,15 @@ export async function optimizeReportPdf(
   try {
     // 1. Inspect ---------------------------------------------------------
     const info = await readPdfInfo(pdfPath, signal)
-    const hasBookmarks = await hasOutlines(pdfPath, signal)
+    const bookmarks = await readOutline(pdfPath, signal)
     // Tool failures can read as "no bookmarks"; make sure an abort doesn't.
     signal?.throwIfAborted()
-    emit({ phase: 'inspect', pageCount: info.pageCount, hasBookmarks })
+    emit({ phase: 'inspect', pageCount: info.pageCount, hasBookmarks: bookmarks.entries > 0 })
 
-    if (hasBookmarks && !opts.allowDropBookmarks) {
-      throw new PdfOptimizerError(
-        'HAS_BOOKMARKS',
-        'Source PDF has bookmarks; optimization would drop them. Pass allowDropBookmarks=true to proceed.'
-      )
-    }
+    // Bookmarks survive Ghostscript but not the split/merge around OCR, so a
+    // PDF with working bookmarks is compressed whole unless the caller gave
+    // them up. An outline whose entries all lead nowhere is not worth that.
+    const keepBookmarks = bookmarks.targets > 0 && !opts.allowDropBookmarks
 
     if (info.pageCount <= 0) {
       throw new PdfOptimizerError('INSPECT_FAILED', 'PDF has no pages')
@@ -274,12 +312,95 @@ export async function optimizeReportPdf(
       })
     }
 
+    const scannedJobs = bodyClassifications.filter((c) => c.kind === 'scanned')
+    const optimizedPath = join(workDir, 'optimized.pdf')
+
+    // Steps 7–8, shared by both routes below: check what Ghostscript wrote
+    // at optimizedPath, swap it in if it is smaller, and report.
+    const finish = async (ocr: {
+      ocrFailedPages: number
+      ocrSkippedPages: number
+    }): Promise<OptimizeResult> => {
+      // 7. Sanity check --------------------------------------------------
+      const finalInfo = await readPdfInfo(optimizedPath, signal)
+      if (finalInfo.pageCount !== info.pageCount) {
+        throw new PdfOptimizerError(
+          'PAGE_COUNT_MISMATCH',
+          `Ghostscript output has ${finalInfo.pageCount} pages, expected ${info.pageCount}`
+        )
+      }
+
+      const optimizedSize = statSync(optimizedPath).size
+
+      // 8. Replace -------------------------------------------------------
+      // Last chance to stop: past this point the input file changes.
+      signal?.throwIfAborted()
+      // gs can grow an already-tight native PDF: then the original is kept.
+      const skippedCompression = optimizedSize >= originalSize
+      if (!skippedCompression) await replaceFile(optimizedPath, pdfPath)
+      const finalSize = skippedCompression ? originalSize : optimizedSize
+
+      const result: OptimizeResult = {
+        originalSize,
+        optimizedSize: finalSize,
+        savedBytes: originalSize - finalSize,
+        skippedCompression,
+        nativePages,
+        scannedPages,
+        ocrFailedPages: ocr.ocrFailedPages,
+        pageCount: info.pageCount,
+        bookmarksKept: keepBookmarks,
+        ocrSkippedPages: ocr.ocrSkippedPages
+      }
+
+      emit({
+        phase: 'done',
+        originalSize,
+        optimizedSize: finalSize,
+        savedBytes: result.savedBytes,
+        skippedCompression,
+        nativePages,
+        scannedPages,
+        ocrFailedPages: result.ocrFailedPages,
+        bookmarksKept: result.bookmarksKept,
+        ocrSkippedPages: result.ocrSkippedPages
+      })
+
+      return result
+    }
+
+    if (keepBookmarks) {
+      // Compress the original as one document. Nothing is rasterized, so the
+      // scanned pages stay scans (they are only counted, for the admin), and
+      // the per-page files above are not used any further.
+      nativePages += bodyClassifications.length - scannedJobs.length
+      scannedPages = scannedJobs.length
+
+      signal?.throwIfAborted()
+      emit({ phase: 'compress' })
+      await runGhostscript(pdfPath, optimizedPath, preset, signal)
+
+      // The whole point of this route: never swap in a file that lost them.
+      // A count that cannot be read fails the same way, leaving the original.
+      // Only bookmarks that lead to a page count: Ghostscript drops entries
+      // that were already broken (their page is gone), which loses nothing.
+      const kept = await readOutline(optimizedPath, signal)
+      signal?.throwIfAborted()
+      if (kept.targets < bookmarks.targets) {
+        throw new PdfOptimizerError(
+          'HAS_BOOKMARKS',
+          `Compression kept ${kept.targets} of ${bookmarks.targets} bookmarks; the original was left as it is. Pass allowDropBookmarks=true to optimize without them.`
+        )
+      }
+
+      return await finish({ ocrFailedPages: 0, ocrSkippedPages: scannedJobs.length })
+    }
+
     // OCR scanned pages with bounded concurrency. Native pages don't need any
     // work — their split file IS the final page file. A single page failing
     // OCR (timeout on a dense scan, damaged stream) must not abort the whole
     // job: the page falls back to its original split file. MISSING_BINARY is
     // the exception — every page would fail, so the job-level error is right.
-    const scannedJobs = bodyClassifications.filter((c) => c.kind === 'scanned')
     const ocrOutputs = new Map<number, string>()
     let ocrFailedPages = 0
 
@@ -325,66 +446,37 @@ export async function optimizeReportPdf(
       }
     }
 
-    // 5. Concatenate -----------------------------------------------------
-    signal?.throwIfAborted()
-    emit({ phase: 'merge' })
-    const combinedPath = join(workDir, 'combined.pdf')
-    await concatenatePages(finalPagePaths, combinedPath, signal)
+    // 5. Concatenate + 6. Compress ---------------------------------------
+    // One run of pages at a time (see COMPRESS_RUN_PAGES); a document that
+    // fits in one run has Ghostscript write the final file directly.
+    const runs = inRunsOf(finalPagePaths, COMPRESS_RUN_PAGES)
+    const parts: string[] = []
+    for (const [i, pages] of runs.entries()) {
+      const combinedPath = join(workDir, `combined-${i}.pdf`)
+      const partPath = runs.length === 1 ? optimizedPath : join(workDir, `part-${i}.pdf`)
 
-    // 6. Compress --------------------------------------------------------
-    signal?.throwIfAborted()
-    emit({ phase: 'compress' })
-    const optimizedPath = join(workDir, 'optimized.pdf')
-    await runGhostscript(combinedPath, optimizedPath, preset, signal)
+      signal?.throwIfAborted()
+      if (i === 0) emit({ phase: 'merge' })
+      await concatenatePages(pages, combinedPath, signal)
 
-    // 7. Sanity check ----------------------------------------------------
-    const finalInfo = await readPdfInfo(optimizedPath, signal)
-    if (finalInfo.pageCount !== info.pageCount) {
-      throw new PdfOptimizerError(
-        'PAGE_COUNT_MISMATCH',
-        `Ghostscript output has ${finalInfo.pageCount} pages, expected ${info.pageCount}`
-      )
+      signal?.throwIfAborted()
+      // Emitted for every run: it is also the sign of life the stall watchdog
+      // needs between two long Ghostscript calls.
+      emit({ phase: 'compress' })
+      await runGhostscript(combinedPath, partPath, preset, signal)
+      parts.push(partPath)
+
+      // As large as the run's pages together; not needed once compressed.
+      await fs.rm(combinedPath, { force: true }).catch(() => {
+        /* best-effort; the work dir is removed at the end anyway */
+      })
+    }
+    if (parts.length > 1) {
+      signal?.throwIfAborted()
+      await concatenatePages(parts, optimizedPath, signal)
     }
 
-    const optimizedSize = statSync(optimizedPath).size
-
-    // 8. Replace ---------------------------------------------------------
-    // Last chance to stop: past this point the input file changes.
-    signal?.throwIfAborted()
-    let skippedCompression = false
-    let finalSize = originalSize
-    if (optimizedSize < originalSize) {
-      await replaceFile(optimizedPath, pdfPath)
-      finalSize = optimizedSize
-    } else {
-      // gs grew the file (already-tight native PDF). Keep the original.
-      skippedCompression = true
-      finalSize = originalSize
-    }
-
-    const result: OptimizeResult = {
-      originalSize,
-      optimizedSize: finalSize,
-      savedBytes: originalSize - finalSize,
-      skippedCompression,
-      nativePages,
-      scannedPages,
-      ocrFailedPages,
-      pageCount: info.pageCount
-    }
-
-    emit({
-      phase: 'done',
-      originalSize,
-      optimizedSize: finalSize,
-      savedBytes: result.savedBytes,
-      skippedCompression,
-      nativePages,
-      scannedPages,
-      ocrFailedPages
-    })
-
-    return result
+    return await finish({ ocrFailedPages, ocrSkippedPages: 0 })
   } finally {
     // 9. Cleanup ---------------------------------------------------------
     await fs.rm(workDir, { recursive: true, force: true }).catch(() => {
@@ -452,14 +544,40 @@ async function readPdfInfo(path: string, signal?: AbortSignal): Promise<PdfInfo>
   return { pageCount }
 }
 
-// Detect whether the PDF carries an outline (bookmarks). poppler `pdfinfo`
+interface OutlineNode {
+  kids?: OutlineNode[]
+  /** 1-based page the entry leads to; null when its target does not exist. */
+  destpageposfrom1?: number | null
+}
+
+interface Outline {
+  /** Every entry of the outline, nested ones included. */
+  entries: number
+  /** Those that lead to a page of the document — the ones that work. */
+  targets: number
+}
+
+const NO_OUTLINE: Outline = { entries: 0, targets: 0 }
+
+function tallyOutline(nodes: unknown): Outline {
+  if (!Array.isArray(nodes)) return NO_OUTLINE
+  return (nodes as OutlineNode[]).reduce<Outline>((total, node) => {
+    const kids = tallyOutline(node?.kids)
+    return {
+      entries: total.entries + 1 + kids.entries,
+      targets: total.targets + (typeof node?.destpageposfrom1 === 'number' ? 1 : 0) + kids.targets
+    }
+  }, NO_OUTLINE)
+}
+
+// Count the entries of the PDF's outline (its bookmarks). poppler `pdfinfo`
 // does not reliably emit a "Bookmarks:" line, so we ask qpdf — already a
-// pipeline dependency — for the document's top-level `outlines` array.
-// A qpdf failure other than a missing binary degrades to "no bookmarks": the
-// split step surfaces genuine qpdf problems, and we'd rather optimize than
-// block on an outline-read quirk. Repair warnings must not count as a failure
-// here, or a damaged-but-readable PDF would skip the bookmark guard.
-async function hasOutlines(path: string, signal?: AbortSignal): Promise<boolean> {
+// pipeline dependency — for the document's `outlines` tree. A qpdf failure
+// other than a missing binary degrades to "no bookmarks": the split step
+// surfaces genuine qpdf problems, and we'd rather optimize than block on an
+// outline-read quirk. Repair warnings must not count as a failure here, or a
+// damaged-but-readable PDF would skip the bookmark guard.
+async function readOutline(path: string, signal?: AbortSignal): Promise<Outline> {
   let stdout: string
   try {
     ;({ stdout } = await execFileAsync(
@@ -474,13 +592,12 @@ async function hasOutlines(path: string, signal?: AbortSignal): Promise<boolean>
         `Required tool not found: ${BIN.qpdf}. Install it (apk add poppler-utils tesseract-ocr ghostscript qpdf).`
       )
     }
-    return false
+    return NO_OUTLINE
   }
   try {
-    const parsed = JSON.parse(stdout) as { outlines?: unknown[] }
-    return Array.isArray(parsed.outlines) && parsed.outlines.length > 0
+    return tallyOutline((JSON.parse(stdout) as { outlines?: unknown }).outlines)
   } catch {
-    return false
+    return NO_OUTLINE
   }
 }
 
@@ -701,6 +818,15 @@ async function runWithConcurrency<T>(
     workers.push(loop())
   }
   await Promise.all(workers)
+}
+
+/** Split a list into consecutive runs of at most `size` items, order kept. */
+function inRunsOf<T>(items: T[], size: number): T[][] {
+  const runs: T[][] = []
+  for (let i = 0; i < items.length; i += size) {
+    runs.push(items.slice(i, i + size))
+  }
+  return runs
 }
 
 function matchKey(blob: string, key: string): string | null {

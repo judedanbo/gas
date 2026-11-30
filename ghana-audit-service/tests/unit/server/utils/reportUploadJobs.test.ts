@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MySqlDialect } from 'drizzle-orm/mysql-core'
 import type { SQL } from 'drizzle-orm'
 import {
-  applyUploadJobToReport,
+  applyUploadJobToTarget,
+  linkUploadJobToTarget,
   claimInterruptedUploadJob,
   createUploadJob,
   dismissFinishedUploadJobs,
@@ -53,8 +54,8 @@ vi.mock('~/server/database', async () => {
       return {
         select: () => ({
           from: () => ({
-            // listUploadJobs joins the user and report title…
-            leftJoin: () => ({ leftJoin: () => ({ where: selected }) }),
+            // listUploadJobs joins the user and the report / publication title…
+            leftJoin: () => ({ leftJoin: () => ({ leftJoin: () => ({ where: selected }) }) }),
             // …everything else reads the job table alone.
             where: selected
           })
@@ -105,7 +106,9 @@ function row(overrides: Partial<ReportUploadJob> = {}): ReportUploadJob {
   return {
     id: '11111111-1111-4111-8111-111111111111',
     userId: 7,
+    kind: 'report',
     reportId: null,
+    publicationId: null,
     status: 'optimizing',
     progress: 40,
     phase: 'classify',
@@ -409,7 +412,7 @@ describe('finalizeExhaustedUploadJobs', () => {
       interruptedAt: null
     })
     expect(render(finalize.where)).toContain('`run_id` is null')
-    // applyUploadJobToReport: size and the cover thumbnail, no optimization meta.
+    // applyUploadJobToTarget: size and the cover thumbnail, no optimization meta.
     expect(report.values?.fileSize).toBe('5000')
     expect(report.values?.optimizationMeta).toBeUndefined()
   })
@@ -443,6 +446,68 @@ describe('createUploadJob', () => {
     })
     expect(job.runId).toMatch(/^[0-9a-f-]{36}$/)
     expect(captured.ops[0]).toMatchObject({ op: 'insert', values: job })
+    // An A-G report unless said otherwise.
+    expect(job).toMatchObject({ kind: 'report', reportId: null, publicationId: null })
+  })
+
+  it('records what kind of PDF the upload is', async () => {
+    const job = await createUploadJob({
+      userId: 7,
+      kind: 'publication',
+      originalName: 'bulletin.pdf',
+      filename: 'b.pdf',
+      fileUrl: '/uploads/publications/b.pdf',
+      mimeType: 'application/pdf',
+      size: 10,
+      preset: 'ebook'
+    })
+    expect(job.kind).toBe('publication')
+    expect(toUploadJobDTO(job, { publicationTitle: 'Bulletin 12' })).toMatchObject({
+      kind: 'publication',
+      publicationId: null,
+      publicationTitle: 'Bulletin 12',
+      reportId: null,
+      reportTitle: null
+    })
+  })
+})
+
+describe('linkUploadJobToTarget', () => {
+  const publicationJob = () =>
+    row({ kind: 'publication', fileUrl: '/uploads/publications/b.pdf', status: 'completed' })
+
+  it('attaches a saved publication to the job that uploaded its file', async () => {
+    captured.selectRows = [publicationJob()]
+    const job = await linkUploadJobToTarget(
+      row().id,
+      'publication',
+      9,
+      '/uploads/publications/b.pdf'
+    )
+    expect(job?.publicationId).toBe(9)
+    const update = captured.ops.find((op) => op.op === 'update')
+    expect(update?.values).toMatchObject({ publicationId: 9 })
+    expect(update?.values).not.toHaveProperty('reportId')
+  })
+
+  it('attaches a saved report through its own column', async () => {
+    captured.selectRows = [row({ status: 'completed' })]
+    const job = await linkUploadJobToTarget(row().id, 'report', 42, row().fileUrl)
+    expect(job?.reportId).toBe(42)
+    expect(captured.ops.find((op) => op.op === 'update')?.values).toMatchObject({ reportId: 42 })
+  })
+
+  it('refuses a job of another kind, or for another file', async () => {
+    // A report save handed a publication's job id (or the reverse).
+    captured.selectRows = [publicationJob()]
+    expect(
+      await linkUploadJobToTarget(row().id, 'report', 42, '/uploads/publications/b.pdf')
+    ).toBeUndefined()
+    // A stale job id left in a form whose file was replaced.
+    expect(
+      await linkUploadJobToTarget(row().id, 'publication', 9, '/uploads/publications/other.pdf')
+    ).toBeUndefined()
+    expect(captured.ops.filter((op) => op.op === 'update')).toHaveLength(0)
   })
 })
 
@@ -472,6 +537,18 @@ describe('listUploadJobs', () => {
     expect(params(where)).toContain(7)
     expect(rows[0]).toMatchObject({ userId: 7, userName: 'Ama', reportTitle: 'AG Report' })
   })
+
+  it('narrows to the kinds the caller may see', async () => {
+    await listUploadJobs({ kinds: ['publication'] })
+    const { where } = captured.ops[0]
+    expect(render(where)).toContain('`report_upload_jobs`.`kind` in (?)')
+    expect(params(where)).toContain('publication')
+  })
+
+  it('lists nothing, without a query, for a caller with no kind to see', async () => {
+    expect(await listUploadJobs({ kinds: [] })).toEqual([])
+    expect(captured.ops).toHaveLength(0)
+  })
 })
 
 describe('dismissFinishedUploadJobs', () => {
@@ -489,14 +566,14 @@ describe('dismissFinishedUploadJobs', () => {
   })
 })
 
-describe('applyUploadJobToReport', () => {
+describe('applyUploadJobToTarget', () => {
   it('does nothing for jobs that have not completed', async () => {
-    await applyUploadJobToReport(row())
+    await applyUploadJobToTarget(row())
     expect(captured.ops).toHaveLength(0)
   })
 
   it('targets the linked report only while its fileUrl still matches', async () => {
-    await applyUploadJobToReport(
+    await applyUploadJobToTarget(
       row({
         status: 'completed',
         reportId: 42,
@@ -516,7 +593,7 @@ describe('applyUploadJobToReport', () => {
   })
 
   it('falls back to any live report referencing the file when unlinked', async () => {
-    await applyUploadJobToReport(
+    await applyUploadJobToTarget(
       row({
         status: 'completed',
         finalSize: 4000,
@@ -544,5 +621,55 @@ describe('applyUploadJobToReport', () => {
     expect(w).toContain('`audit_reports`.`file_url` = ?')
     expect(w).toContain('`audit_reports`.`deleted_at` is null')
     expect(w).not.toContain('`audit_reports`.`id` = ?')
+  })
+
+  describe('publications', () => {
+    const done = (overrides: Partial<ReportUploadJob> = {}) =>
+      row({
+        kind: 'publication',
+        fileUrl: '/uploads/publications/b.pdf',
+        status: 'completed',
+        finalSize: 4000,
+        thumbnailUrl: '/uploads/thumbnails/b.jpg',
+        optimizationStatus: 'success',
+        optimizationResult: {
+          preset: 'ebook',
+          originalSize: 5000,
+          optimizedSize: 4000,
+          savedBytes: 1000,
+          pageCount: 10,
+          nativePages: 10,
+          scannedPages: 0,
+          ocrFailedPages: 0,
+          skippedCompression: false
+        },
+        completedAt: new Date(NOW),
+        ...overrides
+      })
+
+    it('lands the optimized size and the cover on the linked publication', async () => {
+      await applyUploadJobToTarget(done({ publicationId: 9 }))
+
+      expect(captured.ops).toHaveLength(1)
+      const { values, where } = captured.ops[0]
+      // The size visitors see is the optimized file's.
+      expect(values?.fileSize).toBe('4000')
+      expect(render(values?.thumbnail)).toContain('COALESCE(`publications`.`thumbnail`, ?)')
+      // Publications keep no optimization snapshot of their own (the job does).
+      expect(values).not.toHaveProperty('optimizedAt')
+      expect(values).not.toHaveProperty('optimizationMeta')
+      const w = render(where)
+      expect(w).toContain('`publications`.`id` = ?')
+      expect(w).toContain('`publications`.`file_url` = ?')
+      expect(w).not.toContain('audit_reports')
+    })
+
+    it('falls back to any live publication referencing the file when unlinked', async () => {
+      await applyUploadJobToTarget(done())
+      const w = render(captured.ops[0].where)
+      expect(w).toContain('`publications`.`file_url` = ?')
+      expect(w).toContain('`publications`.`deleted_at` is null')
+      expect(w).not.toContain('`publications`.`id` = ?')
+    })
   })
 })

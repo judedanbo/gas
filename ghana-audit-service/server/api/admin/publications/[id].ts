@@ -6,6 +6,10 @@ import { logAuditAction, createChangesObject, sanitizeForAudit } from '../../../
 import { publicationSchema, validateBody, createValidationError } from '../../../utils/validation'
 import { fileSizeToBytes } from '../../../utils/fileSize'
 import { safeError } from '../../../utils/errors'
+import {
+  resolveUploadJobForSave,
+  linkSavedPublicationToUploadJob
+} from '../../../utils/reportUploadLink'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -114,6 +118,12 @@ async function handleUpdate(event: H3Event, id: number) {
     }
   }
 
+  // As on create: take what the file's background upload job already has (a
+  // replaced file's cover, the optimized size); the rest lands when it is done.
+  const uploadJob = await resolveUploadJobForSave(input.uploadJobId, input.fileUrl, 'publication')
+  const thumbnail = input.thumbnail || uploadJob.thumbnailUrl || null
+  const fileSize = uploadJob.finalSize ?? input.fileSize
+
   const pool = (await import('../../../database')).getPool()
   const connection = await pool.getConnection()
 
@@ -127,8 +137,8 @@ async function handleUpdate(event: H3Event, id: number) {
         input.type,
         new Date(input.publishedAt),
         input.fileUrl || null,
-        input.fileSize || null,
-        input.thumbnail || null,
+        fileSize || null,
+        thumbnail,
         input.isPublished,
         user.id,
         id
@@ -153,6 +163,8 @@ async function handleUpdate(event: H3Event, id: number) {
     }
 
     await connection.commit()
+
+    await linkSavedPublicationToUploadJob(input.uploadJobId, id, input.fileUrl)
 
     const [updated] = await db
       .select()

@@ -47,7 +47,9 @@ const result = {
   nativePages: 3,
   scannedPages: 0,
   ocrFailedPages: 0,
-  pageCount: 3
+  pageCount: 3,
+  bookmarksKept: false,
+  ocrSkippedPages: 0
 }
 
 function setup() {

@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { nextTick, reactive } from 'vue'
 import {
+  useFormUploadJob,
   useReportUploadJobs,
   useReportUploadJob,
   UPLOAD_JOB_ACTIVE_POLL_MS,
-  UPLOAD_JOB_IDLE_POLL_MS
+  UPLOAD_JOB_IDLE_POLL_MS,
+  type UploadJobFormFields
 } from '~/composables/useReportUploadJobs'
 import type { ReportUploadJob } from '~/types/admin'
 
@@ -69,7 +72,7 @@ describe('useReportUploadJobs (list polling)', () => {
     await flush()
 
     expect(apiGet).toHaveBeenCalledTimes(1)
-    expect(apiGet.mock.calls[0][0]).toBe('reports/upload-jobs')
+    expect(apiGet.mock.calls[0][0]).toBe('upload-jobs')
     expect(list.jobs.value).toHaveLength(1)
     expect(list.hasActive.value).toBe(true)
     expect(list.loaded.value).toBe(true)
@@ -123,7 +126,7 @@ describe('useReportUploadJobs (list polling)', () => {
     await flush()
 
     const [endpoint, params, options] = apiGet.mock.calls[0]
-    expect(endpoint).toBe('reports/upload-jobs')
+    expect(endpoint).toBe('upload-jobs')
     expect(params).toMatchObject({ mine: 'true' })
     expect(options).toEqual({ headers: { 'X-Admin-Background': '1' } })
 
@@ -203,7 +206,7 @@ describe('useReportUploadJobs (list polling)', () => {
     await list.fetchJobs()
 
     expect(await list.dismissFinished()).toBe(true)
-    expect(apiPost).toHaveBeenCalledWith('reports/upload-jobs/dismiss-finished')
+    expect(apiPost).toHaveBeenCalledWith('upload-jobs/dismiss-finished')
     expect(list.jobs.value.map((j) => j.id)).toEqual(['running'])
   })
 
@@ -216,7 +219,7 @@ describe('useReportUploadJobs (list polling)', () => {
     const list = useReportUploadJobs({ autoStart: false })
     await list.fetchJobs()
     expect(await list.dismiss('a')).toBe(true)
-    expect(apiPost).toHaveBeenCalledWith('reports/upload-jobs/a/dismiss')
+    expect(apiPost).toHaveBeenCalledWith('upload-jobs/a/dismiss')
     expect(list.jobs.value.map((j) => j.id)).toEqual(['b'])
   })
 })
@@ -232,7 +235,7 @@ describe('useReportUploadJob (single job)', () => {
     apiGet.mockResolvedValueOnce(job({ progress: 70 }))
     await vi.advanceTimersByTimeAsync(UPLOAD_JOB_ACTIVE_POLL_MS)
     await flush()
-    expect(apiGet).toHaveBeenCalledWith('reports/upload-jobs/job-1')
+    expect(apiGet).toHaveBeenCalledWith('upload-jobs/job-1')
     expect(follower.job.value?.progress).toBe(70)
 
     apiGet.mockResolvedValueOnce(job({ status: 'completed', active: false, progress: 100 }))
@@ -250,7 +253,7 @@ describe('useReportUploadJob (single job)', () => {
     apiGet.mockRejectedValueOnce({ statusCode: 404 })
     follower.follow('gone')
     await flush()
-    expect(apiGet).toHaveBeenCalledWith('reports/upload-jobs/gone')
+    expect(apiGet).toHaveBeenCalledWith('upload-jobs/gone')
     expect(follower.error.value).toBeTruthy()
     await vi.advanceTimersByTimeAsync(UPLOAD_JOB_ACTIVE_POLL_MS * 2)
     expect(apiGet).toHaveBeenCalledTimes(1)
@@ -276,5 +279,89 @@ describe('useReportUploadJob (single job)', () => {
     resolveFirst(job({ id: 'first' }))
     await flush()
     expect(follower.job.value?.id).toBe('second')
+  })
+})
+
+describe('useFormUploadJob (a form following its file)', () => {
+  const PUBLICATION_URL = '/uploads/publications/b.pdf'
+  const publication = (overrides: Partial<ReportUploadJob> = {}) =>
+    job({ kind: 'publication', fileUrl: PUBLICATION_URL, ...overrides })
+
+  function form(overrides: Partial<UploadJobFormFields> = {}) {
+    return reactive<UploadJobFormFields>({
+      fileUrl: PUBLICATION_URL,
+      fileSize: 100,
+      thumbnail: '',
+      uploadJobId: null,
+      ...overrides
+    })
+  }
+
+  it('fills in the cover and the optimized size as the pipeline produces them', async () => {
+    const fields = form()
+    const { pageJob } = useFormUploadJob(fields)
+    expect(pageJob.value).toBeNull()
+
+    // The upload dialog was confirmed: the form now names its job.
+    apiGet.mockResolvedValueOnce(
+      publication({ status: 'optimizing', thumbnailUrl: '/uploads/thumbnails/b.jpg' })
+    )
+    fields.uploadJobId = 'job-1'
+    await nextTick()
+    await flush()
+    await nextTick()
+
+    expect(apiGet).toHaveBeenCalledWith('upload-jobs/job-1')
+    expect(pageJob.value?.status).toBe('optimizing')
+    expect(fields.thumbnail).toBe('/uploads/thumbnails/b.jpg')
+    // Not optimized yet: the uploaded size stands.
+    expect(fields.fileSize).toBe(100)
+
+    apiGet.mockResolvedValueOnce(
+      publication({
+        status: 'completed',
+        active: false,
+        finalSize: 40,
+        thumbnailUrl: '/uploads/thumbnails/b.jpg'
+      })
+    )
+    await vi.advanceTimersByTimeAsync(UPLOAD_JOB_ACTIVE_POLL_MS)
+    await flush()
+    await nextTick()
+
+    expect(fields.fileSize).toBe(40)
+  })
+
+  it('keeps a cover the admin chose, and ignores a job for a file since replaced', async () => {
+    const fields = form({ thumbnail: '/uploads/thumbnails/custom.jpg' })
+    const { pageJob } = useFormUploadJob(fields)
+
+    apiGet.mockResolvedValueOnce(
+      publication({
+        status: 'completed',
+        active: false,
+        finalSize: 40,
+        thumbnailUrl: '/uploads/thumbnails/generated.jpg'
+      })
+    )
+    fields.uploadJobId = 'job-1'
+    await nextTick()
+    await flush()
+    await nextTick()
+    expect(fields.thumbnail).toBe('/uploads/thumbnails/custom.jpg')
+    expect(fields.fileSize).toBe(40)
+
+    // Another file was attached: the old job no longer describes the form.
+    fields.fileUrl = '/uploads/publications/other.pdf'
+    fields.fileSize = 999
+    await nextTick()
+    expect(pageJob.value).toBeNull()
+
+    // Clearing the job stops following it.
+    fields.uploadJobId = null
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(UPLOAD_JOB_ACTIVE_POLL_MS * 2)
+    expect(apiGet).toHaveBeenCalledTimes(1)
+    expect(fields.fileSize).toBe(999)
   })
 })

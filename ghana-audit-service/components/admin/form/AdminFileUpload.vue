@@ -176,9 +176,9 @@
 
 <script setup lang="ts">
   import type { ReportUploadJob, UploadResponse } from '~/types/admin'
+  import { uploadNotificationTitle } from '~/utils/adminNotifications'
   import { POPUP_IMAGE_HEIGHT, POPUP_IMAGE_WIDTH } from '~/utils/popupImage'
-
-  type UploadType = 'report' | 'publication' | 'image' | 'thumbnail' | 'popup'
+  import { isPipelineUploadType, UPLOAD_MAX_BYTES, type UploadType } from '~/utils/uploadLimits'
 
   interface ImageSize {
     width: number
@@ -193,7 +193,7 @@
     required?: boolean
     error?: string
     helpText?: string
-    /** Compression preset for background report uploads (type = report). */
+    /** Compression preset for background PDF uploads (type = report or publication). */
     preset?: 'screen' | 'ebook' | 'printer'
   }
 
@@ -218,8 +218,8 @@
   const emit = defineEmits<{
     'update:modelValue': [value: string]
     'file-info': [info: { filename: string; size: number; mimeType: string }]
-    // Report uploads hand off to a server-side job once the bytes land
-    // (store → thumbnail → optimize); the parent follows it by id.
+    // Report and publication uploads hand off to a server-side job once the
+    // bytes land (store → thumbnail → optimize); the parent follows it by id.
     'upload-job': [job: ReportUploadJob]
   }>()
 
@@ -243,36 +243,28 @@
   // only through the notification center.
   let unmounted = false
 
-  // File type configurations. Keep in step with uploadConfigs in
-  // server/utils/fileUpload.ts, which enforces the same limits.
+  // File type configurations. The size limits are the ones the server
+  // enforces (~/utils/uploadLimits.ts); keep the accepted types in step with
+  // uploadConfigs in server/utils/fileUpload.ts.
+  const PDF = { accept: ['application/pdf'], label: 'PDF files' }
   const typeConfig: Record<
     UploadType,
-    { accept: string[]; label: string; maxSize: number; dimensions?: ImageSize }
+    { accept: string[]; label: string; dimensions?: ImageSize }
   > = {
-    report: {
-      accept: ['application/pdf'],
-      label: 'PDF files',
-      maxSize: 100 * 1024 * 1024
-    },
-    publication: {
-      accept: ['application/pdf'],
-      label: 'PDF files',
-      maxSize: 10 * 1024 * 1024
-    },
+    report: PDF,
+    publication: PDF,
+    document: PDF,
     image: {
       accept: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-      label: 'JPG, PNG, WebP or GIF',
-      maxSize: 5 * 1024 * 1024
+      label: 'JPG, PNG, WebP or GIF'
     },
     thumbnail: {
       accept: ['image/jpeg', 'image/png', 'image/webp'],
-      label: 'JPG, PNG or WebP',
-      maxSize: 2 * 1024 * 1024
+      label: 'JPG, PNG or WebP'
     },
     popup: {
       accept: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
       label: 'JPG, PNG, WebP or GIF',
-      maxSize: 5 * 1024 * 1024,
       dimensions: { width: POPUP_IMAGE_WIDTH, height: POPUP_IMAGE_HEIGHT }
     }
   }
@@ -280,8 +272,8 @@
   const config = computed(() => typeConfig[props.type])
   const acceptedTypes = computed(() => config.value.accept.join(','))
   const acceptLabel = computed(() => config.value.label)
-  const maxSize = computed(() => config.value.maxSize)
-  const isImage = computed(() => props.type !== 'report' && props.type !== 'publication')
+  const maxSize = computed(() => UPLOAD_MAX_BYTES[props.type])
+  const isImage = computed(() => config.value !== PDF)
   // e.g. "JPG, PNG, WebP or GIF, exactly 1600 × 800 pixels (max 5.0 MB)"
   const uploadHint = computed(() => {
     const size = config.value.dimensions
@@ -376,20 +368,21 @@
     uploadProgress.value = 0
     if (isImage.value) readPreview(file)
 
-    // A-G reports run to 100MB: follow the transfer in the notification
-    // center too, so it stays visible if the admin closes the dialog or
-    // leaves the page. Once the bytes land, the server job takes over.
-    const transfer =
-      props.type === 'report'
-        ? notifications.startTask({
-            category: 'upload',
-            title: 'Uploading report',
-            subject: file.name,
-            meta: formatFileSize(file.size),
-            progress: 0,
-            progressLabel: 'Sending file to the server…'
-          })
-        : null
+    // Reports and publications run to 200MB: follow the transfer in the
+    // notification center too, so it stays visible if the admin closes the
+    // dialog or leaves the page. Once the bytes land, the server job takes
+    // over (store → thumbnail → optimize).
+    const pdfKind = isPipelineUploadType(props.type) ? props.type : null
+    const transfer = pdfKind
+      ? notifications.startTask({
+          category: 'upload',
+          title: uploadNotificationTitle(pdfKind, 'running'),
+          subject: file.name,
+          meta: formatFileSize(file.size),
+          progress: 0,
+          progressLabel: 'Sending file to the server…'
+        })
+      : null
 
     try {
       const onProgress = (fraction: number) => {
@@ -398,10 +391,13 @@
       }
       let response: UploadResponse
       let job: ReportUploadJob | null = null
-      if (props.type === 'report') {
-        const reportResponse = await api.uploadReport(file, { preset: props.preset, onProgress })
-        job = reportResponse.job
-        response = reportResponse
+      if (isPipelineUploadType(props.type)) {
+        const pdfResponse = await api.uploadPdf(props.type, file, {
+          preset: props.preset,
+          onProgress
+        })
+        job = pdfResponse.job
+        response = pdfResponse
         notifications.trackUploadJob(job)
         transfer?.remove()
       } else {
@@ -423,7 +419,7 @@
       const error = e as { data?: { message?: string }; message?: string }
       uploadError.value = error.data?.message || error.message || 'Upload failed'
       transfer?.fail({
-        title: 'Report upload failed',
+        title: pdfKind ? uploadNotificationTitle(pdfKind, 'error') : 'Upload failed',
         notes: [{ text: uploadError.value, tone: 'error' }],
         // The inline error already says so while this field is on screen.
         toast: unmounted

@@ -12,6 +12,10 @@ import { logAuditAction, sanitizeForAudit } from '../../../utils/auditLogger'
 import { publicationSchema, validateBody, createValidationError } from '../../../utils/validation'
 import { fileSizeToBytes } from '../../../utils/fileSize'
 import { safeError } from '../../../utils/errors'
+import {
+  resolveUploadJobForSave,
+  linkSavedPublicationToUploadJob
+} from '../../../utils/reportUploadLink'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -120,6 +124,13 @@ async function handleCreate(event: H3Event) {
     throw createValidationError({ slug: 'A publication with this slug already exists' })
   }
 
+  // The background upload job for this file may already hold the cover and
+  // the optimized size — or still be producing them, in which case the
+  // pipeline patches the row when it is done.
+  const uploadJob = await resolveUploadJobForSave(input.uploadJobId, input.fileUrl, 'publication')
+  const thumbnail = input.thumbnail || uploadJob.thumbnailUrl || null
+  const fileSize = uploadJob.finalSize ?? input.fileSize
+
   const pool = (await import('../../../database')).getPool()
   const connection = await pool.getConnection()
 
@@ -134,8 +145,8 @@ async function handleCreate(event: H3Event) {
         input.type,
         new Date(input.publishedAt),
         input.fileUrl || null,
-        input.fileSize || null,
-        input.thumbnail || null,
+        fileSize || null,
+        thumbnail,
         input.isPublished,
         user.id,
         user.id
@@ -155,6 +166,10 @@ async function handleCreate(event: H3Event) {
     }
 
     await connection.commit()
+
+    // Link the upload job to the new row (and apply its outputs if it
+    // finished while we were saving).
+    await linkSavedPublicationToUploadJob(input.uploadJobId, pubId, input.fileUrl)
 
     const [publication] = await db
       .select()

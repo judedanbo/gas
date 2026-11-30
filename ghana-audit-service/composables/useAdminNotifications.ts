@@ -26,7 +26,7 @@ import {
  * Store behind the admin notification center (the bell in the admin header).
  *
  * One feed merges two kinds of entries:
- *  - **Report uploads** — the signed-in admin's background A-G uploads, read
+ *  - **Uploads** — the signed-in admin's background report and publication uploads, read
  *    from the persistent `report_upload_jobs` table. They survive reloads,
  *    sign-outs and other tabs because the server owns them.
  *  - **Local entries** — anything the browser starts and wants to report on:

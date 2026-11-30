@@ -8,6 +8,8 @@ import {
 } from '../../../utils/fileUpload'
 import { logAuditAction } from '../../../utils/auditLogger'
 import { internalError } from '../../../utils/errors'
+import { handleBackgroundPdfUpload } from '../../../utils/pdfUploadHandler'
+import { isPipelineUploadType } from '~/utils/uploadLimits'
 
 export default defineEventHandler(async (event) => {
   requirePermission(event, 'create')
@@ -23,6 +25,15 @@ export default defineEventHandler(async (event) => {
       statusMessage: 'Invalid upload type',
       message: `Type must be one of: ${validTypes.join(', ')}`
     })
+  }
+
+  // A-G report and publication PDFs are never stored as sent: whichever
+  // door they come in by, they go through the background pipeline, which
+  // optimizes them. The admin UI uses reports/upload and publications/upload;
+  // this covers a page opened before those existed (the response is a
+  // superset of the plain one) and any direct API use.
+  if (isPipelineUploadType(type)) {
+    return handleBackgroundPdfUpload(event, type)
   }
 
   try {

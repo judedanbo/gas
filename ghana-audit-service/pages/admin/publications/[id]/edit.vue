@@ -60,10 +60,15 @@
                 :file-size="form.fileSize"
                 :thumbnail="form.thumbnail"
                 :error="errors.fileUrl"
+                :upload-job-id="form.uploadJobId"
                 @update:file-url="form.fileUrl = $event"
                 @update:file-size="form.fileSize = $event"
                 @update:thumbnail="form.thumbnail = $event"
+                @update:upload-job="form.uploadJobId = $event"
               />
+              <!-- Server-side upload pipeline for the attached file (store,
+                   cover, optimize); keeps updating after the dialog closes. -->
+              <AdminUiAdminUploadJobProgress v-if="pageJob" :job="pageJob" class="mt-4" />
             </div>
           </div>
 
@@ -198,8 +203,13 @@
     thumbnail: '',
     isPublished: false,
     publishedAt: '',
+    uploadJobId: null,
     translations: { en: { title: '', excerpt: '', content: '' } }
   })
+
+  // Follow the background upload job behind form.fileUrl, so the form picks
+  // up the generated cover and the optimized size after the dialog closes.
+  const { pageJob } = useFormUploadJob(form)
 
   const validationRules = {
     'translations.en.title': [rules.required],

@@ -92,7 +92,9 @@ const successResult: OptimizeResult = {
   nativePages: 2,
   scannedPages: 1,
   ocrFailedPages: 0,
-  pageCount: 3
+  pageCount: 3,
+  bookmarksKept: false,
+  ocrSkippedPages: 0
 }
 
 describe('GET /api/admin/reports/optimize-stream', () => {

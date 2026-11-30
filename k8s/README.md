@@ -233,6 +233,51 @@ and with it every in-flight upload and optimization. Raise
 `PDF_OPTIMIZATION_MAX_CONCURRENT` only together with the pod's CPU and memory,
 never on its own.
 
+### Large uploads (up to 200 MB)
+
+A-G report and publication PDFs may be up to 200 MB (`PDF_UPLOAD_MAX_BYTES` in
+`ghana-audit-service/utils/uploadLimits.ts`), and every one is optimized in the
+frontend pod after it is stored. Three things here depend on that number:
+
+- **Ingress body size.** `nginx.ingress.kubernetes.io/proxy-body-size` is
+  `205m` on the staging and production ingresses and on the prelaunch
+  component. nginx answers 413 to anything larger before the app sees it, so
+  it has to stay above the app's limit — raise both together. A unit test in
+  the app (`tests/unit/utils/uploadLimits.test.ts`) reads these manifests and
+  fails if one falls below the limit.
+- **Memory.** What Ghostscript needs grows with the number of pages it reads in
+  one run, not with the size of the file: about 1.5 MB per OCRed page (each
+  carries its own copy of Tesseract's font) on top of ~35 MB — 248 MB for a
+  137-page scan, which would be ~800 MB at 500 pages. So the optimizer
+  compresses documents longer than 150 pages in runs of 150 pages and joins
+  the results (`COMPRESS_RUN_PAGES` in `server/utils/pdfOptimizer.ts`), which
+  keeps its tools within ~270 MB however long the document is. Raise that
+  constant only together with the memory limit above.
+- **Ephemeral storage.** While a PDF is processed the pod holds the uploaded
+  copy plus the optimizer's work files: split pages, OCRed pages and the
+  merged run, each about the size of the upload for a scan. Allow roughly five
+  times the upload — about 1 GB for a 200 MB scan — in the container's
+  writable layer (no `ephemeral-storage` limit is set, so this is node disk).
+
+Measured with the app's optimizer on synthetic PDFs, tools pinned to two cores
+(the figures are for the optimizer's child processes; the server's own
+~200–400 MiB comes on top):
+
+| PDF                                              | Route                                     | Total | of which OCR | Ghostscript | Peak tool RSS | Result |
+| ------------------------------------------------ | ----------------------------------------- | ----- | ------------ | ----------- | ------------- | ------ |
+| 200 MB, 137-page 300-DPI scan                    | split → OCR → merge → compress            | 233s  | 215s         | 10s         | 248 MB        | 43 MB  |
+| 121 MB, 125 pages, bookmarks, 83 of them scanned | compress only, bookmarks kept             | 8s    | —            | 5s          | 44 MB         | 27 MB  |
+| the same, bookmarks given up                     | split → OCR → merge → compress            | 146s  | 133s         | 6s          | 164 MB        | 26 MB  |
+| 264 MB, 38 pages of text and large photos        | compress only, bookmarks kept             | 11s   | —            | 10s         | 39 MB         | 3 MB   |
+| 200 MB, 274-page scan (longer than one run)      | split → OCR → merge → compress, in 2 runs | 460s  | 425s         | 22s         | 267 MB        | 82 MB  |
+
+OCR dominates and is per page (~3s a page with two Tesseract processes), so the
+time an upload takes follows its scanned page count; qpdf and Ghostscript, the
+steps that read the whole file, stay far inside their timeouts (10 and 20
+minutes). A PDF with bookmarks is not OCRed at all unless an admin chooses
+"Optimize anyway (drops bookmarks)": compressing it as one document is what
+keeps its bookmarks.
+
 **Autoscaling caveat.** The HPA scales on CPU at 70% of the 250m request, and
 an optimization pins its pod near the 2-CPU limit, so every optimization
 scales the Deployment out to `maxReplicas`. Scaling back in terminates pods.

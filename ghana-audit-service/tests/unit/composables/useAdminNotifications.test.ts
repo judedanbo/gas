@@ -105,7 +105,7 @@ beforeEach(() => {
   apiGet.mockReset()
   apiPost.mockReset()
   apiGet.mockImplementation(async (endpoint: string) => {
-    if (endpoint === 'reports/upload-jobs') {
+    if (endpoint === 'upload-jobs') {
       return { data: feed, activeCount: feed.filter((j) => j.active).length }
     }
     if (endpoint === 'reports/optimize-status') return optimization()
@@ -121,7 +121,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const uploadCalls = () => apiGet.mock.calls.filter(([e]) => e === 'reports/upload-jobs')
+const uploadCalls = () => apiGet.mock.calls.filter(([e]) => e === 'upload-jobs')
 
 describe('useAdminNotifications — report uploads', () => {
   it("polls the signed-in admin's uploads as background requests", async () => {
@@ -210,13 +210,13 @@ describe('useAdminNotifications — report uploads', () => {
     await flush()
 
     expect(await store.dismiss('upload:job-1')).toBe(true)
-    expect(apiPost).toHaveBeenCalledWith('reports/upload-jobs/job-1/dismiss')
+    expect(apiPost).toHaveBeenCalledWith('upload-jobs/job-1/dismiss')
 
     // Running entries can't be dismissed.
     expect(await store.dismiss('upload:job-3')).toBe(false)
 
     expect(await store.clearFinished()).toBe(true)
-    expect(apiPost).toHaveBeenCalledWith('reports/upload-jobs/dismiss-finished')
+    expect(apiPost).toHaveBeenCalledWith('upload-jobs/dismiss-finished')
     expect(store.notifications.value.map((n) => n.id)).toEqual(['upload:job-3'])
   })
 
@@ -236,7 +236,7 @@ describe('useAdminNotifications — report uploads', () => {
     store.start()
     await flush()
     expect(await store.dismiss('upload:old-job')).toBe(true)
-    expect(apiPost).toHaveBeenCalledWith('reports/upload-jobs/old-job/dismiss')
+    expect(apiPost).toHaveBeenCalledWith('upload-jobs/old-job/dismiss')
     // Unknown local ids are not guessed at.
     expect(await store.dismiss('local:missing')).toBe(false)
   })

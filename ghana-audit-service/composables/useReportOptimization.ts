@@ -17,6 +17,10 @@ export interface OptimizationResult {
   scannedPages: number
   ocrFailedPages?: number
   pageCount?: number
+  /** The PDF had bookmarks, so it was compressed as one document to keep them. */
+  bookmarksKept?: boolean
+  /** Scanned pages left without OCR because the bookmarks were kept. */
+  ocrSkippedPages?: number
 }
 
 export interface ProgressEvent {
@@ -35,6 +39,8 @@ export interface ProgressEvent {
   nativePages?: number
   scannedPages?: number
   ocrFailedPages?: number
+  bookmarksKept?: boolean
+  ocrSkippedPages?: number
 }
 
 export interface OptimizationStartOptions {
@@ -247,7 +253,9 @@ export function useReportOptimization() {
           skippedCompression: e.skippedCompression ?? false,
           nativePages: e.nativePages ?? nativePages.value,
           scannedPages: e.scannedPages ?? scannedPages.value,
-          ocrFailedPages: e.ocrFailedPages ?? 0
+          ocrFailedPages: e.ocrFailedPages ?? 0,
+          bookmarksKept: e.bookmarksKept ?? false,
+          ocrSkippedPages: e.ocrSkippedPages ?? 0
         }
       }
     }
