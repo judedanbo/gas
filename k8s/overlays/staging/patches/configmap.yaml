@@ -4,4 +4,6 @@ metadata:
   name: gas-config
   namespace: gas # base namespace; the overlay's `namespace:` renames it
 data:
-  NUXT_PUBLIC_SITE_URL: "https://test.audit.gov.gh"
+  # LAUNCH 2026-12-01 (option B): this deployment is the live audit.gov.gh site.
+  # test.audit.gov.gh serves the same pods until a separate staging is rebuilt.
+  NUXT_PUBLIC_SITE_URL: "https://audit.gov.gh"

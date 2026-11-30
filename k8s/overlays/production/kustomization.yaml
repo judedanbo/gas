@@ -6,7 +6,10 @@ namespace: gas-production
 
 resources:
   - ../../base
-  - ingress.yaml
+  # LAUNCH 2026-12-01 (option B): audit.gov.gh is served from gas-staging
+  # (overlays/staging/ingress.yaml, gas-frontend-main). Do not re-add
+  # ingress.yaml here until the live site moves back to this namespace.
+  # - ingress.yaml
   - pdb.yaml
 
 # TEMPORARY pre-launch hostname (prelaunch.audit.gov.gh) for smoke testing with

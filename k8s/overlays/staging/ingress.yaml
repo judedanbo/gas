@@ -36,3 +36,42 @@ spec:
                 name: gas-frontend
                 port:
                   number: 80
+---
+# LAUNCH 2026-12-01 (option B): audit.gov.gh (+ www redirect) is served by this
+# namespace. Moved here from overlays/production/ingress.yaml.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gas-frontend-main
+  namespace: gas
+  labels:
+    deploy.audit.gov.gh/stage: app
+    app.kubernetes.io/name: gas-frontend
+    app.kubernetes.io/part-of: ghana-audit-service
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "105m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # www.audit.gov.gh -> audit.gov.gh. The redirect only fires for hosts that
+    # are NOT listed under rules, so www appears in tls.hosts only.
+    nginx.ingress.kubernetes.io/from-to-www-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - audit.gov.gh
+        - www.audit.gov.gh
+      secretName: gas-main-tls
+  rules:
+    - host: audit.gov.gh
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gas-frontend
+                port:
+                  number: 80
