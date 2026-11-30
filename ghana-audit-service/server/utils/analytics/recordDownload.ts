@@ -7,7 +7,11 @@ import { getClientIP } from '../rateLimiter'
 import { hashIp, hashUa, classifyUa } from './fingerprint'
 import { getGeoIp } from './geoip'
 
-type DownloadKind = 'report' | 'publication'
+/**
+ * What was downloaded; `target_id` is that kind's own id. Stored in
+ * download_events.kind (varchar 16).
+ */
+export type DownloadKind = 'report' | 'publication' | 'tender' | 'document'
 
 /**
  * Who is downloading, resolved while the request is still in scope. Reuses the
@@ -37,7 +41,7 @@ function downloadFingerprint(event: H3Event) {
  * has finished, writes a row to download_events. The capture middleware
  * already records a generic request_events row; this is the deeper
  * forensic log specifically for downloads (longer retention, link to
- * report/publication target).
+ * the report, publication, tender or site document that was sent).
  *
  * Failures are swallowed and logged. download_events is best-effort: we
  * never want analytics to break a user's PDF download.

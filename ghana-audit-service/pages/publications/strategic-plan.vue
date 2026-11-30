@@ -283,6 +283,8 @@
 </template>
 
 <script setup lang="ts">
+  import { SITE_DOCUMENTS, siteDocumentDownloadUrl } from '~/utils/siteDocuments'
+
   // SEO
   useSeoMeta({
     title: 'Strategic Plan 2026-2030',
@@ -290,7 +292,7 @@
       "The Ghana Audit Service's Strategic Plan 2026-2030: four strategic goals for audit quality, auditee accountability, public awareness and ESG, with targets to 2030."
   })
 
-  const documentUrl = '/uploads/publications/gas-strategic-plan-2026-2030.pdf'
+  const documentUrl = siteDocumentDownloadUrl(SITE_DOCUMENTS.strategicPlan)
 
   const documentDetails = [
     { label: 'Period', value: '2026-2030' },
