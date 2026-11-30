@@ -3,11 +3,13 @@ import type {
   AdminNotificationAction,
   AdminNotificationNote,
   AdminNotificationStatus,
-  ReportUploadJob
+  ReportUploadJob,
+  UploadJobKind
 } from '~/types/admin'
 import type { OptimizationStatusResponse } from '~/composables/useReportOptimization'
 import { formatBytes } from '~/utils/formatBytes'
 import {
+  ocrSkippedMessage,
   optimizationErrorMessage,
   optimizationPageLabel,
   optimizationPhaseLabel,
@@ -15,10 +17,13 @@ import {
 } from '~/utils/reportOptimizationUi'
 import {
   uploadJobErrorMessage,
+  uploadJobKind,
+  uploadJobOcrSkippedNote,
   uploadJobPageLabel,
   uploadJobResultSummary,
   uploadJobResumeNote,
-  uploadJobStageLabel
+  uploadJobStageLabel,
+  uploadJobTarget
 } from '~/utils/reportUploadJobUi'
 
 // Admin-facing copy and shaping for the notification center. Like the rest of
@@ -62,15 +67,40 @@ function ocrFailedNote(pages: number | undefined): AdminNotificationNote[] {
     : []
 }
 
-const UPLOAD_TITLES: Record<AdminNotificationStatus, string> = {
-  running: 'Uploading report',
-  success: 'Report upload complete',
-  warning: 'Report uploaded — optimization skipped',
-  error: 'Report upload failed',
-  info: 'Report upload'
+function ocrSkippedNote(pages: number | undefined): AdminNotificationNote[] {
+  const text = ocrSkippedMessage(pages)
+  return text ? [{ text, tone: 'warning' }] : []
 }
 
-/** A background A-G report upload (server job row) as a notification. */
+const UPLOAD_TITLES: Record<UploadJobKind, Record<AdminNotificationStatus, string>> = {
+  report: {
+    running: 'Uploading report',
+    success: 'Report upload complete',
+    warning: 'Report uploaded — optimization skipped',
+    error: 'Report upload failed',
+    info: 'Report upload'
+  },
+  publication: {
+    running: 'Uploading publication',
+    success: 'Publication upload complete',
+    warning: 'Publication uploaded — optimization skipped',
+    error: 'Publication upload failed',
+    info: 'Publication upload'
+  }
+}
+
+/** Title of an upload notification, e.g. for the in-flight byte transfer. */
+export function uploadNotificationTitle(
+  kind: UploadJobKind,
+  status: AdminNotificationStatus
+): string {
+  return UPLOAD_TITLES[kind][status]
+}
+
+/**
+ * A background PDF upload — an A-G report or a publication (server job row)
+ * — as a notification.
+ */
 export function uploadJobToNotification(job: ReportUploadJob): AdminNotification {
   const status: AdminNotificationStatus = job.active
     ? 'running'
@@ -90,17 +120,20 @@ export function uploadJobToNotification(job: ReportUploadJob): AdminNotification
   }
   if (job.status === 'completed') {
     notes.push(...ocrFailedNote(job.optimizationResult?.ocrFailedPages))
+    const skipped = uploadJobOcrSkippedNote(job)
+    if (skipped) notes.push({ text: skipped, tone: 'warning' })
   }
   const problem = uploadJobErrorMessage(job)
   if (problem) notes.push({ text: problem, tone: status === 'error' ? 'error' : 'warning' })
 
+  const target = uploadJobTarget(job)
   const actions: AdminNotificationAction[] = []
-  if (job.reportId) {
-    actions.push(reportEditAction(job.reportId))
+  if (target.editPath) {
+    actions.push({ label: `Open ${target.noun}`, to: target.editPath })
   } else if (job.status === 'completed') {
     actions.push({
-      label: 'Create report from this file',
-      to: { path: '/admin/reports/create', query: { uploadJobId: job.id } }
+      label: `Create ${target.noun} from this file`,
+      to: { path: target.createPath, query: { uploadJobId: job.id } }
     })
   }
 
@@ -111,9 +144,9 @@ export function uploadJobToNotification(job: ReportUploadJob): AdminNotification
     source: 'report-upload',
     category: 'upload',
     status,
-    title: UPLOAD_TITLES[status],
-    subject: job.reportTitle || job.originalName,
-    meta: job.reportTitle ? `${job.originalName} · ${size}` : size,
+    title: UPLOAD_TITLES[uploadJobKind(job)][status],
+    subject: target.title || job.originalName,
+    meta: target.title ? `${job.originalName} · ${size}` : size,
     progress: running ? job.progress : null,
     progressLabel: running ? uploadJobStageLabel(job) : null,
     progressDetail: running ? uploadJobPageLabel(job) : null,
@@ -151,6 +184,7 @@ export function optimizationStatusToPatch(
       })
     }
     notes.push(...ocrFailedNote(r?.ocrFailedPages))
+    notes.push(...ocrSkippedNote(r?.ocrSkippedPages))
     return {
       status: 'success',
       title: 'PDF optimized',
@@ -294,8 +328,8 @@ function formatDateTime(value: string | null | undefined): string | null {
 }
 
 /**
- * Fact rows for a notification's page. A report upload adds its file,
- * compression and optimization facts from the job behind it.
+ * Fact rows for a notification's page. An upload adds its file, compression
+ * and optimization facts from the job behind it.
  */
 export function notificationDetails(
   n: AdminNotification,
@@ -307,8 +341,9 @@ export function notificationDetails(
   }
 
   if (job) {
+    const target = uploadJobTarget(job)
     push('File', job.originalName)
-    push('Report', job.reportTitle)
+    push(target.label, target.title)
     push('Uploaded size', formatBytes(job.size))
     if (job.finalSize && job.finalSize !== job.size) push('Stored size', formatBytes(job.finalSize))
     push('Compression', PRESET_LABELS[job.preset])
@@ -316,6 +351,14 @@ export function notificationDetails(
     if (r) {
       push('Pages', `${r.pageCount} (${r.nativePages} native, ${r.scannedPages} scanned)`)
       if (r.ocrFailedPages > 0) push('OCR failures', `${r.ocrFailedPages} page(s)`)
+      if (r.bookmarksKept) {
+        push(
+          'Bookmarks',
+          r.ocrSkippedPages
+            ? `Kept — ${r.ocrSkippedPages} scanned page(s) not OCR-processed`
+            : 'Kept'
+        )
+      }
       push(
         'Space saved',
         r.skippedCompression ? 'None — already well-compressed' : formatBytes(r.savedBytes)

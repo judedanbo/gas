@@ -12,11 +12,14 @@ import {
 import { sql } from 'drizzle-orm'
 import { users } from './users'
 import { auditReports, type ReportOptimizationMeta } from './audit-reports'
+import { publications } from './publications'
 
 /**
- * Lifecycle of a background A-G report upload. The browser only transfers
- * the bytes; everything after that (storing to Blob, thumbnailing,
- * optimizing, patching the report row) runs server-side and is tracked here.
+ * Lifecycle of a background PDF upload — an A-G report or a publication (the
+ * table keeps the name it had when only reports came this way). The browser
+ * only transfers the bytes; everything after that (storing to Blob,
+ * thumbnailing, optimizing, patching the report or publication row) runs
+ * server-side and is tracked here.
  *
  * Rows live in MySQL rather than the in-process/Redis optimization job
  * mirror so progress survives admin logouts, session expiry, other tabs,
@@ -38,12 +41,26 @@ export const REPORT_UPLOAD_JOB_STATUSES = [
 
 export type ReportUploadJobStatus = (typeof REPORT_UPLOAD_JOB_STATUSES)[number]
 
+/**
+ * What the uploaded PDF is. Decides where it is stored (uploadConfigs in
+ * server/utils/fileUpload.ts) and which table the finished job patches.
+ */
+export const UPLOAD_JOB_KINDS = ['report', 'publication'] as const
+
+export type UploadJobKind = (typeof UPLOAD_JOB_KINDS)[number]
+
 export const reportUploadJobs = mysqlTable(
   'report_upload_jobs',
   {
     id: varchar('id', { length: 36 }).primaryKey(),
     userId: int('user_id').references(() => users.id, { onDelete: 'set null' }),
+    kind: mysqlEnum('kind', UPLOAD_JOB_KINDS).notNull().default('report'),
+    /** The saved report using this file (kind = report), once there is one. */
     reportId: int('report_id').references(() => auditReports.id, { onDelete: 'set null' }),
+    /** The saved publication using this file (kind = publication), once there is one. */
+    publicationId: int('publication_id').references(() => publications.id, {
+      onDelete: 'set null'
+    }),
     status: mysqlEnum('status', REPORT_UPLOAD_JOB_STATUSES).notNull().default('queued'),
     /** Coarse 0–100 across the whole pipeline (see reportUploadJobs.ts). */
     progress: int('progress').notNull().default(0),
@@ -99,6 +116,7 @@ export const reportUploadJobs = mysqlTable(
     index('idx_report_upload_jobs_status').on(table.status),
     index('idx_report_upload_jobs_user').on(table.userId),
     index('idx_report_upload_jobs_report').on(table.reportId),
+    index('idx_report_upload_jobs_publication').on(table.publicationId),
     index('idx_report_upload_jobs_file_url').on(table.fileUrl),
     index('idx_report_upload_jobs_created').on(table.createdAt),
     index('idx_report_upload_jobs_interrupted').on(table.interruptedAt)

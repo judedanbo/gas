@@ -82,8 +82,8 @@
     </section>
 
     <p class="mt-4 text-xs text-gray-600 dark:text-gray-400">
-      Report uploads from the last 7 days are listed until dismissed. Uploads and optimizations keep
-      running on the server after you leave the page or sign out.
+      Report and publication uploads from the last 7 days are listed until dismissed. Uploads and
+      optimizations keep running on the server after you leave the page or sign out.
     </p>
   </div>
 </template>

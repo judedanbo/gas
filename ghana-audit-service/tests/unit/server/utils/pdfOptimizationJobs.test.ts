@@ -11,8 +11,10 @@ import {
   subscribe,
   updateJob,
   pushEvent,
+  RUNNING_STALL_TIMEOUT_MS,
   type JobState
 } from '~/server/utils/pdfOptimizationJobs'
+import { LONGEST_TOOL_TIMEOUT_MS } from '~/server/utils/pdfOptimizer'
 
 // Per CLAUDE.md: vi.mock factories must use `function` declarations (hoisted).
 vi.mock('~/server/utils/redis', () => ({
@@ -175,9 +177,13 @@ describe('pdfOptimizationJobs', () => {
       const job = createJob('/pdf/reports/stalled.pdf', 5)
       updateJob(job.id, { status: 'running' })
       const state = getJob(job.id)!
-      const now = state.updatedAt + 16 * 60_000
 
-      sweepStalledJobs(now)
+      // Silent for as long as its slowest tool (Ghostscript on a 200 MB PDF)
+      // may legitimately run: still alive.
+      sweepStalledJobs(state.updatedAt + LONGEST_TOOL_TIMEOUT_MS)
+      expect(state.status).toBe('running')
+
+      sweepStalledJobs(state.updatedAt + RUNNING_STALL_TIMEOUT_MS + 60_000)
 
       expect(state.status).toBe('error')
       expect(state.errorCode).toBe('TIMEOUT')
@@ -188,9 +194,9 @@ describe('pdfOptimizationJobs', () => {
     it('times out a queued job by total wait, not inactivity', () => {
       const job = createJob('/pdf/reports/queued-forever.pdf', 6)
       const state = getJob(job.id)!
-      // 20 minutes queued: past the running-stall window but within the
-      // queue-wait cap — must NOT be swept.
-      sweepStalledJobs(state.startedAt + 20 * 60_000)
+      // Queued past the running-stall window but within the queue-wait cap —
+      // must NOT be swept.
+      sweepStalledJobs(state.startedAt + RUNNING_STALL_TIMEOUT_MS + 60_000)
       expect(state.status).toBe('queued')
 
       sweepStalledJobs(state.startedAt + 31 * 60_000)
@@ -248,7 +254,7 @@ describe('pdfOptimizationJobs', () => {
         startedAt: 0,
         updatedAt: 0
       }
-      const effective = effectiveJobState(remote, 16 * 60_000)
+      const effective = effectiveJobState(remote, RUNNING_STALL_TIMEOUT_MS + 60_000)
       expect(effective.status).toBe('error')
       expect(effective.errorCode).toBe('TIMEOUT')
       expect(remote.status).toBe('running')

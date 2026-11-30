@@ -180,7 +180,9 @@ describe('POST /api/admin/reports/optimize', () => {
       nativePages: 1,
       scannedPages: 0,
       ocrFailedPages: 0,
-      pageCount: 1
+      pageCount: 1,
+      bookmarksKept: false,
+      ocrSkippedPages: 0
     })
 
     const { jobId } = await runOptimizeRoute({ fileUrl: '/pdf/reports/blob-only.pdf' })
@@ -214,7 +216,9 @@ describe('POST /api/admin/reports/optimize', () => {
       nativePages: 1,
       scannedPages: 0,
       ocrFailedPages: 0,
-      pageCount: 1
+      pageCount: 1,
+      bookmarksKept: false,
+      ocrSkippedPages: 0
     })
 
     const { jobId } = await runOptimizeRoute({ fileUrl: '/pdf/reports/tight.pdf' })
@@ -259,7 +263,9 @@ describe('POST /api/admin/reports/optimize', () => {
           nativePages: 1,
           scannedPages: 1,
           ocrFailedPages: 0,
-          pageCount: 3
+          pageCount: 3,
+          bookmarksKept: false,
+          ocrSkippedPages: 0
         }
       }
     )
@@ -326,7 +332,9 @@ describe('POST /api/admin/reports/optimize', () => {
               nativePages: 1,
               scannedPages: 0,
               ocrFailedPages: 0,
-              pageCount: 1
+              pageCount: 1,
+              bookmarksKept: false,
+              ocrSkippedPages: 0
             })
         })
     )
@@ -354,7 +362,9 @@ describe('POST /api/admin/reports/optimize', () => {
       nativePages: 1,
       scannedPages: 0,
       ocrFailedPages: 0,
-      pageCount: 1
+      pageCount: 1,
+      bookmarksKept: false,
+      ocrSkippedPages: 0
     })
     const third = await runOptimizeRoute({ fileUrl: '/pdf/reports/dup.pdf' })
     expect(third.jobId).not.toBe(first.jobId)

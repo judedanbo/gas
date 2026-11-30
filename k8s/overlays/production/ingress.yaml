@@ -8,9 +8,11 @@ metadata:
     deploy.audit.gov.gh/stage: app
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    # Must cover the largest app-side upload limit (report PDFs: 100MB in
-    # server/utils/fileUpload.ts) plus multipart overhead.
-    nginx.ingress.kubernetes.io/proxy-body-size: "105m"
+    # Must cover the largest app-side upload limit (report and publication
+    # PDFs: 200MB, PDF_UPLOAD_MAX_BYTES in ghana-audit-service/utils/
+    # uploadLimits.ts) plus multipart overhead; a unit test fails if it does
+    # not (tests/unit/utils/uploadLimits.test.ts).
+    nginx.ingress.kubernetes.io/proxy-body-size: "205m"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     # www.audit.gov.gh -> audit.gov.gh. The redirect only fires for hosts that
     # are NOT listed under rules, so www appears in tls.hosts only. The status

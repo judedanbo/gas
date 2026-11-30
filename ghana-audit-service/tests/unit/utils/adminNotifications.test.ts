@@ -155,8 +155,82 @@ describe('uploadJobToNotification', () => {
     expect(n.status).toBe('warning')
     expect(n.title).toBe('Report uploaded — optimization skipped')
     expect(n.notes).toEqual([
-      { text: 'This PDF contains bookmarks that optimization would remove.', tone: 'warning' }
+      {
+        text: 'This PDF has bookmarks, and it could not be compressed without losing them, so it was left as it is.',
+        tone: 'warning'
+      }
     ])
+  })
+
+  it('says when bookmarks were kept at the price of OCR for scanned pages', () => {
+    const n = uploadJobToNotification(
+      job({
+        status: 'completed',
+        active: false,
+        optimizationStatus: 'success',
+        optimizationResult: { ...optimizationResult, bookmarksKept: true, ocrSkippedPages: 4 }
+      })
+    )
+    // Optimized all the same: a success, with the trade-off spelled out.
+    expect(n.status).toBe('success')
+    expect(n.notes.map((note) => note.tone)).toEqual(['success', 'warning'])
+    expect(n.notes[1].text).toMatch(/bookmarks.*kept.*4 scanned page\(s\) were not OCR-processed/)
+
+    // Bookmarks kept with nothing lost needs no note.
+    const clean = uploadJobToNotification(
+      job({
+        status: 'completed',
+        active: false,
+        optimizationStatus: 'success',
+        optimizationResult: { ...optimizationResult, bookmarksKept: true, ocrSkippedPages: 0 }
+      })
+    )
+    expect(clean.notes.map((note) => note.tone)).toEqual(['success'])
+  })
+
+  it('names a publication upload as one and links to the publication pages', () => {
+    const publication = (overrides: Partial<ReportUploadJob> = {}) =>
+      job({
+        kind: 'publication',
+        fileUrl: '/uploads/publications/x.pdf',
+        originalName: 'Bulletin 12.pdf',
+        ...overrides
+      })
+
+    expect(uploadJobToNotification(publication()).title).toBe('Uploading publication')
+
+    const done = uploadJobToNotification(
+      publication({ status: 'completed', active: false, optimizationStatus: 'success' })
+    )
+    expect(done.title).toBe('Publication upload complete')
+    expect(done.subject).toBe('Bulletin 12.pdf')
+    expect(done.actions).toEqual([
+      {
+        label: 'Create publication from this file',
+        to: { path: '/admin/publications/create', query: { uploadJobId: 'job-1' } }
+      }
+    ])
+
+    const attached = uploadJobToNotification(
+      publication({
+        status: 'completed',
+        active: false,
+        optimizationStatus: 'success',
+        publicationId: 9,
+        publicationTitle: 'Audit Bulletin No. 12',
+        // A stale report link must not win over the job's own kind.
+        reportId: null
+      })
+    )
+    expect(attached.subject).toBe('Audit Bulletin No. 12')
+    expect(attached.actions).toEqual([
+      { label: 'Open publication', to: '/admin/publications/9/edit' }
+    ])
+
+    const failed = uploadJobToNotification(
+      publication({ status: 'failed', active: false, errorCode: 'STORE_FAILED' })
+    )
+    expect(failed.title).toBe('Publication upload failed')
   })
 
   it('explains a failed upload and flags OCR misses on success', () => {

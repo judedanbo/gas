@@ -103,7 +103,9 @@ const result: OptimizeResult = {
   nativePages: 3,
   scannedPages: 0,
   ocrFailedPages: 0,
-  pageCount: 3
+  pageCount: 3,
+  bookmarksKept: false,
+  ocrSkippedPages: 0
 }
 
 let fileSeq = 0

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { getRedis } from './redis'
-import type { OptimizeResult, ProgressEvent } from './pdfOptimizer'
+import { LONGEST_TOOL_TIMEOUT_MS, type OptimizeResult, type ProgressEvent } from './pdfOptimizer'
 
 export type JobStatus = 'queued' | 'running' | 'success' | 'error'
 
@@ -42,10 +42,12 @@ const JOB_REDIS_TTL_SEC = 30 * 60
 
 // Watchdog thresholds. A 'running' job whose producer died mid-flight stops
 // emitting events, so inactivity (updatedAt) is the signal — the threshold
-// sits above the longest single child-process timeout (Ghostscript, 10 min),
-// because a live job always emits or fails within that window. Queued jobs
-// never advance updatedAt, so they get a separate total-wait cap instead.
-const RUNNING_STALL_TIMEOUT_MS = 15 * 60_000
+// sits above the longest single child-process timeout (Ghostscript), because
+// a live job always emits or fails within that window. It must also stay
+// below the Redis mirror's TTL above, or other replicas lose sight of a job
+// that is merely in its longest step. Queued jobs never advance updatedAt, so
+// they get a separate total-wait cap instead.
+export const RUNNING_STALL_TIMEOUT_MS = LONGEST_TOOL_TIMEOUT_MS + 5 * 60_000
 const QUEUE_WAIT_TIMEOUT_MS = 30 * 60_000
 const SWEEP_INTERVAL_MS = 60_000
 

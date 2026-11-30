@@ -52,6 +52,9 @@
     <p v-if="ocrFailedPages > 0" class="text-xs text-amber-600 dark:text-amber-400">
       {{ ocrFailedPages }} page(s) could not be OCR-processed and were kept as scans.
     </p>
+    <p v-if="ocrSkippedNote" class="text-xs text-amber-600 dark:text-amber-400">
+      {{ ocrSkippedNote }}
+    </p>
     <p
       v-if="errorMessage"
       :class="[
@@ -74,6 +77,7 @@
   import type { ReportUploadJob } from '~/types/admin'
   import {
     uploadJobErrorMessage,
+    uploadJobOcrSkippedNote,
     uploadJobPageLabel,
     uploadJobResultSummary,
     uploadJobResumeNote,
@@ -93,6 +97,7 @@
   const resultSummary = computed(() => uploadJobResultSummary(props.job))
   const resumeNote = computed(() => uploadJobResumeNote(props.job))
   const errorMessage = computed(() => uploadJobErrorMessage(props.job))
+  const ocrSkippedNote = computed(() => uploadJobOcrSkippedNote(props.job))
   const ocrFailedPages = computed(() =>
     props.job.status === 'completed' ? (props.job.optimizationResult?.ocrFailedPages ?? 0) : 0
   )

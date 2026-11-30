@@ -589,7 +589,7 @@ export default defineNuxtConfig({
     removeLoggers: false, // preserve existing console.* logging (e.g. analytics salt warning)
     sri: false,
     rateLimiter: false, // app has its own server/utils/rateLimiter.ts
-    requestSizeLimiter: false, // report uploads are up to 100MB (validated in fileUpload.ts)
+    requestSizeLimiter: false, // PDF uploads are up to 200MB (validated in fileUpload.ts)
     xssValidator: false, // admin TipTap rich-text would otherwise be rejected
     corsHandler: false, // same-origin app; do not introduce CORS headers
     allowedMethodsRestricter: false,
