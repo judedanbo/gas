@@ -394,6 +394,9 @@ export interface AdminDepartment {
     name: string
     description?: string | null
   }>
+  /** How many functions the department has. List endpoint only. */
+  functionsCount?: number
+  /** The functions themselves. Detail endpoint only — the list sends `functionsCount`. */
   functions?: Array<{
     id?: number
     displayOrder: number
