@@ -126,14 +126,15 @@ export interface Department {
   order: number
 }
 
+/** Public shape of an entry on /about/past-auditors-general. */
 export interface PastAuditorGeneral {
-  id: string
+  id: number
   name: string
+  /** Four-digit years, e.g. "2016" and "2020". */
   tenureStart: string
   tenureEnd: string
   photo?: string
-  achievements?: string[]
-  order: number
+  description?: string
 }
 
 export interface ManagementTeamMember {
@@ -180,10 +181,15 @@ export interface BoardMember {
 // Auditor-General Message Types
 // ============================================
 
-/** Public shape for the home page A-G section and /about/auditor-general. */
+/**
+ * Public shape of the serving Auditor-General: the home page A-G section,
+ * /about/auditor-general and the current card on /about/past-auditors-general.
+ */
 export interface AuditorGeneralMessage {
   id: number
   photo?: string
+  /** Year they took office, e.g. "2021". */
+  tenureStart?: string
   name: string
   title: string
   excerpt: string

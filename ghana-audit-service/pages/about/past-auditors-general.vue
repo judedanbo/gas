@@ -13,13 +13,12 @@
     </section>
 
     <!-- Current Auditor-General -->
-    <section class="section">
+    <section v-if="currentAG" class="section">
       <div class="container">
         <UiProfileCard
           :name="currentAG.name"
-          :subtitle="currentAG.tenure"
-          :description="currentAG.bio"
-          image="/images/ags/johnson_akuamoah_asiedu.jpg"
+          :subtitle="currentAG.tenureStart ? formatTenure(currentAG.tenureStart) : undefined"
+          :image="currentAG.photo"
           size="lg"
           featured
         >
@@ -27,15 +26,11 @@
             <UiBadge variant="primary" size="lg" class="mb-4">Current Auditor-General</UiBadge>
           </template>
         </UiProfileCard>
-        <!-- <div class="mt-6 ml-0 md:ml-[calc(220px+2.5rem)]">
-          <h4 class="text-base mb-3 font-semibold text-gray-900 dark:text-white">Key Achievements</h4>
-          <UiCheckList :items="currentAG.achievements" icon="check" divided />
-        </div> -->
       </div>
     </section>
 
     <!-- Past Auditors-General List -->
-    <section class="section bg-gray-50 dark:bg-gray-900">
+    <section v-if="pastAuditorsGeneral.length > 0" class="section bg-gray-50 dark:bg-gray-900">
       <div class="container">
         <UiSectionHeader
           title="Our Distinguished Predecessors"
@@ -44,7 +39,7 @@
         <div class="flex flex-col gap-6">
           <div
             v-for="(ag, index) in pastAuditorsGeneral"
-            :key="ag.name"
+            :key="ag.id"
             class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 transition-all hover:border-primary dark:hover:border-primary-light hover:shadow-md"
             :class="{
               'border-primary dark:border-primary-light bg-primary/5 dark:bg-primary/20':
@@ -53,18 +48,19 @@
           >
             <UiProfileCard
               :name="ag.name"
-              :subtitle="ag.tenure"
-              :description="ag.description"
-              :image="ag.image"
+              :subtitle="formatTenure(ag.tenureStart, ag.tenureEnd)"
+              :image="ag.photo"
               size="sm"
               layout="horizontal"
-            />
-            <!-- <div
-              v-if="ag.legacy"
-              class="mt-4 ml-0 md:ml-[calc(100px+1.5rem)] text-sm text-gray-600 dark:text-gray-400 p-3 bg-gray-100 dark:bg-gray-700 rounded-md border-l-[3px] border-accent"
             >
-              <strong class="text-gray-900 dark:text-white">Legacy:</strong> {{ ag.legacy }}
-            </div> -->
+              <!-- In the slot, not `bio`: that prop is clamped to four lines -->
+              <p
+                v-if="ag.description"
+                class="text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-line m-0"
+              >
+                {{ ag.description }}
+              </p>
+            </UiProfileCard>
           </div>
         </div>
       </div>
@@ -130,6 +126,8 @@
 </template>
 
 <script setup lang="ts">
+  import { formatTenure } from '~/utils/auditorGeneralTenure'
+
   useHead({ title: 'Past Auditors-General' })
 
   useSeoMeta({
@@ -145,113 +143,12 @@
     { label: 'Past Auditors-General', path: '/about/past-auditors-general' }
   ]
 
-  const currentAG = {
-    name: 'Johnson Akuamoah Asiedu',
-    tenure: '2021 - Present',
-    bio: 'Mr. Johnson Akuamoah Asiedu is the current Auditor-General of Ghana. He brings decades of experience in public sector auditing and financial management to the role. Under his leadership, the Ghana Audit Service has continued to strengthen its operations and impact.',
-    achievements: [
-      'Enhanced digitalization of audit processes through AMIS',
-      'Strengthened collaboration with Parliament on audit findings',
-      'Improved timely submission of audit reports',
-      'Advanced capacity building programs for staff',
-      'Promoted citizen engagement through the CitizensEye App'
-    ]
-  }
-
-  const pastAuditorsGeneral = [
-    {
-      name: 'Daniel Yaw Domelevo',
-      tenure: '2016 - 2020',
-      image: '/images/ags/daniel_yaw_domelevo.jpg',
-      description:
-        'Served as Auditor-General with a focus on fighting corruption and improving public financial management.',
-      legacy: 'Known for landmark audit reports and anti-corruption stance.'
-    },
-    {
-      name: 'Richard Quartei Quartey',
-      image: '/images/ags/richard_q._quartey.jpg',
-      tenure: '2009 - 2016',
-      description:
-        'Led the Service through significant modernization efforts and strengthened international cooperation.',
-      legacy: 'Expanded the scope of performance auditing.'
-    },
-    {
-      name: 'Edward Dua Agyeman',
-      tenure: '2001 - 2009',
-      image: '/images/ags/edward_dua_agyeman.jpg',
-      description:
-        'Oversaw the implementation of the Audit Service Act and transformation into a corporate body.',
-      legacy: 'Established the foundation for modern audit practices.'
-    },
-    {
-      name: 'Osei Tutu Prempeh',
-      tenure: '1990 - 2001',
-      image: '/images/ags/osei_tutu_prempeh.jpg',
-      description:
-        'First Auditor-General of the Fourth Republic, establishing audit practices under the 1992 Constitution.',
-      legacy: 'Built institutional framework for constitutional mandate.'
-    },
-    {
-      name: 'Richard Tello Nelson',
-      tenure: '1983 - 1989',
-      image: '/images/ags/richard_tello_nelson.jpg'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    },
-    {
-      name: 'James Benoni Haizel Coleman',
-      tenure: '1982 - 1983',
-      image: '/images/ags/james_benoni_haizel_coleman.jpg'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    },
-    {
-      name: 'Ahenkora Osei',
-      tenure: '1963 - 1981',
-      image: '/images/ags/ahenkora_osei.jpg'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    },
-    {
-      name: 'Neville Warde Sabine',
-      tenure: '1963 - 1981',
-      image: '/images/ags/neville-warde-sabine.jpeg'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    },
-    {
-      name: 'R. F. Pinder',
-      tenure: '1946 - 1951'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    },
-    {
-      name: 'Henry Vernon Cusack',
-      tenure: '1938 - 1946'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    },
-    {
-      name: 'Arthur Stanley Cramer',
-      tenure: '1933 - 1938'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    },
-    {
-      name: 'Walter Bowerley',
-      tenure: '1910 - 1932'
-      // description:
-      //   'Several distinguished professionals served as Auditor-General (or equivalent) during the colonial period and early independence era.',
-      // legacy: 'Established the foundational practices of public sector auditing in Ghana.'
-    }
-  ]
+  // The serving Auditor-General and the list of past holders come from the
+  // database (admin: /admin/auditor-general and /admin/past-auditors-general).
+  // Either section is left out when there is nothing to show — e.g. between a
+  // holder being moved to the past list and the successor being entered.
+  const { message: currentAG } = useAuditorGeneral()
+  const { pastAuditorsGeneral } = usePastAuditorsGeneral()
 
   // A Legacy of Excellence statistics (admin-managed via /admin/site-stats)
   const { stats: legacyStats } = useSiteStats('about_legacy')

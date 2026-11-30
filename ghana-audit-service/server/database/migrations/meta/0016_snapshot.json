@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "9d266239-30c4-4fe8-811d-1b49232d7bf5",
+  "id": "e161b971-8dc3-4d30-835d-8a7a0da47811",
   "prevId": "36f53207-5a84-44f5-8867-c2f503b05836",
   "tables": {
     "audit_logs": {
@@ -3375,6 +3375,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "tenure_start": {
+          "name": "tenure_start",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "is_active": {
           "name": "is_active",
           "type": "boolean",
@@ -4446,89 +4453,6 @@
       "compositePrimaryKeys": {
         "service_apps_id": {
           "name": "service_apps_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "page_content": {
-      "name": "page_content",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "page_key": {
-          "name": "page_key",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "locale": {
-          "name": "locale",
-          "type": "enum('en','ak')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "content": {
-          "name": "content",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "datetime",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "idx_page_content_page_locale": {
-          "name": "idx_page_content_page_locale",
-          "columns": [
-            "page_key",
-            "locale"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "page_content_updated_by_users_id_fk": {
-          "name": "page_content_updated_by_users_id_fk",
-          "tableFrom": "page_content",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "page_content_id": {
-          "name": "page_content_id",
           "columns": [
             "id"
           ]

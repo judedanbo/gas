@@ -40,6 +40,7 @@ export const PATH_MODULE_MAP: Record<string, ModuleKey> = {
   tenders: 'careers',
   'auditor-general': 'organization',
   'the-service': 'organization',
+  'past-auditors-general': 'organization',
   'management-team': 'organization',
   'board-members': 'organization',
   departments: 'organization',
