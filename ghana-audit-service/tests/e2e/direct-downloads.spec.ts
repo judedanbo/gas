@@ -1,6 +1,7 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
+import { SITE_DOCUMENTS, siteDocumentDownloadUrl } from '../../utils/siteDocuments'
 
 /**
  * Direct requests for the publication PDFs that ship in `public/` must be
@@ -49,4 +50,31 @@ test.describe('Direct requests for baked publication PDFs', () => {
       expect((await response.json()).message).toMatch(/official download link/i)
     })
   }
+})
+
+/**
+ * The other half of the same arrangement: a file kept out of the static asset
+ * manifest must still be in the build output, where /api/downloads/** reads it
+ * whenever it is not in Blob storage. The Strategic Plan is one of those baked
+ * PDFs, and its page links to the metered endpoint (utils/siteDocuments.ts).
+ */
+test.describe('A site document in a download-only folder', () => {
+  test.skip(
+    !process.env.PLAYWRIGHT_WEB_SERVER,
+    'Needs a production build: nuxt dev serves public/ itself.'
+  )
+
+  test('is still downloaded through its metered link', async ({ request }) => {
+    const plan = SITE_DOCUMENTS.strategicPlan
+    const source = fileURLToPath(new URL(`../../public${plan.fileUrl}`, import.meta.url))
+
+    const response = await request.get(siteDocumentDownloadUrl(plan))
+
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toBe('application/pdf')
+    expect(response.headers()['content-disposition']).toBe(
+      `attachment; filename="${plan.slug}.pdf"`
+    )
+    expect((await response.body()).length).toBe(statSync(source).size)
+  })
 })
