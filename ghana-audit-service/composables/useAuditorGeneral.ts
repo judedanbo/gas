@@ -1,32 +1,15 @@
-import type { AuditorGeneralMessage } from '~/types'
+import type { AuditorGeneralMessage, PastAuditorGeneral } from '~/types'
 
 /**
- * Fallback content mirroring what was previously hardcoded in
- * components/home/AGMessage.vue. Used ONLY when the request genuinely fails
- * (e.g. the database is unreachable) so a transient outage doesn't blank the
- * section. A successful `null` response is authoritative: the record is
- * unseeded or the admin has deactivated it, so we render nothing.
- */
-const FALLBACK_MESSAGE: AuditorGeneralMessage = {
-  id: 0,
-  photo: '/images/ags/johnson_akuamoah_asiedu.jpg',
-  name: 'Johnson Akuamoah Asiedu',
-  title: 'Auditor-General of Ghana',
-  excerpt:
-    'Our role as a public service is to audit and report on the public accounts of Ghana ' +
-    'and all public offices. Our work as state auditors is vital to the sustenance of the ' +
-    'economy of our nation. We therefore pledge as a Service to perform our constitutional ' +
-    'mandate to help protect the public purse.',
-  fullMessage:
-    '<p>Our role as a public service is to audit and report on the public accounts of Ghana ' +
-    'and all public offices. Our work as state auditors is vital to the sustenance of the ' +
-    'economy of our nation. We therefore pledge as a Service to perform our constitutional ' +
-    'mandate to help protect the public purse.</p>'
-}
-
-/**
- * Public consumer of the editable Auditor-General message singleton
- * (home page section + /about/auditor-general full-message page).
+ * Public consumer of the serving Auditor-General (home page section,
+ * /about/auditor-general full-message page and the current card on
+ * /about/past-auditors-general), edited at /admin/auditor-general.
+ *
+ * `message` is null when there is nothing to show: the record is unseeded, an
+ * admin has switched it off (as a handover does until the successor is
+ * entered), or the request failed. There is deliberately no built-in fallback
+ * person — the holder of the office changes, and a stale name is worse than a
+ * section left out for the length of an outage.
  */
 export function useAuditorGeneral() {
   const { data, pending, error } = useFetch<AuditorGeneralMessage | null>('/api/auditor-general', {
@@ -34,10 +17,24 @@ export function useAuditorGeneral() {
     default: () => null
   })
 
-  const message = computed<AuditorGeneralMessage | null>(() => {
-    if (error.value) return FALLBACK_MESSAGE
-    return data.value
-  })
+  const message = computed<AuditorGeneralMessage | null>(() => (error.value ? null : data.value))
 
   return { message, pending, error }
+}
+
+/**
+ * The list on /about/past-auditors-general, most recent holder first; edited
+ * at /admin/past-auditors-general. Empty when the request fails.
+ */
+export function usePastAuditorsGeneral() {
+  const { data, pending, error } = useFetch<PastAuditorGeneral[]>('/api/past-auditors-general', {
+    key: 'past-auditors-general',
+    default: () => []
+  })
+
+  const pastAuditorsGeneral = computed<PastAuditorGeneral[]>(() =>
+    error.value ? [] : (data.value ?? [])
+  )
+
+  return { pastAuditorsGeneral, pending, error }
 }

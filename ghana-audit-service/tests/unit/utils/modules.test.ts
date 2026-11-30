@@ -45,6 +45,12 @@ describe('moduleForPath', () => {
 
   it('gates the auditor-general profile on the organization module', () => {
     expect(moduleForPath('/api/admin/auditor-general')).toBe('organization')
+    expect(moduleForPath('/api/admin/auditor-general/move-to-past')).toBe('organization')
+  })
+
+  it('gates the past auditors-general on the organization module', () => {
+    expect(moduleForPath('/api/admin/past-auditors-general')).toBe('organization')
+    expect(moduleForPath('/api/admin/past-auditors-general/4')).toBe('organization')
   })
 
   // A new folder under server/api/admin is reachable by every signed-in user

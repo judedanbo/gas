@@ -8,6 +8,7 @@ import {
   isEmptyAppTranslation
 } from '../../utils/serviceApps'
 import { POPUP_IMAGE_SIZE_LABEL } from '~/utils/popupImage'
+import { isTenureYear, tenureRangeProblem } from '~/utils/auditorGeneralTenure'
 
 /**
  * Collect all Zod issues into dot-path keyed errors, preserving nested paths.
@@ -302,29 +303,46 @@ export const teamMemberSchema = z.object({
   })
 })
 
-// Past Auditors General
-export const pastAGSchema = z.object({
-  tenureStart: z.string().max(10),
-  tenureEnd: z.string().max(10),
-  photo: z.string().max(500).optional().nullable(),
-  displayOrder: z.number().default(0),
-  translations: translationsSchema({
-    name: z.string().min(1).max(255),
-    description: z.string().optional().nullable(),
-    legacy: z.string().optional().nullable()
-  }),
-  achievements: z
-    .array(
-      z.object({
-        displayOrder: z.number().default(0),
-        translations: translationsSchema({
-          description: z.string().min(1).max(500)
-        })
-      })
-    )
-    .optional()
-    .default([])
-})
+// Years in office ("2016") — see utils/auditorGeneralTenure.ts
+const tenureYearSchema = z
+  .string()
+  .trim()
+  .refine(isTenureYear, { message: 'Enter a four-digit year, e.g. 2021' })
+
+function refineTenureRange(
+  data: { tenureStart: string; tenureEnd: string },
+  ctx: z.RefinementCtx
+): void {
+  if (!isTenureYear(data.tenureStart) || !isTenureYear(data.tenureEnd)) return
+  const problem = tenureRangeProblem(data.tenureStart, data.tenureEnd)
+  if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['tenureEnd'] })
+}
+
+// Past Auditors-General (/admin/past-auditors-general). The Akan name may be
+// left empty when only an Akan description is given — it then repeats the
+// English name (see writePastAGTranslations).
+export const pastAGSchema = z
+  .object({
+    tenureStart: tenureYearSchema,
+    tenureEnd: tenureYearSchema,
+    photo: z.string().max(500).optional().nullable().or(z.literal('')),
+    translations: translationsSchema({
+      name: z.string().trim().min(1).max(255),
+      description: z.string().max(2000).optional().nullable()
+    })
+  })
+  .superRefine(refineTenureRange)
+
+// Moving the serving Auditor-General to the past list (their name and photo
+// come from the stored record, not the request).
+export const auditorGeneralHandoverSchema = z
+  .object({
+    tenureStart: tenureYearSchema,
+    tenureEnd: tenureYearSchema,
+    description: z.string().max(2000).optional().nullable(),
+    hideManagementProfile: z.boolean().default(true)
+  })
+  .superRefine(refineTenureRange)
 
 // Management Team
 export const managementTeamSchema = z
@@ -657,6 +675,8 @@ export function popupImageError(imageUrl: string, currentImageUrl?: string): str
 // Auditor-General message (singleton, edit-only)
 export const auditorGeneralMessageSchema = z.object({
   photo: z.string().max(500).optional().nullable().or(z.literal('')),
+  // Year the holder took office; optional ("" / null clears it)
+  tenureStart: tenureYearSchema.optional().nullable().or(z.literal('')),
   isActive: z.boolean().default(true),
   translations: translationsSchema({
     name: z.string().min(1).max(255),
@@ -878,6 +898,7 @@ export type TenderInput = z.infer<typeof tenderSchema>
 export type DepartmentInput = z.infer<typeof departmentSchema>
 export type TeamMemberInput = z.infer<typeof teamMemberSchema>
 export type PastAGInput = z.infer<typeof pastAGSchema>
+export type AuditorGeneralHandoverInput = z.infer<typeof auditorGeneralHandoverSchema>
 export type ManagementTeamInput = z.infer<typeof managementTeamSchema>
 export type BoardMemberInput = z.infer<typeof boardMemberSchema>
 export type SiteStatUpdateInput = z.infer<typeof siteStatUpdateSchema>

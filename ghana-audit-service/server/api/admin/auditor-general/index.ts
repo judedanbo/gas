@@ -1,17 +1,17 @@
 /**
- * Admin API for the Auditor-General message singleton (edit-only).
+ * Admin API for the serving Auditor-General singleton (edit-only).
  * The single row is created by the seed (npm run db:seed:auditor-general) —
- * there is no create/delete; GET and PUT operate on the first row.
+ * there is no create/delete; GET and PUT operate on the first row. When the
+ * holder leaves office, ./move-to-past.post.ts moves them to the Past
+ * Auditors-General list.
  */
 import type { H3Event } from 'h3'
-import { eq } from 'drizzle-orm'
-import { getDatabase, getPool, schema } from '../../../database'
+import { getPool } from '../../../database'
 import { requirePermission, getCurrentUser } from '../../../utils/adminHelpers'
 import { logAuditAction, createChangesObject, sanitizeForAudit } from '../../../utils/auditLogger'
 import { auditorGeneralMessageSchema, validateBody } from '../../../utils/validation'
 import { safeError } from '../../../utils/errors'
-
-type TranslationFields = { name: string; title: string; excerpt: string; fullMessage: string }
+import { fetchServingAuditorGeneral as fetchSingleton } from '../../../utils/servingAuditorGeneral'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -21,39 +21,6 @@ export default defineEventHandler(async (event) => {
 
   throw createError({ statusCode: 405, statusMessage: 'Method Not Allowed' })
 })
-
-async function fetchSingleton() {
-  const db = getDatabase()
-
-  const [message] = await db
-    .select()
-    .from(schema.auditorGeneralMessage)
-    .orderBy(schema.auditorGeneralMessage.id)
-    .limit(1)
-
-  if (!message) return null
-
-  const translations = await db
-    .select()
-    .from(schema.auditorGeneralMessageTranslations)
-    .where(eq(schema.auditorGeneralMessageTranslations.messageId, message.id))
-
-  const translationsMap = translations.reduce(
-    (acc, t) => {
-      acc[t.locale] = {
-        id: t.id,
-        name: t.name,
-        title: t.title,
-        excerpt: t.excerpt,
-        fullMessage: t.fullMessage
-      }
-      return acc
-    },
-    {} as Record<string, TranslationFields & { id: number }>
-  )
-
-  return { ...message, translations: translationsMap }
-}
 
 function notFound() {
   return createError({
@@ -91,8 +58,8 @@ async function handleUpdate(event: H3Event) {
     await connection.beginTransaction()
 
     await connection.execute(
-      `UPDATE auditor_general_message SET photo = ?, is_active = ? WHERE id = ?`,
-      [input.photo || null, input.isActive, id]
+      `UPDATE auditor_general_message SET photo = ?, tenure_start = ?, is_active = ? WHERE id = ?`,
+      [input.photo || null, input.tenureStart || null, input.isActive, id]
     )
 
     // Update or insert translations per locale

@@ -62,6 +62,22 @@ describe('transformAuditorGeneralMessage', () => {
     expect(result).toBeNull()
   })
 
+  it('includes the year they took office when set', () => {
+    const result = transformAuditorGeneralMessage(
+      { ...baseRow, tenureStart: '2021', translations: { en: enTranslation } },
+      'en'
+    )
+    expect(result?.tenureStart).toBe('2021')
+  })
+
+  it('omits the year they took office when not set', () => {
+    const result = transformAuditorGeneralMessage(
+      { ...baseRow, tenureStart: null, translations: { en: enTranslation } },
+      'en'
+    )
+    expect(result?.tenureStart).toBeUndefined()
+  })
+
   it('omits the photo when not set', () => {
     const result = transformAuditorGeneralMessage(
       { ...baseRow, photo: null, translations: { en: enTranslation } },

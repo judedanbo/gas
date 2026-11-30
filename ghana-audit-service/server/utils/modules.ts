@@ -39,6 +39,7 @@ export const PATH_MODULE_MAP: Record<string, ModuleKey> = {
   vacancies: 'careers',
   tenders: 'careers',
   'auditor-general': 'organization',
+  'past-auditors-general': 'organization',
   'management-team': 'organization',
   'board-members': 'organization',
   departments: 'organization',

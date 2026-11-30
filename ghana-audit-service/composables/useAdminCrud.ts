@@ -5,6 +5,24 @@ interface CrudOptions {
   endpoint?: string
 }
 
+interface ApiError {
+  data?: {
+    message?: string
+    errors?: Record<string, string>
+    data?: { errors?: Record<string, string> }
+  }
+  message?: string
+}
+
+/**
+ * Field-level errors from an API error. createValidationError() puts them in
+ * the error's `data`, which reaches the client as `data.data.errors`.
+ */
+function fieldErrorsFrom(err: ApiError): Record<string, string> {
+  const errors = err.data?.data?.errors ?? err.data?.errors
+  return errors && typeof errors === 'object' ? errors : {}
+}
+
 export function useAdminCrud<T extends { id: number }>(
   resource: string,
   options: CrudOptions = {}
@@ -81,15 +99,9 @@ export function useAdminCrud<T extends { id: number }>(
       }
       return item
     } catch (e: unknown) {
-      const err = e as {
-        data?: { message?: string; errors?: Record<string, string> }
-        message?: string
-      }
+      const err = e as ApiError
       error.value = err.data?.message || err.message || `Failed to create ${resource}`
-      // Extract field-level errors from API response
-      if (err.data?.errors && typeof err.data.errors === 'object') {
-        fieldErrors.value = err.data.errors
-      }
+      fieldErrors.value = fieldErrorsFrom(err)
       return null
     } finally {
       saving.value = false
@@ -114,15 +126,9 @@ export function useAdminCrud<T extends { id: number }>(
       }
       return item
     } catch (e: unknown) {
-      const err = e as {
-        data?: { message?: string; errors?: Record<string, string> }
-        message?: string
-      }
+      const err = e as ApiError
       error.value = err.data?.message || err.message || `Failed to update ${resource}`
-      // Extract field-level errors from API response
-      if (err.data?.errors && typeof err.data.errors === 'object') {
-        fieldErrors.value = err.data.errors
-      }
+      fieldErrors.value = fieldErrorsFrom(err)
       return null
     } finally {
       saving.value = false

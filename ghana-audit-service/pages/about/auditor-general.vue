@@ -48,8 +48,10 @@
           <!-- eslint-enable vue/no-v-html -->
         </div>
 
+        <!-- A failed request is an error; no message (the record is switched off,
+             e.g. between two Auditors-General) is not. -->
         <div v-else class="text-center py-12 text-gray-500 dark:text-gray-400">
-          {{ t('errors.serverErrorDesc') }}
+          {{ error ? t('errors.serverErrorDesc') : t('home.agMessage.unavailable') }}
         </div>
       </div>
     </section>
@@ -61,7 +63,7 @@
 
   const { t } = useI18n()
   const localePath = useLocalePath()
-  const { message, pending } = useAuditorGeneral()
+  const { message, pending, error } = useAuditorGeneral()
 
   useHead({
     title: t('home.agMessage.pageTitle')
