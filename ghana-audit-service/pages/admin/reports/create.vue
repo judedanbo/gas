@@ -196,6 +196,7 @@
 
 <script setup lang="ts">
   import type { AdminAuditReport, ReportInput, ReportUploadJob } from '~/types/admin'
+  import { uploadJobKind } from '~/utils/reportUploadJobUi'
 
   definePageMeta({
     layout: 'admin'
@@ -273,8 +274,8 @@
     if (!jobId) return
     try {
       const { get } = useAdminApi()
-      const job = await get<ReportUploadJob>(`reports/upload-jobs/${jobId}`)
-      if (job.status === 'failed') return
+      const job = await get<ReportUploadJob>(`upload-jobs/${jobId}`)
+      if (job.status === 'failed' || uploadJobKind(job) !== 'report') return
       form.fileUrl = job.fileUrl
       form.fileSize = job.finalSize ?? job.size
       form.thumbnail = job.thumbnailUrl ?? ''

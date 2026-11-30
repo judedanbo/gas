@@ -1,15 +1,56 @@
-import type { ReportUploadJob } from '~/types/admin'
+import type { ReportUploadJob, UploadJobKind } from '~/types/admin'
 import type { OptimizationPhase } from '~/composables/useReportOptimization'
 import {
+  ocrSkippedMessage,
   optimizationErrorMessage,
   optimizationPageLabel,
   optimizationPhaseLabel
 } from '~/utils/reportOptimizationUi'
 import { formatBytes } from '~/utils/formatBytes'
 
-// Admin-facing copy for background report uploads. Like the optimization
-// copy, the server only sends fixed codes; wording lives here. The admin
-// surface is intentionally English-only.
+// Admin-facing copy for background PDF uploads (A-G reports and
+// publications). Like the optimization copy, the server only sends fixed
+// codes; wording lives here. The admin surface is intentionally English-only.
+
+/** What a job uploaded; a job from an older server build is an A-G report. */
+export function uploadJobKind(job: Pick<ReportUploadJob, 'kind'>): UploadJobKind {
+  return job.kind ?? 'report'
+}
+
+export interface UploadJobTarget {
+  /** "report" / "publication", for sentences. */
+  noun: string
+  /** "Report" / "Publication", for labels and titles. */
+  label: string
+  /** The saved row using the file, once there is one. */
+  id: number | null
+  title: string | null
+  /** That row's edit page. */
+  editPath: string | null
+  /** Where a new row is created from this upload. */
+  createPath: string
+}
+
+const TARGETS: Record<UploadJobKind, { noun: string; label: string; base: string }> = {
+  report: { noun: 'report', label: 'Report', base: '/admin/reports' },
+  publication: { noun: 'publication', label: 'Publication', base: '/admin/publications' }
+}
+
+/** What the job's file belongs to, and where that is edited or created. */
+export function uploadJobTarget(job: ReportUploadJob): UploadJobTarget {
+  const kind = uploadJobKind(job)
+  const { noun, label, base } = TARGETS[kind]
+  const id = (kind === 'publication' ? job.publicationId : job.reportId) ?? null
+  const title = (kind === 'publication' ? job.publicationTitle : job.reportTitle) ?? null
+  return {
+    noun,
+    label,
+    id,
+    title,
+    editPath: id ? `${base}/${id}/edit` : null,
+    createPath: `${base}/create`
+  }
+}
 
 const UPLOAD_ERROR_MESSAGES: Record<string, string> = {
   STALLED:
@@ -92,6 +133,15 @@ export function uploadJobResultSummary(job: ReportUploadJob): string | null {
   if (!r) return null
   if (r.skippedCompression) return 'File was already well-compressed; original kept.'
   return `Reduced ${formatBytes(r.originalSize)} → ${formatBytes(r.optimizedSize)} (saved ${formatBytes(r.savedBytes)})`
+}
+
+/**
+ * For a completed upload: scanned pages that were left without OCR to keep
+ * the PDF's bookmarks. Null when there are none.
+ */
+export function uploadJobOcrSkippedNote(job: ReportUploadJob): string | null {
+  if (job.status !== 'completed' || job.optimizationStatus !== 'success') return null
+  return ocrSkippedMessage(job.optimizationResult?.ocrSkippedPages)
 }
 
 /** "5 minutes ago" style stamp for notification lists. */

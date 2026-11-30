@@ -23,7 +23,14 @@ const dbConfig = {
   database: process.env.DB_NAME || 'ghana_audit_service'
 }
 
-const departmentsData = [
+// Key functions are English only here; Akan is entered at /admin/departments.
+// Migration 0015 adds the same lists to a database seeded before they existed.
+const departmentsData: Array<{
+  slug: string
+  displayOrder: number
+  translations: { en: { name: string; description: string } }
+  functions: string[]
+}> = [
   {
     slug: 'central-government-audit',
     displayOrder: 0,
@@ -33,7 +40,13 @@ const departmentsData = [
         description:
           'Responsible for the audit of central government ministries, departments, and agencies to ensure accountability and transparency in the management of public resources.'
       }
-    }
+    },
+    functions: [
+      'Financial audits of Ministries, Departments and Agencies',
+      'Audit of Ghana’s foreign missions abroad',
+      'Regional and district-level audit operations',
+      'Compliance and internal control assessments'
+    ]
   },
   {
     slug: 'commercial-audit',
@@ -44,7 +57,13 @@ const departmentsData = [
         description:
           'Oversees audits of state-owned enterprises, joint ventures, and commercial entities to ensure proper stewardship of public investments.'
       }
-    }
+    },
+    functions: [
+      'Public Boards and Corporations audits',
+      'Bank of Ghana audits',
+      'Tertiary institution audits',
+      'Statutory institution audits'
+    ]
   },
   {
     slug: 'performance-special-audit',
@@ -55,7 +74,13 @@ const departmentsData = [
         description:
           'Conducts value-for-money audits, performance evaluations, and special investigations to assess the efficiency and effectiveness of government programmes.'
       }
-    }
+    },
+    functions: [
+      'Performance audits (economy, efficiency, effectiveness)',
+      'Special Funds audits',
+      'Information Technology audits',
+      'Value-for-money assessments of government programs'
+    ]
   },
   {
     slug: 'finance-admin-hr',
@@ -66,7 +91,8 @@ const departmentsData = [
         description:
           'Manages the internal operations of the Audit Service including financial administration, human resource development, and corporate services.'
       }
-    }
+    },
+    functions: []
   },
   {
     slug: 'eida-southern-zone',
@@ -77,7 +103,13 @@ const departmentsData = [
         description:
           'Audits educational institutions and district assemblies in the southern sector of Ghana, including universities, polytechnics, and metropolitan/municipal/district assemblies.'
       }
-    }
+    },
+    functions: [
+      'Pre-Tertiary institution audits',
+      'Tertiary institution audits',
+      'Metropolitan, Municipal and District Assembly audits',
+      'Traditional Council audits'
+    ]
   },
   {
     slug: 'eida-northern-zone',
@@ -88,7 +120,13 @@ const departmentsData = [
         description:
           'Audits educational institutions and district assemblies in the northern zone of Ghana, covering the northern, upper east, upper west, savannah, north east, and Oti regions.'
       }
-    }
+    },
+    functions: [
+      'Pre-Tertiary institution audits',
+      'Tertiary institution audits',
+      'Metropolitan, Municipal and District Assembly audits',
+      'Traditional Council audits'
+    ]
   }
 ]
 
@@ -132,6 +170,18 @@ async function seed() {
         name: dept.translations.en.name,
         description: dept.translations.en.description
       })
+
+      for (const [index, description] of dept.functions.entries()) {
+        const [fn] = await db.insert(schema.departmentFunctions).values({
+          departmentId: deptId,
+          displayOrder: index
+        })
+        await db.insert(schema.departmentFunctionTranslations).values({
+          functionId: fn.insertId,
+          locale: 'en',
+          description
+        })
+      }
 
       console.log(`  - Created: ${dept.translations.en.name}`)
     }

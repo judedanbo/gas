@@ -1,4 +1,5 @@
 import type { PaginatedResponse, ReportUploadResponse, UploadResponse } from '~/types/admin'
+import type { PipelineUploadType, UploadType } from '~/utils/uploadLimits'
 
 export interface UploadOptions {
   /** Byte-transfer progress, 0–1. */
@@ -128,8 +129,9 @@ export function useAdminApi() {
   }
 
   // Multipart POST over XMLHttpRequest — the only browser API that reports
-  // upload (request body) progress, which $fetch cannot. Report PDFs run to
-  // 100MB, so the admin needs to see the transfer moving.
+  // upload (request body) progress, which $fetch cannot. Report and
+  // publication PDFs run to 200MB, so the admin needs to see the transfer
+  // moving.
   function xhrUpload<T>(url: string, formData: FormData, opts: UploadOptions = {}): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
@@ -191,10 +193,11 @@ export function useAdminApi() {
   }
 
   // File upload (synchronous server-side persistence; images, thumbnails,
-  // pop-up images, publications).
+  // pop-up images, tender documents). Report and publication PDFs go through
+  // uploadPdf below instead.
   async function upload(
     file: File,
-    type: 'report' | 'publication' | 'image' | 'thumbnail' | 'popup',
+    type: Exclude<UploadType, PipelineUploadType>,
     opts: UploadOptions = {}
   ): Promise<UploadResponse> {
     const formData = new FormData()
@@ -206,10 +209,12 @@ export function useAdminApi() {
     }
   }
 
-  // A-G report upload: the request ends when the bytes land; storing,
-  // thumbnailing and optimization continue as a server-side job that the
-  // response identifies (see useReportUploadJobs for following it).
-  async function uploadReport(
+  // A-G report or publication PDF upload: the request ends when the bytes
+  // land; storing, thumbnailing and optimization continue as a server-side
+  // job that the response identifies (see useReportUploadJobs for following
+  // it).
+  async function uploadPdf(
+    kind: PipelineUploadType,
     file: File,
     opts: ReportUploadOptions = {}
   ): Promise<ReportUploadResponse> {
@@ -219,12 +224,16 @@ export function useAdminApi() {
     if (opts.preset) params.set('preset', opts.preset)
     if (opts.allowDropBookmarks) params.set('allowDropBookmarks', 'true')
     const qs = params.toString()
-    const url = `/api/admin/reports/upload${qs ? `?${qs}` : ''}`
+    const url = `/api/admin/${kind}s/upload${qs ? `?${qs}` : ''}`
     try {
       return await xhrUpload<ReportUploadResponse>(url, formData, opts)
     } catch (error: unknown) {
       return handleUploadError(error)
     }
+  }
+
+  function uploadReport(file: File, opts: ReportUploadOptions = {}) {
+    return uploadPdf('report', file, opts)
   }
 
   return {
@@ -236,6 +245,7 @@ export function useAdminApi() {
     patch,
     del,
     upload,
+    uploadPdf,
     uploadReport
   }
 }

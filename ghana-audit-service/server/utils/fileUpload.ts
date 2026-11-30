@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import { createWriteStream, existsSync, mkdirSync } from 'fs'
 import { copyFile, unlink } from 'fs/promises'
 import { tmpdir } from 'os'
-import { join, extname } from 'path'
+import { dirname, join, extname } from 'path'
 import type { Readable } from 'stream'
 import { pipeline } from 'stream/promises'
 import Busboy from 'busboy'
@@ -10,8 +10,9 @@ import { createError, type H3Error, type H3Event } from 'h3'
 import { blobKeyFromFileUrl, getContainerClient, uploadBlobFromFile } from './blobStorage'
 import { assertImageDimensions, type ImageDimensions } from './imageDimensions'
 import { POPUP_IMAGE_HEIGHT, POPUP_IMAGE_WIDTH } from '~/utils/popupImage'
+import { UPLOAD_MAX_BYTES, type UploadType } from '~/utils/uploadLimits'
 
-export type UploadType = 'report' | 'publication' | 'image' | 'thumbnail' | 'popup'
+export type { UploadType }
 
 export interface UploadConfig {
   allowedTypes: string[]
@@ -51,10 +52,14 @@ export interface ReceivedFile {
   size: number
 }
 
+// Sizes live in ~/utils/uploadLimits.ts, which the browser checks against too.
 export const uploadConfigs: Record<UploadType, UploadConfig> = {
+  // A-G reports and publications are only ever stored by the background
+  // pipeline (reportUploadPipeline.ts), which optimizes every one of them —
+  // that is what makes files this large acceptable.
   report: {
     allowedTypes: ['application/pdf'],
-    maxSize: 100 * 1024 * 1024, // 100MB
+    maxSize: UPLOAD_MAX_BYTES.report,
     directory: 'reports',
     baseDir: 'public/pdf',
     urlBase: '/pdf',
@@ -62,7 +67,7 @@ export const uploadConfigs: Record<UploadType, UploadConfig> = {
   },
   publication: {
     allowedTypes: ['application/pdf'],
-    maxSize: 10 * 1024 * 1024, // 10MB
+    maxSize: UPLOAD_MAX_BYTES.publication,
     directory: 'publications',
     // Like reports: served via /api/downloads/publications/{id} (blob-first),
     // and direct /uploads/publications/*.pdf access is blocked (staticAssets),
@@ -70,14 +75,22 @@ export const uploadConfigs: Record<UploadType, UploadConfig> = {
     // would be invisible in production anyway (only .output/public is served).
     backend: 'blob'
   },
+  // Other PDFs (tender documents): stored exactly as sent, so the limit stays
+  // small. They share the publications directory, where they have always gone.
+  document: {
+    allowedTypes: ['application/pdf'],
+    maxSize: UPLOAD_MAX_BYTES.document,
+    directory: 'publications',
+    backend: 'blob'
+  },
   image: {
     allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-    maxSize: 5 * 1024 * 1024, // 5MB
+    maxSize: UPLOAD_MAX_BYTES.image,
     directory: 'images'
   },
   thumbnail: {
     allowedTypes: ['image/jpeg', 'image/png', 'image/webp'],
-    maxSize: 2 * 1024 * 1024, // 2MB
+    maxSize: UPLOAD_MAX_BYTES.thumbnail,
     directory: 'thumbnails'
   },
   // Site pop-up images: always exactly 1600 × 800. Kept in their own directory
@@ -85,7 +98,7 @@ export const uploadConfigs: Record<UploadType, UploadConfig> = {
   // (popupImageError() in validation.ts).
   popup: {
     allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-    maxSize: 5 * 1024 * 1024, // 5MB
+    maxSize: UPLOAD_MAX_BYTES.popup,
     directory: 'popups',
     dimensions: { width: POPUP_IMAGE_WIDTH, height: POPUP_IMAGE_HEIGHT }
   }
@@ -151,6 +164,14 @@ function getExtensionFromMime(mimeType: string): string {
 export function uploadUrlFor(config: UploadConfig, filename: string): string {
   const urlBase = config.urlBase || '/uploads'
   return `${urlBase}/${config.directory}/${filename}`
+}
+
+/**
+ * Where persistUpload() writes a file when it goes to disk rather than Blob.
+ * The background pipeline optimizes that very file in place.
+ */
+export function uploadDiskPathFor(config: UploadConfig, filename: string): string {
+  return join(config.baseDir || getUploadBaseDir(), config.directory, filename)
 }
 
 async function removeQuietly(path: string): Promise<void> {
@@ -327,17 +348,19 @@ export async function persistUpload(
     return urlPath
   }
 
-  const baseDir = config.baseDir || getUploadBaseDir()
-  const uploadDir = join(baseDir, config.directory)
-  ensureDirectoryExists(uploadDir)
+  const destination = uploadDiskPathFor(config, filename)
+  ensureDirectoryExists(dirname(destination))
   // copyFile rather than rename: the spool dir and the upload dir are usually
   // different filesystems (tmpfs / Azure Files mount), where rename fails.
-  await copyFile(sourcePath, join(uploadDir, filename))
+  await copyFile(sourcePath, destination)
   return urlPath
 }
 
 /**
- * Handle file upload
+ * Receive and store an upload in one request (images, thumbnails, pop-up
+ * images, tender documents). A-G report and publication PDFs do not come
+ * through here: they are stored by the background pipeline, which also
+ * optimizes them (handleBackgroundPdfUpload).
  */
 export async function handleFileUpload(event: H3Event, type: UploadType): Promise<UploadResult> {
   const config = uploadConfigs[type]

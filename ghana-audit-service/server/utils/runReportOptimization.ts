@@ -54,17 +54,17 @@ export async function runReportOptimization(opts: RunReportOptimizationOptions):
     // bytes back to the same key. Must happen before the DB fileSize update
     // and the success event — if the upload fails, Blob still holds the
     // original and the error path reports honestly. Streamed from disk in
-    // blocks rather than read into a Buffer: PDFs run to 100MB and the pod
-    // memory limit is 512Mi.
+    // blocks rather than read into a Buffer: PDFs run to 200MB and the pod
+    // memory limit is 1Gi.
     if (blobKey && !result.skippedCompression) {
       signal?.throwIfAborted()
       await uploadBlobFromFile(blobKey, pdfPath, 'application/pdf')
     }
 
-    // Persist size + optimization metadata on the report row — by reportId
-    // for the edit flow, by fileUrl for a create-flow report that was saved
-    // while the job ran. (An unsaved create form instead carries the result
-    // via the modal's update:optimization emit / the upload job row.)
+    // Persist size + optimization metadata on the row that uses the file — by
+    // reportId for the edit flow, by fileUrl for a report or publication that
+    // was saved while the job ran. (An unsaved create form instead carries the
+    // result via the modal's update:optimization emit / the upload job row.)
     await persistOptimizationResult(fileUrl, reportId, preset, result)
 
     // Clears an error the job was given while this ran on (INTERRUPTED by a
@@ -80,7 +80,9 @@ export async function runReportOptimization(opts: RunReportOptimizationOptions):
       skippedCompression: result.skippedCompression,
       nativePages: result.nativePages,
       scannedPages: result.scannedPages,
-      ocrFailedPages: result.ocrFailedPages
+      ocrFailedPages: result.ocrFailedPages,
+      bookmarksKept: result.bookmarksKept,
+      ocrSkippedPages: result.ocrSkippedPages
     })
 
     void logAuditActionAs(actor, 'update', 'report_optimization', reportId, {
@@ -93,7 +95,9 @@ export async function runReportOptimization(opts: RunReportOptimizationOptions):
         nativePages: result.nativePages,
         scannedPages: result.scannedPages,
         ocrFailedPages: result.ocrFailedPages,
-        skippedCompression: result.skippedCompression
+        skippedCompression: result.skippedCompression,
+        bookmarksKept: result.bookmarksKept,
+        ocrSkippedPages: result.ocrSkippedPages
       }
     })
   } catch (err) {

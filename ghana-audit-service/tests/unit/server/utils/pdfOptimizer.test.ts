@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
+  COMPRESS_RUN_PAGES,
   optimizeReportPdf,
   PdfOptimizerError,
   __setExecRunnerForTests,
@@ -81,11 +82,31 @@ function pdfinfoResult(pages: number): string {
 }
 
 // qpdf --json=2 --json-key=outlines output. A non-empty `outlines` array means
-// the document has bookmarks.
-function qpdfOutlines(count = 0): string {
+// the document has bookmarks: `count` top-level entries that each lead to a
+// page, `nested` more under the first, and `broken` whose page no longer
+// exists (qpdf reports those with a null target).
+function qpdfOutlines(count = 0, nested = 0, broken = 0): string {
   return JSON.stringify({
     version: 2,
-    outlines: Array.from({ length: count }, (_, i) => ({ title: `Item ${i + 1}` }))
+    outlines: [
+      ...Array.from({ length: count }, (_, i) => ({
+        title: `Item ${i + 1}`,
+        destpageposfrom1: i + 1,
+        kids:
+          i === 0
+            ? Array.from({ length: nested }, (_, k) => ({
+                title: `Item 1.${k + 1}`,
+                destpageposfrom1: 1,
+                kids: []
+              }))
+            : []
+      })),
+      ...Array.from({ length: broken }, (_, i) => ({
+        title: `Gone ${i + 1}`,
+        destpageposfrom1: null,
+        kids: []
+      }))
+    ]
   })
 }
 
@@ -103,16 +124,151 @@ describe('optimizeReportPdf', () => {
     )
   })
 
-  it('rejects with HAS_BOOKMARKS when the source PDF has bookmarks (default)', async () => {
-    const input = makeInputPdf()
-    programExec([
+  // A 3-page PDF with bookmarks: page 2 is native, page 3 a scan. By default
+  // it is compressed whole — Ghostscript reads the input itself, nothing is
+  // OCRed or merged — and `outlinesAfter` is what qpdf then finds in the
+  // result (which Ghostscript wrote 800 bytes long).
+  function bookmarkedProgram(
+    gsCalls: string[][],
+    outlinesAfter: string,
+    outlinesBefore = qpdfOutlines(2, 1)
+  ): Matcher[] {
+    return [
       () => ({ stdout: pdfinfoResult(3), stderr: '' }),
-      // qpdf outlines → 2 bookmarks present
-      () => ({ stdout: qpdfOutlines(2), stderr: '' })
-    ])
-    await expect(optimizeReportPdf(input)).rejects.toMatchObject({
-      code: 'HAS_BOOKMARKS'
+      // qpdf outlines → by default 2 bookmarks, one with a nested entry: 3 in all
+      () => ({ stdout: outlinesBefore, stderr: '' }),
+      (_b, args) => {
+        writeSplitPages(args[args.length - 1].replace(/[\\/]page-%d\.pdf$/, ''), 3)
+        return { stdout: '', stderr: '' }
+      },
+      // classify page 2: pdftotext → native
+      () => ({ stdout: 'Plenty of vector text here for the classifier.', stderr: '' }),
+      // classify page 3: no text, no fonts, one image → scanned
+      () => ({ stdout: '', stderr: '' }),
+      () => ({
+        stdout: 'name type encoding emb sub uni object ID\n--- --- --- --- --- --- ---',
+        stderr: ''
+      }),
+      () => ({
+        stdout:
+          'page num  type  width height\n--- ---  ---  ----- ------\n   3   0 image  2480  3508',
+        stderr: ''
+      }),
+      // gs, straight on the input
+      (bin, args) => {
+        gsCalls.push([bin, ...args])
+        const out = args.find((a) => a.startsWith('-sOutputFile='))!.replace('-sOutputFile=', '')
+        writeFileSync(out, Buffer.alloc(800, 0x21))
+        return { stdout: '', stderr: '' }
+      },
+      // qpdf outlines of the compressed file
+      () => ({ stdout: outlinesAfter, stderr: '' }),
+      () => ({ stdout: pdfinfoResult(3), stderr: '' })
+    ]
+  }
+
+  it('compresses a PDF with bookmarks as one document, so they are kept (default)', async () => {
+    const input = makeInputPdf(2048)
+    const gsCalls: string[][] = []
+    programExec(bookmarkedProgram(gsCalls, qpdfOutlines(2, 1)))
+
+    const phases: string[] = []
+    const result = await optimizeReportPdf(input, { onProgress: (e) => phases.push(e.phase) })
+
+    // Ghostscript read the original, not a page-by-page reassembly (which
+    // would have lost the outline) — and no page was rasterized for OCR:
+    // the exec queue holds no pdftoppm, tesseract or merge call.
+    expect(gsCalls).toHaveLength(1)
+    expect(gsCalls[0][0]).toBe('gs')
+    expect(gsCalls[0].at(-1)).toBe(input)
+    expect(phases).toEqual(['inspect', 'split', 'classify', 'classify', 'compress', 'done'])
+
+    expect(result).toMatchObject({
+      bookmarksKept: true,
+      // The scan stays a scan, and is reported so the admin can choose OCR.
+      ocrSkippedPages: 1,
+      scannedPages: 1,
+      nativePages: 2,
+      ocrFailedPages: 0,
+      pageCount: 3,
+      skippedCompression: false,
+      optimizedSize: 800
     })
+    expect((await fs.stat(input)).size).toBe(800)
+  })
+
+  it('leaves the original alone (HAS_BOOKMARKS) when compression would lose bookmarks', async () => {
+    const input = makeInputPdf(2048)
+    // Ghostscript's output has only the two top-level entries left.
+    programExec(bookmarkedProgram([], qpdfOutlines(2, 0)))
+
+    await expect(optimizeReportPdf(input)).rejects.toMatchObject({ code: 'HAS_BOOKMARKS' })
+
+    // Smaller result in hand, but the input was never replaced.
+    expect((await fs.stat(input)).size).toBe(2048)
+  })
+
+  // PDFs cut down with a page-extraction tool keep bookmarks to the pages
+  // that were removed. Ghostscript drops those; nothing of use is lost, so
+  // they must not leave the file unoptimized.
+  it('does not hold a PDF back over bookmarks that were already broken', async () => {
+    const input = makeInputPdf(2048)
+    programExec(
+      bookmarkedProgram(
+        [],
+        // after: the three working bookmarks, the broken one gone
+        qpdfOutlines(2, 1),
+        // before: three working bookmarks and one to a page that is gone
+        qpdfOutlines(2, 1, 1)
+      )
+    )
+
+    const result = await optimizeReportPdf(input)
+
+    expect(result).toMatchObject({ bookmarksKept: true, skippedCompression: false })
+    expect((await fs.stat(input)).size).toBe(800)
+  })
+
+  it('takes the page-by-page route when no bookmark leads anywhere', async () => {
+    const input = makeInputPdf(1024)
+    const events: Array<{ phase: string; hasBookmarks?: boolean }> = []
+
+    programExec([
+      () => ({ stdout: pdfinfoResult(2), stderr: '' }),
+      // An outline, but every entry points at a page that is gone.
+      () => ({ stdout: qpdfOutlines(0, 0, 2), stderr: '' }),
+      (_b, args) => {
+        writeSplitPages(args[args.length - 1].replace(/[\\/]page-%d\.pdf$/, ''), 2)
+        return { stdout: '', stderr: '' }
+      },
+      () => ({ stdout: 'enough text to call native here.', stderr: '' }),
+      // qpdf merge, then gs on the merged pages: the full route
+      (_b, args) => {
+        writeFileSync(args[args.length - 1], Buffer.alloc(800, 0x21))
+        return { stdout: '', stderr: '' }
+      },
+      (_b, args) => {
+        const out = args.find((a) => a.startsWith('-sOutputFile='))!.replace('-sOutputFile=', '')
+        writeFileSync(out, Buffer.alloc(500, 0x21))
+        return { stdout: '', stderr: '' }
+      },
+      () => ({ stdout: pdfinfoResult(2), stderr: '' })
+    ])
+
+    const result = await optimizeReportPdf(input, { onProgress: (e) => events.push(e) })
+
+    expect(result).toMatchObject({ bookmarksKept: false, ocrSkippedPages: 0 })
+    expect(events.map((e) => e.phase)).toContain('merge')
+    // Still reported as having an outline, for what that is worth.
+    expect(events[0]).toMatchObject({ phase: 'inspect', hasBookmarks: true })
+  })
+
+  it('does not swap in a compressed file whose bookmarks cannot be read back', async () => {
+    const input = makeInputPdf(2048)
+    programExec(bookmarkedProgram([], 'not json'))
+
+    await expect(optimizeReportPdf(input)).rejects.toMatchObject({ code: 'HAS_BOOKMARKS' })
+    expect((await fs.stat(input)).size).toBe(2048)
   })
 
   it('reports MISSING_BINARY when qpdf is not installed', async () => {
@@ -445,8 +601,104 @@ describe('optimizeReportPdf', () => {
       () => ({ stdout: pdfinfoResult(2), stderr: '' })
     ])
 
+    // The page-by-page route ran (split, classify, merge, gs): the queue is
+    // only consumed in full that way.
     const result = await optimizeReportPdf(input, { allowDropBookmarks: true })
     expect(result.optimizedSize).toBeLessThan(result.originalSize)
+    expect(result).toMatchObject({ bookmarksKept: false, ocrSkippedPages: 0 })
+  })
+
+  describe('long documents', () => {
+    const NATIVE_TEXT = { stdout: 'Plenty of vector text here for the classifier.', stderr: '' }
+
+    /** Runs a native PDF of `pages` pages; records each qpdf merge and gs call. */
+    async function optimizeNative(pages: number) {
+      const input = makeInputPdf(4096)
+      const merges: Array<{ inputs: string[]; out: string }> = []
+      const gsInputs: string[] = []
+
+      __setExecRunnerForTests(async (bin, args) => {
+        if (bin === 'pdfinfo') return { stdout: pdfinfoResult(pages), stderr: '' }
+        if (bin === 'pdftotext') return NATIVE_TEXT
+        if (bin === 'gs') {
+          const out = args.find((a) => a.startsWith('-sOutputFile='))!.replace('-sOutputFile=', '')
+          gsInputs.push(args.at(-1)!)
+          writeFileSync(out, Buffer.alloc(100, 0x21))
+          return { stdout: '', stderr: '' }
+        }
+        if (bin === 'qpdf' && args.includes('--json-key=outlines')) {
+          return { stdout: qpdfOutlines(0), stderr: '' }
+        }
+        if (bin === 'qpdf' && args.includes('--split-pages=1')) {
+          writeSplitPages(args.at(-1)!.replace(/[\\/]page-%d\.pdf$/, ''), pages)
+          return { stdout: '', stderr: '' }
+        }
+        if (bin === 'qpdf' && args.includes('--pages')) {
+          const inputs = args.slice(args.indexOf('--pages') + 1, args.indexOf('--'))
+          merges.push({ inputs, out: args.at(-1)! })
+          writeFileSync(args.at(-1)!, Buffer.alloc(200, 0x21))
+          return { stdout: '', stderr: '' }
+        }
+        throw new Error(`Unexpected execFile call: ${bin} ${args.join(' ')}`)
+      })
+
+      const phases: string[] = []
+      const result = await optimizeReportPdf(input, {
+        onProgress: (e) => e.phase !== 'classify' && phases.push(e.phase)
+      })
+      return { result, merges, gsInputs, phases }
+    }
+
+    const pageNumber = (path: string) => Number(/page-(\d+)\.pdf$/.exec(path)![1])
+
+    it('compresses a document that fits one run in a single Ghostscript call', async () => {
+      const { merges, gsInputs, phases } = await optimizeNative(COMPRESS_RUN_PAGES)
+
+      expect(merges).toHaveLength(1)
+      expect(merges[0].inputs).toHaveLength(COMPRESS_RUN_PAGES)
+      expect(gsInputs).toEqual([merges[0].out])
+      expect(phases).toEqual(['inspect', 'split', 'merge', 'compress', 'done'])
+    })
+
+    // Ghostscript's memory grows with every page of a run; unbounded, a long
+    // scan gets the pod OOM-killed and is never optimized at all.
+    it('compresses a longer document in bounded runs of pages and joins them in order', async () => {
+      const pages = COMPRESS_RUN_PAGES * 2 + 5
+      const { result, merges, gsInputs, phases } = await optimizeNative(pages)
+
+      // Three runs of pages, then one merge of the three compressed parts.
+      expect(merges).toHaveLength(4)
+      const [first, second, third, join] = merges
+      expect(first.inputs).toHaveLength(COMPRESS_RUN_PAGES)
+      expect(second.inputs).toHaveLength(COMPRESS_RUN_PAGES)
+      expect(third.inputs).toHaveLength(5)
+      // No run was handed more pages than the bound, and no page was lost,
+      // repeated or reordered on the way.
+      expect([...first.inputs, ...second.inputs, ...third.inputs].map(pageNumber)).toEqual(
+        Array.from({ length: pages }, (_, i) => i + 1)
+      )
+
+      // Each run was compressed on its own…
+      expect(gsInputs).toEqual([first.out, second.out, third.out])
+      // …and the final file is the compressed parts, in page order.
+      expect(join.inputs.map((path) => /part-(\d+)\.pdf$/.exec(path)![1])).toEqual(['0', '1', '2'])
+
+      // A progress event per run keeps the stall watchdog informed.
+      expect(phases).toEqual([
+        'inspect',
+        'split',
+        'merge',
+        'compress',
+        'compress',
+        'compress',
+        'done'
+      ])
+      expect(result).toMatchObject({
+        pageCount: pages,
+        nativePages: pages,
+        skippedCompression: false
+      })
+    })
   })
 
   // A 2-page native run whose Ghostscript output (800 bytes) is smaller than

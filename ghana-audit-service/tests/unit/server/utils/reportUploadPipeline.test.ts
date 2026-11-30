@@ -20,7 +20,7 @@ import { pushEvent, updateJob } from '~/server/utils/pdfOptimizationJobs'
 import { __resetSchedulerForTests } from '~/server/utils/pdfOptimizationScheduler'
 import { logWarn } from '~/server/utils/logger'
 import {
-  applyUploadJobToReport,
+  applyUploadJobToTarget,
   finalizeExhaustedUploadJobs,
   listInterruptedUploadJobs,
   type ReportUploadJob
@@ -111,7 +111,7 @@ vi.mock('~/server/utils/reportUploadJobs', async () => {
     }),
     finalizeExhaustedUploadJobs: vi.fn(async () => 0),
     uploadWorkerId: vi.fn(() => 'pod-test'),
-    applyUploadJobToReport: vi.fn(async () => undefined)
+    applyUploadJobToTarget: vi.fn(async () => undefined)
   }
 })
 
@@ -119,14 +119,22 @@ vi.mock('~/server/utils/fileUpload', () => ({
   uploadConfigs: {
     report: {
       allowedTypes: ['application/pdf'],
-      maxSize: 100 * 1024 * 1024,
+      maxSize: 200 * 1024 * 1024,
       directory: 'reports',
       baseDir: 'public/pdf',
       urlBase: '/pdf',
       backend: 'blob'
+    },
+    publication: {
+      allowedTypes: ['application/pdf'],
+      maxSize: 200 * 1024 * 1024,
+      directory: 'publications',
+      backend: 'blob'
     }
   },
-  persistUpload: vi.fn(async () => '/pdf/reports/x.pdf')
+  persistUpload: vi.fn(async () => '/pdf/reports/x.pdf'),
+  // Nothing is really written, so the pipeline falls back to the spool file.
+  uploadDiskPathFor: vi.fn(() => '/nonexistent/gas-test-upload.pdf')
 }))
 
 vi.mock('~/server/utils/generateThumbnail', () => ({
@@ -175,7 +183,9 @@ function seedJob(overrides: Partial<ReportUploadJob> = {}): ReportUploadJob {
   const row: ReportUploadJob = {
     id: `00000000-0000-4000-8000-${String(++nextId).padStart(12, '0')}`,
     userId: 1,
+    kind: 'report',
     reportId: null,
+    publicationId: null,
     status: 'queued',
     progress: 2,
     phase: null,
@@ -221,7 +231,9 @@ const successResult = {
   nativePages: 2,
   scannedPages: 1,
   ocrFailedPages: 0,
-  pageCount: 3
+  pageCount: 3,
+  bookmarksKept: false,
+  ocrSkippedPages: 0
 }
 
 /**
@@ -307,9 +319,63 @@ describe('runReportUploadPipeline', () => {
     )
 
     // Outputs are pushed to the report row after the completed write.
-    expect(applyUploadJobToReport).toHaveBeenCalledWith(
+    expect(applyUploadJobToTarget).toHaveBeenCalledWith(
       expect.objectContaining({ id: job.id, status: 'completed' })
     )
+  })
+
+  it('stores, optimizes and reports a publication exactly like a report', async () => {
+    const job = seedJob({
+      kind: 'publication',
+      filename: '20260929-bulletin.pdf',
+      fileUrl: '/uploads/publications/20260929-bulletin.pdf'
+    })
+
+    await runReportUploadPipeline(job, SPOOL, { actor })
+
+    // Same stages — a publication is never stored without being optimized.
+    expect(store.statuses).toEqual(['storing', 'thumbnail', 'optimizing', 'completed'])
+    // Stored where publications live, not with the reports.
+    expect(persistUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ directory: 'publications' }),
+      job.filename,
+      SPOOL,
+      'application/pdf'
+    )
+    expect(runReportOptimization).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fileUrl: job.fileUrl,
+        source: expect.objectContaining({ path: SPOOL })
+      })
+    )
+    expect(rowOf(job)).toMatchObject({
+      status: 'completed',
+      finalSize: 3000,
+      optimizationStatus: 'success',
+      thumbnailUrl: '/uploads/thumbnails/cover.jpg'
+    })
+    // The finished job is what patches the publication row (by its kind).
+    expect(applyUploadJobToTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ id: job.id, kind: 'publication', status: 'completed' })
+    )
+  })
+
+  it('records that bookmarks were kept and which pages went without OCR', async () => {
+    const job = seedJob()
+    vi.mocked(runReportOptimization).mockImplementation(async ({ jobId }) => {
+      updateJob(jobId, {
+        status: 'success',
+        result: { ...successResult, bookmarksKept: true, scannedPages: 1, ocrSkippedPages: 1 }
+      })
+    })
+
+    await runReportUploadPipeline(job, SPOOL, { actor })
+
+    expect(rowOf(job).optimizationResult).toMatchObject({
+      preset: 'ebook',
+      bookmarksKept: true,
+      ocrSkippedPages: 1
+    })
   })
 
   it('marks the job failed (STORE_FAILED) when storage rejects, without optimizing', async () => {
@@ -385,7 +451,7 @@ describe('runReportUploadPipeline', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(rowOf(job)).toMatchObject({ status: 'optimizing', runId: 'other-run' })
     expect(store.statuses).not.toContain('completed')
-    expect(applyUploadJobToReport).not.toHaveBeenCalled()
+    expect(applyUploadJobToTarget).not.toHaveBeenCalled()
   })
 })
 
@@ -535,7 +601,7 @@ describe('runResumedUploadPipeline', () => {
     // The materialized temp copy is removed once.
     const source = await vi.mocked(materializePdfSource).mock.results[0].value
     expect(source.cleanup).toHaveBeenCalledTimes(1)
-    expect(applyUploadJobToReport).toHaveBeenCalled()
+    expect(applyUploadJobToTarget).toHaveBeenCalled()
   })
 
   it('renders the thumbnail when the interrupted run had not got to it', async () => {

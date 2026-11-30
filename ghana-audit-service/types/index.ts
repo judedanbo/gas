@@ -113,11 +113,15 @@ export interface TeamMember {
   order: number
 }
 
+/** A department as managed at /admin/departments (GET /api/departments). */
 export interface Department {
   id: string
+  slug: string
   name: string
+  /** Rich text (HTML) from the admin editor — sanitize before rendering. Empty when not set. */
   description: string
-  head?: TeamMember
+  /** The "Department Head" chosen in the admin, when one is set. */
+  head?: Pick<TeamMember, 'id' | 'name' | 'position'>
   functions: string[]
   order: number
 }

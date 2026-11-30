@@ -105,7 +105,7 @@ nonce-based CSP. The served policy is now `script-src 'self' 'nonce-{{nonce}}'` 
 `'unsafe-inline'` and `'unsafe-eval'` removed); `style-src` retains `'unsafe-inline'` by
 design (Vue/Tailwind inline `style=""` attributes cannot be nonced). The module is scoped to
 CSP only — its rate limiter, request-size limiter, XSS validator, and CORS/COEP handling are
-disabled so they don't collide with the app's existing controls or break 100MB PDF uploads
+disabled so they don't collide with the app's existing controls or break large PDF uploads
 and YouTube/Google-Fonts embeds. All other security headers remain owned by the
 `routeRules['/**']` block. *Residual:* validated via the quality gate + production build;
 a browser smoke test for CSP violations is still advisable before production.

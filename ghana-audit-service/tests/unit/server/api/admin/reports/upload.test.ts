@@ -15,7 +15,10 @@ vi.mock('~/server/utils/adminHelpers', () => ({
 }))
 
 vi.mock('~/server/utils/fileUpload', () => ({
-  uploadConfigs: { report: { directory: 'reports', urlBase: '/pdf' } },
+  uploadConfigs: {
+    report: { directory: 'reports', urlBase: '/pdf' },
+    publication: { directory: 'publications' }
+  },
   receiveMultipartFile: vi.fn(async () => ({
     tempPath: '/tmp/gas-upload-test',
     originalName: 'AG Report.pdf',
@@ -23,7 +26,10 @@ vi.mock('~/server/utils/fileUpload', () => ({
     size: 5000
   })),
   generateFilename: vi.fn(() => '20261001-x.pdf'),
-  uploadUrlFor: vi.fn(() => '/pdf/reports/20261001-x.pdf')
+  uploadUrlFor: vi.fn(
+    (config: { directory: string; urlBase?: string }, filename: string) =>
+      `${config.urlBase ?? '/uploads'}/${config.directory}/${filename}`
+  )
 }))
 
 vi.mock('~/server/utils/auditLogger', () => ({
@@ -63,8 +69,12 @@ type Handler = (event: FakeEvent) => Promise<{ jobId: string; url: string }>
 
 let handler: Handler
 
+let publicationHandler: Handler
+
 beforeAll(async () => {
   handler = (await import('~/server/api/admin/reports/upload.post')).default as unknown as Handler
+  publicationHandler = (await import('~/server/api/admin/publications/upload.post'))
+    .default as unknown as Handler
 })
 
 function event(query: Record<string, unknown> = {}): FakeEvent {
@@ -102,6 +112,19 @@ describe('POST /api/admin/reports/upload', () => {
     )
   })
 
+  it('uploads as an A-G report, under the reports limit and location', async () => {
+    await handler(event())
+
+    expect(receiveMultipartFile).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ directory: 'reports' })
+    )
+    expect(createUploadJob).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'report', fileUrl: '/pdf/reports/20261001-x.pdf' })
+    )
+  })
+
   it('turns away bytes that land after the shutdown handoff, without creating a job', async () => {
     vi.mocked(isPastUploadHandoff).mockReturnValue(true)
 
@@ -121,5 +144,39 @@ describe('POST /api/admin/reports/upload', () => {
     // Rejected before a single byte is read or a job row exists.
     expect(receiveMultipartFile).not.toHaveBeenCalled()
     expect(createUploadJob).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/admin/publications/upload', () => {
+  it('hands a publication to the same background pipeline, as a publication', async () => {
+    const res = await publicationHandler(event({ preset: 'printer' }))
+
+    // Stored with the publications, and answered before anything is stored.
+    expect(res).toMatchObject({ jobId: 'job-1', url: '/uploads/publications/20261001-x.pdf' })
+    expect(receiveMultipartFile).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ directory: 'publications' })
+    )
+    expect(createUploadJob).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: 'publication',
+        fileUrl: '/uploads/publications/20261001-x.pdf',
+        preset: 'printer',
+        allowDropBookmarks: false
+      })
+    )
+    // The pipeline is what optimizes it — it must have been started.
+    expect(startReportUploadPipeline).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'job-1', kind: 'publication' }),
+      '/tmp/gas-upload-test',
+      expect.anything()
+    )
+  })
+
+  it('turns publication uploads away while the server shuts down, like reports', async () => {
+    vi.mocked(isAcceptingUploads).mockReturnValue(false)
+
+    await expect(publicationHandler(event())).rejects.toMatchObject({ statusCode: 503 })
   })
 })

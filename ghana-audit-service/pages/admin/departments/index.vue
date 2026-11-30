@@ -50,7 +50,7 @@
         <span class="text-sm text-gray-600 dark:text-gray-400">{{ value }}</span>
       </template>
       <template #cell-functionsCount="{ row }">
-        <span class="badge badge-secondary">{{ row.functions?.length || 0 }} functions</span>
+        <span class="badge badge-secondary">{{ functionsLabel(row.functionsCount) }}</span>
       </template>
       <template #actions="{ row }">
         <div class="flex items-center justify-end gap-2">
@@ -123,6 +123,10 @@
     { key: 'displayOrder', label: 'Order', sortable: true, width: '80px' },
     { key: 'functionsCount', label: 'Functions', width: '120px' }
   ]
+
+  function functionsLabel(count = 0) {
+    return `${count} ${count === 1 ? 'function' : 'functions'}`
+  }
 
   const showDeleteDialog = ref(false)
   const itemToDelete = ref<AdminDepartment | null>(null)
