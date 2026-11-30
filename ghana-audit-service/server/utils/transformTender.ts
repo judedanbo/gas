@@ -66,7 +66,11 @@ export function transformTender(
     category: tender.category,
     submissionDeadline: formatDateTime(tender.submissionDeadline),
     openingDate: tender.openingDate ? formatDateTime(tender.openingDate) : undefined,
-    documentUrl: tender.documentUrl || undefined,
+    // Link to the metered download endpoint, never to the stored file: direct
+    // /uploads/publications/*.pdf requests are refused by
+    // server/middleware/rateLimit.ts, and in production the file is in Blob
+    // storage, which only server/api/downloads/tenders/[id].get.ts reads.
+    documentUrl: tender.documentUrl ? `/api/downloads/tenders/${tender.id}` : undefined,
     publishedAt: formatDate(tender.publishedAt),
     status: publicStatus as 'open' | 'closed' | 'awarded'
   }
