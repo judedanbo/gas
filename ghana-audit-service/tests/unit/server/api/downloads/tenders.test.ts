@@ -157,6 +157,21 @@ describe('GET /api/downloads/tenders/[id]', () => {
     expect(reply.body.equals(DOCUMENT)).toBe(true)
   })
 
+  it('answers a request that reuses the connection before the last download was closed', async () => {
+    // What a proxy does: it has the whole file, so it sends the next
+    // visitor's request down the same connection, while the server has yet to
+    // see the end of the stream and end the first response.
+    const container = fakeBlobContainer({ [DOCUMENT_KEY]: DOCUMENT }, { endDelayMs: 50 })
+    __setContainerClientForTests(container.client as unknown as ContainerClient)
+
+    const first = await server.get('/api/downloads/tenders/7')
+    const second = await server.get('/api/downloads/tenders/7')
+
+    expect(first.body.equals(DOCUMENT)).toBe(true)
+    expect(second.status).toBe(200)
+    expect(second.body.equals(DOCUMENT)).toBe(true)
+  })
+
   it('finds the tender by slug as well as by id', async () => {
     storeInBlob()
 
@@ -273,7 +288,7 @@ describe('GET /api/downloads/tenders/[id]', () => {
 
   it('answers 500, not 404, when Blob storage cannot be reached', async () => {
     const outage = Object.assign(new Error('ServerBusy'), { statusCode: 503 })
-    const container = fakeBlobContainer({}, outage)
+    const container = fakeBlobContainer({}, { failWith: outage })
     __setContainerClientForTests(container.client as unknown as ContainerClient)
     storeOnDisk()
 

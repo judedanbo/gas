@@ -2,9 +2,11 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import type { Readable } from 'node:stream'
-import { sendStream, setHeader, type H3Event } from 'h3'
+import { pipeline } from 'node:stream/promises'
+import { setHeader, type H3Event } from 'h3'
 import { tryBlobSource } from './blobStorage'
 import { internalError } from './errors'
+import { logError } from './logger'
 import { resolvePublicAsset } from './publicFiles'
 import { recordDownload, type DownloadKind } from './analytics/recordDownload'
 
@@ -83,7 +85,25 @@ export async function sendStoredFile(
   setHeader(event, 'Cache-Control', 'private, no-store, must-revalidate')
   recordDownload(event, record)
 
-  await sendStream(event, source.stream)
+  try {
+    // pipeline(), not h3's sendStream(). sendStream() writes nothing when the
+    // response has no socket yet, which is the case for a request that arrives
+    // on a keep-alive connection before the previous response on it was ended
+    // (a proxy reuses the connection as soon as it has the last byte): that
+    // request would hang until the proxy gave up. A Node response buffers
+    // until its socket is assigned. pipeline() also tears the storage read
+    // down when the visitor cancels, and cuts the connection if storage fails
+    // part-way, so the browser reports a failed download rather than keeping
+    // a truncated file.
+    await pipeline(source.stream, event.node.res)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+      logError(`downloads:${record.kind}`, err)
+    }
+  }
+
+  // The response was written (or abandoned) above; nothing left for h3 to send.
+  event._handled = true
   return true
 }
 
