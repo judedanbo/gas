@@ -53,6 +53,10 @@ describe('moduleForPath', () => {
     expect(moduleForPath('/api/admin/past-auditors-general/4')).toBe('organization')
   })
 
+  it('gates the "The Service" page text on the organization module', () => {
+    expect(moduleForPath('/api/admin/the-service')).toBe('organization')
+  })
+
   // A new folder under server/api/admin is reachable by every signed-in user
   // until it is added to PATH_MODULE_MAP. Make that an explicit decision.
   it('has a module for every admin API folder, bar the deliberately un-gated ones', () => {

@@ -38,6 +38,9 @@ export * from './languages'
 // Audit Service apps and websites (CitizensEye, Tracker, …)
 export * from './service-apps'
 
+// Admin-edited text of fixed-layout pages (/about/the-service)
+export * from './page-content'
+
 // Career & Procurement Tables
 export * from './careers'
 export * from './tenders'

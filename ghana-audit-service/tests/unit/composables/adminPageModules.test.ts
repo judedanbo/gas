@@ -8,6 +8,10 @@ describe('moduleForAdminPage', () => {
     expect(moduleForAdminPage('/admin/site-stats/3/edit')).toBe('content')
   })
 
+  it('gates the "The Service" page editor on the organization module', () => {
+    expect(moduleForAdminPage('/admin/the-service')).toBe('organization')
+  })
+
   it('gates the serving and past Auditors-General pages on the organization module', () => {
     expect(moduleForAdminPage('/admin/auditor-general')).toBe('organization')
     expect(moduleForAdminPage('/admin/past-auditors-general')).toBe('organization')

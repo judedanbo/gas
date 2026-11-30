@@ -62,7 +62,7 @@ When changing DB connectivity or JWT, update the relevant file (or both, if you 
 
 ### Data layer
 
-- ORM: **Drizzle** targeting **MySQL 2** (`drizzle-orm/mysql2`). Schema lives in `ghana-audit-service/server/database/schema/` split by domain (`audit-reports`, `news`, `media`, `careers`, `events`, `publications`, `offices`, `tenders`, `users`, `organization`, `analytics`). The aggregated export is `schema/index.ts`.
+- ORM: **Drizzle** targeting **MySQL 2** (`drizzle-orm/mysql2`). Schema lives in `ghana-audit-service/server/database/schema/` split by domain (`audit-reports`, `news`, `media`, `careers`, `events`, `publications`, `offices`, `tenders`, `users`, `organization`, `page-content`, `analytics`). The aggregated export is `schema/index.ts`.
 - Connection: singleton pool in `server/database/index.ts` (`getDatabase()` / `getPool()` / `closeDatabase()`).
 - Migrations: `drizzle-kit generate` writes to `server/database/migrations/`; `drizzle-kit push` applies. `drizzle.config.ts` is the source of truth for credentials during migration commands.
 - Despite `better-sqlite3` being in dependencies, the live config is MySQL — don't get misled by stale references in older docs.
@@ -92,6 +92,10 @@ The serving Auditor-General (`/admin/auditor-general` — home page message, `/a
 ### Audit Service apps (CitizensEye, Tracker, …)
 
 The Service's other apps and websites are admin-managed at `/admin/apps` (tables `service_apps` + `service_app_translations`). Each gets a landing page at a top-level address (`/citizenseye`, `/tracker`) via the catch-all `pages/[slug].vue`, and a card on the `/apps` hub, which the header, footer, mobile menu and home page link to. Adding a top-level page means reserving its name in `RESERVED_APP_SLUGS` (`utils/serviceApps.ts`). Details in the inner CLAUDE.md, "Audit Service apps".
+
+### "The Service" page
+
+The text of `/about/the-service` is admin-managed at `/admin/the-service` (table `page_content`, one JSON document per language; shape and built-in text in `ghana-audit-service/utils/theServicePage.ts`). Nothing is stored until the first save — the page shows its built-in text until then. Details in the inner CLAUDE.md, "The Service page".
 
 ### Content crawlers
 
