@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
 
@@ -18,9 +18,10 @@ import { test, expect } from '@playwright/test'
  * Needs a production build (`PLAYWRIGHT_WEB_SERVER`, see playwright.config.ts):
  * `nuxt dev` serves `public/` itself, ahead of the app.
  */
-const bakedPdfs = readdirSync(
-  fileURLToPath(new URL('../../public/uploads/publications', import.meta.url))
-).filter((name) => name.toLowerCase().endsWith('.pdf'))
+const publicationsDir = fileURLToPath(new URL('../../public/uploads/publications', import.meta.url))
+const bakedPdfs = existsSync(publicationsDir)
+  ? readdirSync(publicationsDir).filter((name) => name.toLowerCase().endsWith('.pdf'))
+  : []
 
 const acceptEncodings = [
   ['what a browser sends', 'gzip, deflate, br, zstd'],
