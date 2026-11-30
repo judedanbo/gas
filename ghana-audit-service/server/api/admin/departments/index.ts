@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { eq, and, isNull, sql, asc } from 'drizzle-orm'
+import { eq, and, isNull, sql, asc, inArray, like } from 'drizzle-orm'
 import { getDatabase, schema } from '../../../database'
 import {
   requirePermission,
@@ -29,6 +29,23 @@ async function handleList(event: H3Event) {
   const conditions = []
   if (query.includeDeleted !== 'true') {
     conditions.push(isNull(schema.departments.deletedAt))
+  }
+
+  // Search by name, in any language, via a subquery on the translations. It is
+  // part of the WHERE clause, so the count below follows the same filter.
+  const search = typeof query.search === 'string' ? query.search.trim() : ''
+  if (search) {
+    // Escape LIKE wildcards (\, %, _) so they match literally
+    const term = search.replace(/[\\%_]/g, '\\$&')
+    conditions.push(
+      inArray(
+        schema.departments.id,
+        db
+          .select({ departmentId: schema.departmentTranslations.departmentId })
+          .from(schema.departmentTranslations)
+          .where(like(schema.departmentTranslations.name, `%${term}%`))
+      )
+    )
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined
@@ -66,9 +83,28 @@ async function handleList(event: H3Event) {
     {} as Record<number, Record<string, { name: string; description: string | null }>>
   )
 
+  // One grouped query for the whole page. Departments without functions have
+  // no row here and fall back to 0.
+  const functionCounts =
+    deptIds.length > 0
+      ? await db
+          .select({
+            departmentId: schema.departmentFunctions.departmentId,
+            total: sql<number>`count(*)`
+          })
+          .from(schema.departmentFunctions)
+          .where(inArray(schema.departmentFunctions.departmentId, deptIds))
+          .groupBy(schema.departmentFunctions.departmentId)
+      : []
+
+  const functionsCountByDept = new Map(
+    functionCounts.map((row) => [row.departmentId, Number(row.total)])
+  )
+
   const data = departments.map((d) => ({
     ...d,
-    translations: translationsByDept[d.id] || {}
+    translations: translationsByDept[d.id] || {},
+    functionsCount: functionsCountByDept.get(d.id) ?? 0
   }))
 
   return { data, meta: buildPaginationMeta(Number(count), page, perPage) }
