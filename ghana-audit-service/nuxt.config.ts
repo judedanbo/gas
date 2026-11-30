@@ -404,15 +404,20 @@ export default defineNuxtConfig({
     // (downloads stream from Azure Blob / the API), and local dev resolves
     // them from cwd public/ (resolvePublicAsset). Without this, every build
     // spent minutes brotli-compressing them at max quality only for the
-    // postbuild strip script to delete the artifacts.
-    // After `pdf:migrate-blob public/uploads` has run in production,
-    // public/uploads/publications can join this list for the same win.
+    // compressed copies to be deleted again.
+    //
+    // The publication PDFs in public/uploads/publications are ignored too,
+    // by modules/download-only-assets.ts, which adds them back to the build
+    // output once the server is built: unlike public/pdf they still have to
+    // ship in the image, but must not be in Nitro's static asset manifest.
     //
     // The pattern must be ABSOLUTE: Nitro resolves relative ignore patterns
     // against its srcDir (which Nuxt sets to server/), then silently drops
     // any pattern that escapes the public dir — a relative 'public/pdf/**'
     // becomes '../server/public/pdf/**' and is discarded without effect.
     ignore: [resolve(__dirname, 'public/pdf') + '/**'],
+    // Also gzip/brotli-compresses every PDF in public/, for nothing; see
+    // modules/download-only-assets.ts for how those copies are dropped.
     compressPublicAssets: true,
     // Route-rule caches (public pages and APIs, see routeRules) live in process
     // memory, keyed by full URL including the query string. Unbounded, every
