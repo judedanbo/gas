@@ -71,7 +71,7 @@ When changing DB connectivity or JWT, update the relevant file (or both, if you 
 
 Nitro routes under `ghana-audit-service/server/api/`:
 
-- **Public** routes (e.g. `news`, `publications`, `reports`, `vacancies`, `apps`, `gallery`, `events`, `tenders`, `regional-offices`, `management-team`, `videos`, `search`, `contact.post`, `newsletter.post`, `csrf.get`) — open, no auth.
+- **Public** routes (e.g. `news`, `publications`, `reports`, `vacancies`, `apps`, `gallery`, `events`, `tenders`, `regional-offices`, `management-team`, `departments`, `videos`, `search`, `contact.post`, `newsletter.post`, `csrf.get`) — open, no auth.
 - **Admin** routes under `server/api/admin/**` — gated by `server/middleware/adminAuth.ts`, which requires a `Bearer` JWT (verified via `server/utils/jwt.ts`) and looks up the user in `schema.users` to confirm they are still active and not soft-deleted (`isActive=true AND deletedAt IS NULL`). The authenticated user is attached to `event.context.auth`. Only `/api/admin/auth/login` is exempt.
 - DTO shaping happens in `server/utils/transform*.ts` files — keep DB rows out of API responses; route handlers should return transformed objects.
 

@@ -121,6 +121,7 @@ describe('API Routes Exist', () => {
     'server/api/videos.ts',
     'server/api/tenders.ts',
     'server/api/offices.ts',
+    'server/api/departments.get.ts',
     'server/api/newsletter.post.ts',
     'server/api/csrf.get.ts'
   ]
