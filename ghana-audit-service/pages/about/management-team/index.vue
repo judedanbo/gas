@@ -34,7 +34,7 @@
                 :name="auditorGeneral.name"
                 :title="auditorGeneral.title"
                 :bio="getCareerBackground(auditorGeneral.bio)"
-                :image="auditorGeneral.photo || '/images/ags/johnson_akuamoah_asiedu.jpg'"
+                :image="auditorGeneral.photo"
                 size="lg"
                 featured
               >

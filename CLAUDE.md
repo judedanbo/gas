@@ -85,6 +85,10 @@ A server-side analytics subsystem captures per-request telemetry, rolls up route
 - **Admin dashboards**: `server/api/admin/analytics/` exposes overview, route detail, bot detection, fuzz attempts, incidents. The frontend uses **ECharts** (`vue-echarts`) for visualization.
 - **Optional enrichment**: GeoIP via MaxMind (`ANALYTICS_GEOIP_DB_PATH`, `ANALYTICS_ASN_DB_PATH`) — disabled if the mmdb files aren't mounted. The loader re-checks the files every 15 min, so files that appear or change later are picked up without a restart. In production the `geoip-update` CronJob (`k8s/jobs/geoip-update-cronjob.yaml`) downloads them onto `gas-geoip-pvc`; it needs the `MAXMIND_ACCOUNT_ID` / `MAXMIND_LICENSE_KEY` secrets, and lookups also need the ingress-nginx Service on `externalTrafficPolicy: Local` so real client IPs reach the app (see `k8s/README.md`). Kubelet probes (`kube-probe/*` with no `X-Forwarded-For`) are not recorded.
 
+### Auditors-General (serving and past)
+
+The serving Auditor-General (`/admin/auditor-general` — home page message, `/about/auditor-general`, and the current card on `/about/past-auditors-general`) and the list of past holders (`/admin/past-auditors-general`, tables `past_auditors_general` + `past_ag_translations`) are admin-managed. "Move to Past Auditors-General" hands the office over: it adds the past entry and switches the serving record off until the successor is entered. No holder is hard-coded anywhere in the app — keep it that way. Details in the inner CLAUDE.md, "Auditors-General, serving and past".
+
 ### Audit Service apps (CitizensEye, Tracker, …)
 
 The Service's other apps and websites are admin-managed at `/admin/apps` (tables `service_apps` + `service_app_translations`). Each gets a landing page at a top-level address (`/citizenseye`, `/tracker`) via the catch-all `pages/[slug].vue`, and a card on the `/apps` hub, which the header, footer, mobile menu and home page link to. Adding a top-level page means reserving its name in `RESERVED_APP_SLUGS` (`utils/serviceApps.ts`). Details in the inner CLAUDE.md, "Audit Service apps".

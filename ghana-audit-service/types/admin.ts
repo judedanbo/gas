@@ -464,10 +464,12 @@ export interface AdminManagementTeamMember {
   }
 }
 
-// Auditor-General message (singleton, edit-only)
+// Serving Auditor-General (singleton, edit-only)
 export interface AdminAuditorGeneralMessage {
   id: number
   photo: string | null
+  /** Year they took office, e.g. "2021". */
+  tenureStart: string | null
   isActive: boolean
   createdAt: string
   updatedAt: string
@@ -477,6 +479,46 @@ export interface AdminAuditorGeneralMessage {
     excerpt: string
     fullMessage: string
   }>
+}
+
+// Past Auditors-General (/admin/past-auditors-general)
+export interface AdminPastAuditorGeneral {
+  id: number
+  /** Four-digit years, e.g. "2016" and "2020". */
+  tenureStart: string
+  tenureEnd: string
+  photo: string | null
+  displayOrder: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+  translations: Translations<{
+    name: string
+    description?: string | null
+  }>
+}
+
+export interface PastAuditorGeneralInput {
+  tenureStart: string
+  tenureEnd: string
+  photo?: string | null
+  translations: Translations<{
+    name: string
+    description?: string | null
+  }>
+}
+
+/** Body of POST /api/admin/auditor-general/move-to-past. */
+export interface AuditorGeneralHandoverInput {
+  tenureStart: string
+  tenureEnd: string
+  description?: string | null
+  hideManagementProfile: boolean
+}
+
+export interface AuditorGeneralHandoverResult {
+  pastAuditorGeneral: AdminPastAuditorGeneral
+  managementProfilesHidden: number
 }
 
 export interface AdminOffice {

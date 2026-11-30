@@ -8,6 +8,13 @@ describe('moduleForAdminPage', () => {
     expect(moduleForAdminPage('/admin/site-stats/3/edit')).toBe('content')
   })
 
+  it('gates the serving and past Auditors-General pages on the organization module', () => {
+    expect(moduleForAdminPage('/admin/auditor-general')).toBe('organization')
+    expect(moduleForAdminPage('/admin/past-auditors-general')).toBe('organization')
+    expect(moduleForAdminPage('/admin/past-auditors-general/create')).toBe('organization')
+    expect(moduleForAdminPage('/admin/past-auditors-general/4/edit')).toBe('organization')
+  })
+
   it('leaves the dashboard, profile and users pages un-gated', () => {
     expect(moduleForAdminPage('/admin')).toBeNull()
     expect(moduleForAdminPage('/admin/profile')).toBeNull()

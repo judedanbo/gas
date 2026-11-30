@@ -212,6 +212,8 @@
       vacancies: 'Vacancies',
       tenders: 'Tenders',
       departments: 'Departments',
+      'auditor-general': 'Auditor-General',
+      'past-auditors-general': 'Past Auditors-General',
       'team-members': 'Team Members',
       offices: 'Offices',
       gallery: 'Gallery',

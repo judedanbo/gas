@@ -1,7 +1,9 @@
 /**
- * Seed script for the Auditor-General message singleton (home page section +
- * /about/auditor-general full-message page). English only; the Akan
- * translation is added through the admin panel.
+ * Seed script for the serving Auditor-General singleton (home page section,
+ * /about/auditor-general full-message page and the current card on
+ * /about/past-auditors-general). English only; the Akan translation is added
+ * through the admin panel. The past Auditors-General are seeded by migration
+ * 0014, not here.
  *
  * Run with: npx tsx server/database/seeds/auditor-general.ts
  * Use --force to clear existing data and reseed:
@@ -60,7 +62,11 @@ async function seed() {
 
     const [result] = await db
       .insert(schema.auditorGeneralMessage)
-      .values({ photo: '/images/ags/johnson_akuamoah_asiedu.jpg', isActive: true })
+      .values({
+        photo: '/images/ags/johnson_akuamoah_asiedu.jpg',
+        tenureStart: '2021',
+        isActive: true
+      })
       .$returningId()
 
     await db.insert(schema.auditorGeneralMessageTranslations).values({

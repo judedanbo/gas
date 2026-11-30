@@ -75,7 +75,8 @@
       "badge": "Message from the Auditor-General",
       "readFullMessage": "Read full message",
       "pageTitle": "Auditor-General's Message",
-      "pageDescription": "A message from the Auditor-General of the Republic of Ghana"
+      "pageDescription": "A message from the Auditor-General of the Republic of Ghana",
+      "unavailable": "The Auditor-General's message is not available at the moment."
     },
     "stats": {
       "years": "Years of Service",

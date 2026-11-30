@@ -13,15 +13,22 @@ import {
 import { sql } from 'drizzle-orm'
 
 /**
- * Auditor-General message table - Singleton content block for the home page
- * "Message from the Auditor-General" section and the /about/auditor-general
- * full-message page.
+ * Auditor-General message table - Singleton record of the serving
+ * Auditor-General: the home page "Message from the Auditor-General" section,
+ * the /about/auditor-general full-message page and the "Current
+ * Auditor-General" card on /about/past-auditors-general.
  *
  * A single row is created by the seed (edit-only) — there is no create/delete.
+ * When the holder leaves office the admin moves them to `past_auditors_general`
+ * (server/utils/auditorGeneralHandover.ts), which switches this row off until
+ * the successor's details are entered.
  */
 export const auditorGeneralMessage = mysqlTable('auditor_general_message', {
   id: int('id').primaryKey().autoincrement(),
   photo: varchar('photo', { length: 500 }),
+  // Year the holder took office ("2021 - Present"); same format as
+  // past_auditors_general.tenure_start, which it becomes on a handover.
+  tenureStart: varchar('tenure_start', { length: 10 }),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: datetime('created_at')
     .notNull()
