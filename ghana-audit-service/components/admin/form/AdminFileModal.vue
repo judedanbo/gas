@@ -5,7 +5,7 @@
       <button
         type="button"
         class="w-full text-left"
-        :aria-label="cardFileUrl ? `Change report file: ${displayFilename}` : 'Attach report'"
+        :aria-label="cardFileUrl ? `Change ${label}: ${displayFilename}` : `Attach ${label}`"
         @click="openModal"
       >
         <!-- No file state -->
@@ -48,7 +48,7 @@
           <UiBaseImage
             v-if="cardThumbnail"
             :src="cardThumbnail"
-            alt="Report thumbnail"
+            alt="Cover thumbnail"
             class="w-14 h-14 object-cover rounded-lg flex-shrink-0"
           />
           <div
@@ -102,11 +102,8 @@
           </button>
         </div>
 
-        <!-- Compression preset selector (reports only) -->
-        <div
-          v-if="resource === 'reports' && !modalFileUrl"
-          class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-4"
-        >
+        <!-- Compression preset selector: every uploaded PDF is optimized -->
+        <div v-if="!modalFileUrl" class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-4">
           <label
             for="optimize-preset"
             class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
@@ -123,32 +120,30 @@
             <option value="printer">Conservative (300 DPI, print-quality)</option>
           </select>
           <p class="text-xs text-gray-500 mt-1">
-            Only images are downsampled. Vector text, tables, and charts are preserved.
+            Every uploaded PDF is optimized after it is saved. Only images are downsampled; vector
+            text, tables, charts and bookmarks are preserved.
           </p>
         </div>
 
-        <!-- Background upload job (reports only): store → thumbnail → optimize
-             runs server-side; this follows it by polling. -->
+        <!-- Background upload job: store → thumbnail → optimize runs
+             server-side; this follows it by polling. -->
         <div
-          v-if="
-            resource === 'reports' &&
-            modalFileUrl &&
-            followedJob &&
-            optimization.status.value === 'idle'
-          "
+          v-if="modalFileUrl && followedJob && optimization.status.value === 'idle'"
           class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-4"
         >
           <AdminUiAdminUploadJobProgress :job="followedJob" />
           <p v-if="followedJob.active" class="text-xs text-gray-500 mt-2">
             You can confirm now — processing continues in the background.
           </p>
+          <!-- The full optimization (OCR for scanned pages) at the cost of the
+               bookmarks. Reports only: it runs through reports/optimize. -->
           <button
-            v-if="followedJob.status === 'completed' && followedJob.errorCode === 'HAS_BOOKMARKS'"
+            v-if="canDropBookmarks"
             type="button"
             class="btn btn-ghost text-sm mt-2"
             @click="retryWithBookmarksDropped"
           >
-            Optimize anyway (drops bookmarks)
+            {{ DROP_BOOKMARKS_LABEL }}
           </button>
         </div>
 
@@ -218,6 +213,12 @@
               {{ optimization.result.value.ocrFailedPages }} page(s) could not be OCR-processed and
               were kept as scans.
             </p>
+            <p
+              v-if="ocrSkippedMessage(optimization.result.value.ocrSkippedPages)"
+              class="text-xs text-amber-600 dark:text-amber-400"
+            >
+              {{ ocrSkippedMessage(optimization.result.value.ocrSkippedPages) }}
+            </p>
           </div>
 
           <div v-else-if="optimization.status.value === 'error'" class="text-sm space-y-2">
@@ -233,7 +234,7 @@
               class="btn btn-ghost text-sm"
               @click="retryWithBookmarksDropped"
             >
-              Optimize anyway (drops bookmarks)
+              {{ DROP_BOOKMARKS_LABEL }}
             </button>
           </div>
         </div>
@@ -323,7 +324,7 @@
                 <UiBaseImage
                   v-else-if="modalThumbnail"
                   :src="modalThumbnail"
-                  alt="Report thumbnail"
+                  alt="Cover thumbnail"
                   class="max-h-[140px] rounded"
                 />
                 <div v-else class="text-center text-gray-400">
@@ -424,7 +425,11 @@
 <script setup lang="ts">
   import { useOptimizePreset } from '~/composables/useReportOptimization'
   import { formatBytes } from '~/utils/formatBytes'
-  import { optimizationPhaseLabel } from '~/utils/reportOptimizationUi'
+  import {
+    DROP_BOOKMARKS_LABEL,
+    ocrSkippedMessage,
+    optimizationPhaseLabel
+  } from '~/utils/reportOptimizationUi'
   import type { ReportOptimizationMeta, ReportUploadJob } from '~/types/admin'
 
   export interface OptimizationSnapshot {
@@ -465,8 +470,8 @@
     // instead). null when no optimization finished for the confirmed file.
     'update:optimization': [snapshot: OptimizationSnapshot | null]
     // Id of the background upload job that produced the confirmed file
-    // (null for publications / files without a job). Sent with the save so
-    // the server links the report to the job.
+    // (null for a file without a job). Sent with the save so the server
+    // links the report or publication to the job.
     'update:uploadJob': [jobId: string | null]
   }>()
 
@@ -489,8 +494,8 @@
   const modalFileSize = ref<number | null>(null)
   const modalThumbnail = ref<string | null>(null)
 
-  // Compression preset for the optimization pipeline. Only applies to
-  // reports — publications skip optimization. Shared with the edit page.
+  // Compression preset for the optimization pipeline, which every uploaded
+  // PDF goes through. Shared with the report edit page.
   const optimizePreset = useOptimizePreset()
 
   // What the card displays (committed values from props)
@@ -505,6 +510,16 @@
   const followedJob = computed<ReportUploadJob | null>(() => {
     const job = uploadJob.job.value
     return job && job.fileUrl === modalFileUrl.value ? job : null
+  })
+
+  // A finished upload that can still be optimized further by giving up its
+  // bookmarks: either compression could not keep them (HAS_BOOKMARKS, so the
+  // file was left alone), or they were kept and scanned pages therefore went
+  // without OCR.
+  const canDropBookmarks = computed(() => {
+    const job = followedJob.value
+    if (props.resource !== 'reports' || !job || job.status !== 'completed') return false
+    return job.errorCode === 'HAS_BOOKMARKS' || (job.optimizationResult?.ocrSkippedPages ?? 0) > 0
   })
 
   // Until the pipeline has stored the bytes, server-side thumbnail
@@ -545,13 +560,13 @@
     uploadJob.reset()
     // Re-follow the job behind the committed file so reopening the modal
     // shows where the pipeline is (it may still be optimizing).
-    if (props.resource === 'reports' && props.uploadJobId && props.fileUrl) {
+    if (props.uploadJobId && props.fileUrl) {
       uploadJob.follow(props.uploadJobId)
     }
     isOpen.value = true
   }
 
-  async function handleUploadComplete(url: string) {
+  function handleUploadComplete(url: string) {
     modalFileUrl.value = url
     isReplacing.value = false
     thumbnailError.value = null
@@ -559,13 +574,10 @@
     thumbnailSource.value = null
     optimization.reset()
 
-    // Reports: the server pipeline (store → thumbnail → optimize) took over
-    // the moment the bytes landed; handleUploadJob follows it. The admin can
-    // confirm/save at any point — the server patches the row when done.
-    // Publications still thumbnail synchronously here.
-    if (props.resource !== 'reports') {
-      generateThumbnail()
-    }
+    // The server pipeline (store → thumbnail → optimize) took over the
+    // moment the bytes landed; handleUploadJob follows it, and the cover it
+    // renders arrives through the job. The admin can confirm/save at any
+    // point — the server patches the row when done.
   }
 
   function handleUploadJob(job: ReportUploadJob) {
@@ -643,7 +655,9 @@
           nativePages: r.nativePages,
           scannedPages: r.scannedPages,
           ocrFailedPages: r.ocrFailedPages ?? 0,
-          skippedCompression: r.skippedCompression
+          skippedCompression: r.skippedCompression,
+          bookmarksKept: r.bookmarksKept ?? false,
+          ocrSkippedPages: r.ocrSkippedPages ?? 0
         }
       }
     }

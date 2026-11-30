@@ -3,7 +3,7 @@
  * /about/auditor-general full-message page and the current card on
  * /about/past-auditors-general). English only; the Akan translation is added
  * through the admin panel. The past Auditors-General are seeded by migration
- * 0014, not here.
+ * 0016, not here.
  *
  * Run with: npx tsx server/database/seeds/auditor-general.ts
  * Use --force to clear existing data and reseed:

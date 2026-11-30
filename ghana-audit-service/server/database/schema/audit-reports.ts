@@ -28,6 +28,13 @@ export interface ReportOptimizationMeta {
   scannedPages: number
   ocrFailedPages: number
   skippedCompression: boolean
+  /**
+   * The PDF had bookmarks, so it was compressed as one document to keep them
+   * (absent on snapshots from before that route existed).
+   */
+  bookmarksKept?: boolean
+  /** Scanned pages left without OCR because the bookmarks were kept. */
+  ocrSkippedPages?: number
 }
 
 /**

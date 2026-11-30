@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs'
 import { unlink } from 'node:fs/promises'
-import { uploadConfigs, persistUpload } from './fileUpload'
+import { uploadConfigs, persistUpload, uploadDiskPathFor } from './fileUpload'
 import { generateThumbnailFromPdf } from './generateThumbnail'
 import { getContainerClient, blobKeyFromFileUrl } from './blobStorage'
 import { resolvePublicAsset } from './publicFiles'
@@ -7,11 +8,12 @@ import { materializePdfSource, type LocalPdfSource } from './pdfSource'
 import { createJob, getJob, subscribe, type SequencedEvent } from './pdfOptimizationJobs'
 import { enqueue, maxRunning, registerActiveJob } from './pdfOptimizationScheduler'
 import { runReportOptimization } from './runReportOptimization'
+import { toOptimizationMeta } from './persistOptimizationResult'
 import { settledOrTimeout } from './shutdownSignals'
 import type { AuditActor } from './auditLogger'
 import { logError, logWarn } from './logger'
 import {
-  applyUploadJobToReport,
+  applyUploadJobToTarget,
   claimInterruptedUploadJob,
   failInterruptedUploadJob,
   finalizeExhaustedUploadJobs,
@@ -30,8 +32,9 @@ import {
 } from './reportUploadJobs'
 
 /*
- * Background A-G report uploads run inside the web process, so they have to
- * survive that process going away — every deploy replaces the pods.
+ * Background PDF uploads (A-G reports and publications — the job's `kind`
+ * says which) run inside the web process, so they have to survive that
+ * process going away — every deploy replaces the pods.
  *
  * - Each run owns its job row through a fencing token (runId): every write it
  *   makes is conditional on still holding it, and it stops as soon as one
@@ -216,10 +219,10 @@ export function startReportUploadPipeline(
 }
 
 /**
- * store → thumbnail → optimize → patch report → completed.
+ * store → thumbnail → optimize → patch the report or publication → completed.
  *
  * The spooled upload (`tempPath`) is the working copy for every stage, so a
- * 100MB report is never re-downloaded from Blob. Optimization failure is not
+ * 200MB PDF is never re-downloaded from Blob. Optimization failure is not
  * an upload failure: the original is already in storage, the job completes
  * with optimizationStatus = 'error' and the admin can retry from the edit
  * page. Only a storage failure marks the job failed.
@@ -248,8 +251,9 @@ async function storeAndProcess(
   // 1. Store the original. Until this lands the fileUrl points nowhere,
   //    which is why the admin UI shows "Saving to storage…" rather than a link.
   if (!(await writeJob(run, { status: 'storing', progress: STAGE_PROGRESS.storing }))) return
+  const config = uploadConfigs[job.kind]
   try {
-    await persistUpload(uploadConfigs.report, job.filename, tempPath, job.mimeType)
+    await persistUpload(config, job.filename, tempPath, job.mimeType)
   } catch (err) {
     if (isAborted(run)) return
     logError('reportUpload', err)
@@ -268,11 +272,13 @@ async function storeAndProcess(
 
   // Where the optimizer works. Blob: the temp copy (optimized bytes are
   // pushed back to the same key). Disk: the persisted file itself, in place,
-  // exactly like the explicit optimize endpoint.
+  // exactly like the explicit optimize endpoint — the file persistUpload just
+  // wrote, wherever the upload directory is configured to be.
+  const persisted = uploadDiskPathFor(config, job.filename)
   const source: LocalPdfSource = getContainerClient()
     ? { path: tempPath, blobKey: blobKeyFromFileUrl(job.fileUrl), cleanup: async () => {} }
     : {
-        path: resolvePublicAsset(job.fileUrl) ?? tempPath,
+        path: existsSync(persisted) ? persisted : (resolvePublicAsset(job.fileUrl) ?? tempPath),
         blobKey: null,
         cleanup: async () => {}
       }
@@ -390,17 +396,7 @@ async function processStoredUpload(
     optimizationStatus: outcome.status,
     optimizationResult:
       outcome.status === 'success' && outcome.result
-        ? {
-            preset: job.preset,
-            originalSize: outcome.result.originalSize,
-            optimizedSize: outcome.result.optimizedSize,
-            savedBytes: outcome.result.savedBytes,
-            pageCount: outcome.result.pageCount,
-            nativePages: outcome.result.nativePages,
-            scannedPages: outcome.result.scannedPages,
-            ocrFailedPages: outcome.result.ocrFailedPages,
-            skippedCompression: outcome.result.skippedCompression
-          }
+        ? toOptimizationMeta(job.preset, outcome.result)
         : null,
     error: outcome.status === 'error' ? (outcome.error ?? 'Optimization failed') : null,
     errorCode: outcome.status === 'error' ? (outcome.errorCode ?? 'UNKNOWN') : null,
@@ -408,12 +404,13 @@ async function processStoredUpload(
   })
   if (!completed) return
 
-  // 4. Land the outputs on the report row if the admin already saved one
-  //    for this file (or linked this job). Runs *after* the completed
-  //    write so a create POST racing us sees a completed job and applies
-  //    the same values itself — whichever side finishes second wins.
+  // 4. Land the outputs on the report or publication row if the admin
+  //    already saved one for this file (or linked this job). Runs *after*
+  //    the completed write so a create POST racing us sees a completed job
+  //    and applies the same values itself — whichever side finishes second
+  //    wins.
   const finished = await getUploadJob(job.id)
-  if (finished?.status === 'completed') await applyUploadJobToReport(finished)
+  if (finished?.status === 'completed') await applyUploadJobToTarget(finished)
 }
 
 interface OptimizeOutcome {

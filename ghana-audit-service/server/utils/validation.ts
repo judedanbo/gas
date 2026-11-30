@@ -137,7 +137,9 @@ export const auditReportSchema = z.object({
       nativePages: z.number(),
       scannedPages: z.number(),
       ocrFailedPages: z.number(),
-      skippedCompression: z.boolean()
+      skippedCompression: z.boolean(),
+      bookmarksKept: z.boolean().optional(),
+      ocrSkippedPages: z.number().optional()
     })
     .optional()
     .nullable(),
@@ -160,6 +162,10 @@ export const publicationSchema = z.object({
   fileSize: z.coerce.number().optional().nullable(),
   thumbnail: z.string().max(500).optional().nullable(),
   isPublished: z.boolean().default(false),
+  // Background upload job that produced fileUrl (see publications/upload.post.ts),
+  // as for reports: links the saved publication to the job and pulls the
+  // job's thumbnail and optimized size, whichever side finishes first.
+  uploadJobId: z.string().uuid().optional().nullable(),
   translations: translationsSchema({
     title: z.string().min(1).max(500),
     excerpt: z.string().optional().nullable(),

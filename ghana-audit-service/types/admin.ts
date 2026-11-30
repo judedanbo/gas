@@ -132,8 +132,15 @@ export interface UploadResponse {
 export type ReportUploadJobStatus =
   'queued' | 'storing' | 'thumbnail' | 'optimizing' | 'completed' | 'failed'
 
+export type UploadJobKind = 'report' | 'publication'
+
 export interface ReportUploadJob {
   id: string
+  /**
+   * What the PDF is. Optional because a replica still on an older build
+   * omits it during a rolling deploy; absent means an A-G report.
+   */
+  kind?: UploadJobKind
   status: ReportUploadJobStatus
   active: boolean
   progress: number
@@ -163,6 +170,9 @@ export interface ReportUploadJob {
   interruptedAt?: string | null
   reportId: number | null
   reportTitle: string | null
+  /** The saved publication using this file (kind = publication). */
+  publicationId?: number | null
+  publicationTitle?: string | null
   user: { id: number; name: string } | null
   dismissedAt: string | null
   createdAt: string
@@ -246,6 +256,10 @@ export interface ReportOptimizationMeta {
   scannedPages: number
   ocrFailedPages: number
   skippedCompression: boolean
+  /** The PDF had bookmarks, so it was compressed as one document to keep them. */
+  bookmarksKept?: boolean
+  /** Scanned pages left without OCR because the bookmarks were kept. */
+  ocrSkippedPages?: number
 }
 
 // Admin content types with translations
@@ -394,6 +408,9 @@ export interface AdminDepartment {
     name: string
     description?: string | null
   }>
+  /** How many functions the department has. List endpoint only. */
+  functionsCount?: number
+  /** The functions themselves. Detail endpoint only — the list sends `functionsCount`. */
   functions?: Array<{
     id?: number
     displayOrder: number
@@ -655,6 +672,9 @@ export interface PublicationInput {
   thumbnail?: string | null
   isPublished: boolean
   publishedAt?: string | null
+  // Background upload job that produced fileUrl; the server links the saved
+  // publication to it and applies the job's cover and optimized size.
+  uploadJobId?: string | null
   translations: Translations<{
     title: string
     excerpt?: string | null

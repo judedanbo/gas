@@ -47,6 +47,9 @@ const CACHED_PAGE_TTLS: Record<string, number> = {
   '/about/the-service': 3600,
   '/about/auditor-general': 3600,
   '/about/past-auditors-general': 3600,
+  // The departments managed at /admin/departments (useDepartments). On the
+  // shorter TTL so an edit made there shows on the page within minutes.
+  '/about/departmental-profile': 600,
   '/about/management-team': 3600,
   '/about/management-team/**': 3600,
   '/about/board-members': 3600,
@@ -67,7 +70,8 @@ const CACHED_PAGE_TTLS: Record<string, number> = {
   '/contact/_payload.json': 3600,
   '/about/the-service/_payload.json': 3600,
   '/about/auditor-general/_payload.json': 3600,
-  '/about/past-auditors-general/_payload.json': 3600
+  '/about/past-auditors-general/_payload.json': 3600,
+  '/about/departmental-profile/_payload.json': 600
 }
 
 const cachedPageRules = {
@@ -456,9 +460,9 @@ export default defineNuxtConfig({
         '/about',
         // '/about/the-service' and '/about/past-auditors-general' are NOT
         // prerendered: they now render DB-backed site statistics (useSiteStats),
-        // so they must render at runtime where MySQL exists. See their cached
-        // page routeRules below.
-        '/about/departmental-profile',
+        // so they must render at runtime where MySQL exists. Neither is
+        // '/about/departmental-profile', which lists the departments managed
+        // at /admin/departments. See their cached page routeRules below.
         '/privacy-policy',
         '/terms',
         '/accessibility',
@@ -589,7 +593,7 @@ export default defineNuxtConfig({
     removeLoggers: false, // preserve existing console.* logging (e.g. analytics salt warning)
     sri: false,
     rateLimiter: false, // app has its own server/utils/rateLimiter.ts
-    requestSizeLimiter: false, // report uploads are up to 100MB (validated in fileUpload.ts)
+    requestSizeLimiter: false, // PDF uploads are up to 200MB (validated in fileUpload.ts)
     xssValidator: false, // admin TipTap rich-text would otherwise be rejected
     corsHandler: false, // same-origin app; do not introduce CORS headers
     allowedMethodsRestricter: false,

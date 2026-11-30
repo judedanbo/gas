@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { createJob, getJob, pushEvent, updateJob } from '~/server/utils/pdfOptimizationJobs'
+import {
+  createJob,
+  getJob,
+  pushEvent,
+  updateJob,
+  RUNNING_STALL_TIMEOUT_MS
+} from '~/server/utils/pdfOptimizationJobs'
 import {
   registerActiveJob,
   __resetSchedulerForTests
@@ -108,8 +114,8 @@ describe('GET /api/admin/reports/optimize-status', () => {
   it('reports a stalled running job as timed out', async () => {
     const job = createJob('/pdf/reports/status-stalled.pdf', 3)
     updateJob(job.id, { status: 'running' })
-    // Simulate a dead producer: no activity for 16 minutes.
-    getJob(job.id)!.updatedAt = Date.now() - 16 * 60_000
+    // Simulate a dead producer: no activity for longer than any tool may run.
+    getJob(job.id)!.updatedAt = Date.now() - (RUNNING_STALL_TIMEOUT_MS + 60_000)
 
     const res = await handler({ query: { jobId: job.id } })
     expect(res.status).toBe('error')

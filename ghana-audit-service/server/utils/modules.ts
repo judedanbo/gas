@@ -21,7 +21,9 @@ export type ModuleKey = (typeof MODULE_KEYS)[number]
 /**
  * Maps the first path segment under `/api/admin/<segment>` to a module.
  * Segments absent from this map are intentionally NOT module-gated
- * (`auth`, `upload`, `users` — the latter is already `requireAdmin`-gated).
+ * (`auth`, `upload`, `users` — the latter is already `requireAdmin`-gated —
+ * and `upload-jobs`, which spans modules and applies its own rules in
+ * uploadJobAccess.ts).
  */
 export const PATH_MODULE_MAP: Record<string, ModuleKey> = {
   reports: 'reports',

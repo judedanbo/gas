@@ -161,7 +161,7 @@
               <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Documents</h2>
               <AdminFormAdminFileUpload
                 v-model="form.documentUrl"
-                type="publication"
+                type="document"
                 label="Tender Document"
                 accept=".pdf,.doc,.docx"
               />

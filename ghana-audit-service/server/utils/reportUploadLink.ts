@@ -1,17 +1,19 @@
 import type { ReportOptimizationMeta } from '../database/schema/audit-reports'
 import {
-  applyUploadJobToReport,
+  applyUploadJobToTarget,
   findUploadJobByFileUrl,
   getUploadJob,
   isActiveUploadStatus,
-  linkUploadJobToReport,
-  effectiveUploadJob
+  linkUploadJobToTarget,
+  effectiveUploadJob,
+  UPLOAD_JOB_URL_PREFIX,
+  type UploadJobKind
 } from './reportUploadJobs'
 
 /**
- * What a report save can take from its background upload job right now.
- * `pending` means the job is still running and will patch the row itself
- * once it is linked — so the save should not do slow synchronous work
+ * What a report or publication save can take from its background upload job
+ * right now. `pending` means the job is still running and will patch the row
+ * itself once it is linked — so the save should not do slow synchronous work
  * (thumbnail generation) the pipeline is already doing.
  */
 export interface UploadJobSaveInputs {
@@ -33,19 +35,22 @@ const NONE: UploadJobSaveInputs = {
 /**
  * Look up the upload job for the file being saved — by the id the form sent,
  * falling back to the most recent job for the fileUrl (a form restored from
- * a notification, or a client that pre-dates uploadJobId). A job whose file
- * is not the one being saved is ignored.
+ * a notification, or a client that pre-dates uploadJobId). A job of another
+ * kind, or whose file is not the one being saved, is ignored.
  */
 export async function resolveUploadJobForSave(
   uploadJobId: string | null | undefined,
-  fileUrl: string
+  fileUrl: string | null | undefined,
+  kind: UploadJobKind = 'report'
 ): Promise<UploadJobSaveInputs> {
   if (!fileUrl) return NONE
   let job = uploadJobId ? await getUploadJob(uploadJobId) : undefined
   if (!job || job.fileUrl !== fileUrl) {
-    job = fileUrl.startsWith('/pdf/reports/') ? await findUploadJobByFileUrl(fileUrl) : undefined
+    job = fileUrl.startsWith(UPLOAD_JOB_URL_PREFIX[kind])
+      ? await findUploadJobByFileUrl(fileUrl)
+      : undefined
   }
-  if (!job) return NONE
+  if (!job || job.kind !== kind) return NONE
   const effective = effectiveUploadJob(job)
   const completed = effective.status === 'completed'
   return {
@@ -62,21 +67,38 @@ export async function resolveUploadJobForSave(
 /**
  * After the row is committed: attach it to the job and, if the job already
  * finished, apply the job's outputs (idempotent with the pipeline's own
- * finalization — see applyUploadJobToReport).
+ * finalization — see applyUploadJobToTarget).
  */
-export async function linkSavedReportToUploadJob(
+async function linkSavedRowToUploadJob(
+  kind: UploadJobKind,
   uploadJobId: string | null | undefined,
-  reportId: number,
-  fileUrl: string
+  rowId: number,
+  fileUrl: string | null | undefined
 ): Promise<void> {
   if (!fileUrl) return
   let jobId = uploadJobId ?? null
-  if (!jobId && fileUrl.startsWith('/pdf/reports/')) {
+  if (!jobId && fileUrl.startsWith(UPLOAD_JOB_URL_PREFIX[kind])) {
     jobId = (await findUploadJobByFileUrl(fileUrl))?.id ?? null
   }
   if (!jobId) return
-  const job = await linkUploadJobToReport(jobId, reportId, fileUrl)
+  const job = await linkUploadJobToTarget(jobId, kind, rowId, fileUrl)
   if (job && job.status === 'completed') {
-    await applyUploadJobToReport(job)
+    await applyUploadJobToTarget(job)
   }
+}
+
+export function linkSavedReportToUploadJob(
+  uploadJobId: string | null | undefined,
+  reportId: number,
+  fileUrl: string | null | undefined
+): Promise<void> {
+  return linkSavedRowToUploadJob('report', uploadJobId, reportId, fileUrl)
+}
+
+export function linkSavedPublicationToUploadJob(
+  uploadJobId: string | null | undefined,
+  publicationId: number,
+  fileUrl: string | null | undefined
+): Promise<void> {
+  return linkSavedRowToUploadJob('publication', uploadJobId, publicationId, fileUrl)
 }

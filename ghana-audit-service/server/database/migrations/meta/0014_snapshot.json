@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "6578eaf1-d787-414a-a3ba-61fe653d2b61",
+  "id": "689c8716-40f9-4267-8822-1d66aa9dbe40",
   "prevId": "383eb06a-942b-46f7-8f4d-2d614bcf8d2a",
   "tables": {
     "audit_logs": {
@@ -699,8 +699,23 @@
           "notNull": false,
           "autoincrement": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "enum('report','publication')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'report'"
+        },
         "report_id": {
           "name": "report_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "publication_id": {
+          "name": "publication_id",
           "type": "int",
           "primaryKey": false,
           "notNull": false,
@@ -928,6 +943,13 @@
           ],
           "isUnique": false
         },
+        "idx_report_upload_jobs_publication": {
+          "name": "idx_report_upload_jobs_publication",
+          "columns": [
+            "publication_id"
+          ],
+          "isUnique": false
+        },
         "idx_report_upload_jobs_file_url": {
           "name": "idx_report_upload_jobs_file_url",
           "columns": [
@@ -970,6 +992,19 @@
           "tableTo": "audit_reports",
           "columnsFrom": [
             "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "report_upload_jobs_publication_id_publications_id_fk": {
+          "name": "report_upload_jobs_publication_id_publications_id_fk",
+          "tableFrom": "report_upload_jobs",
+          "tableTo": "publications",
+          "columnsFrom": [
+            "publication_id"
           ],
           "columnsTo": [
             "id"
@@ -3336,13 +3371,6 @@
         "photo": {
           "name": "photo",
           "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "tenure_start": {
-          "name": "tenure_start",
-          "type": "varchar(10)",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
