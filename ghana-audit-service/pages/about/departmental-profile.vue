@@ -23,10 +23,10 @@
               Our Organizational Structure
             </h2>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
-              The Audit Service is made up of six (6) departments. A Deputy Auditor-General (DAG)
-              heads each department. Five departments focus on audit delivery across different
-              sectors, while the Finance and Administration Department provides essential support
-              services to audit staff across the country.
+              The Audit Service is made up of {{ departmentCountText }}. A Deputy Auditor-General
+              (DAG) heads each department. Most focus on audit delivery across different sectors,
+              while the Finance and Administration Department provides essential support services to
+              audit staff across the country.
             </p>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed">
               In addition, several specialized units operate directly under the Auditor-General's
@@ -39,32 +39,40 @@
       </div>
     </section>
 
-    <!-- Audit Departments -->
+    <!-- Departments — managed at /admin/departments -->
     <section class="section bg-gray-50 dark:bg-gray-900">
       <div class="container">
         <UiSectionHeader
-          title="Audit Departments"
-          description="Specialized units conducting audits across all sectors of government"
+          title="Our Departments"
+          description="The departments of the Audit Service, each headed by a Deputy Auditor-General"
         />
-        <div class="flex flex-col gap-4">
+        <div v-if="departmentCards.length > 0" class="flex flex-col gap-4">
           <UiAccordionItem
-            v-for="dept in auditDepartments"
-            :key="dept.name"
+            v-for="dept in departmentCards"
+            :key="dept.id"
             :title="dept.name"
             :icon="dept.icon"
-            :subtitle="`Under: ${dept.dag}`"
+            :subtitle="dept.subtitle"
           >
-            <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-6">
-              {{ dept.description }}
-            </p>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
+            <!-- eslint-disable vue/no-v-html -- content sanitized via sanitizeHtml() (DOMPurify) -->
+            <div
+              v-if="dept.descriptionHtml"
+              class="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 leading-relaxed"
+              v-html="dept.descriptionHtml"
+            />
+            <!-- eslint-enable vue/no-v-html -->
+            <div
+              v-if="dept.functions.length > 0 || dept.entities.length > 0"
+              class="grid grid-cols-1 md:grid-cols-2 gap-6"
+              :class="{ 'mt-6': dept.descriptionHtml }"
+            >
+              <div v-if="dept.functions.length > 0">
                 <h4 class="text-sm text-primary dark:text-primary-200 font-semibold mb-2">
                   Key Functions
                 </h4>
                 <UiCheckList :items="dept.functions" icon="bullet" spacing="sm" />
               </div>
-              <div>
+              <div v-if="dept.entities.length > 0">
                 <h4 class="text-sm text-primary dark:text-primary-200 font-semibold mb-2">
                   Entities Audited
                 </h4>
@@ -81,8 +89,19 @@
                 </div>
               </div>
             </div>
+            <p
+              v-if="
+                !dept.descriptionHtml && dept.functions.length === 0 && dept.entities.length === 0
+              "
+              class="text-gray-600 dark:text-gray-400 m-0"
+            >
+              More information about this department will be published soon.
+            </p>
           </UiAccordionItem>
         </div>
+        <p v-else class="text-center text-gray-600 dark:text-gray-400" role="status">
+          Department information is not available right now. Please check back shortly.
+        </p>
       </div>
     </section>
 
@@ -200,6 +219,8 @@
 </template>
 
 <script setup lang="ts">
+  import { sanitizeHtml } from '~/utils/sanitizeHtml'
+
   const { isAuthenticated } = useAdminAuth()
 
   useHead({ title: 'Departmental Profile' })
@@ -217,53 +238,25 @@
     { label: 'Departmental Profile', path: '/about/departmental-profile' }
   ]
 
-  const overviewStats = [
-    { icon: 'heroicons:building-office', value: 6, label: 'Departments' },
-    { icon: 'heroicons:user-group', value: 6, label: 'Deputy Auditors-General' },
-    { icon: 'heroicons:clipboard-document-list', value: 5, label: "AG's Office Units" }
-  ]
+  // Departments come from the admin panel (/admin/departments): name,
+  // description, functions, head and order.
+  const { data: departments } = await useDepartments()
 
-  const auditDepartments = [
-    {
-      name: 'Central Government Audit Department (CGAD)',
+  // What the admin form does not hold yet, matched to a department by its
+  // slug: the card icon and the "Entities Audited" list. A department without
+  // an entry gets the default icon and no list.
+  const DEFAULT_DEPARTMENT_ICON = 'heroicons:building-office'
+  const DEPARTMENT_EXTRAS: Record<string, { icon: string; entities?: string[] }> = {
+    'central-government-audit': {
       icon: 'heroicons:building-library',
-      dag: 'Deputy Auditor-General',
-      description:
-        'The CGAD has the primary responsibility for the audit of all the Ministries, Departments and Agencies (MDAs) of Central Government, including Ghana’s foreign missions abroad. The Service maintains offices in most MDAs in Accra, with regional and district-level audit operations.',
-      functions: [
-        'Financial audits of Ministries, Departments and Agencies',
-        'Audit of Ghana’s foreign missions abroad',
-        'Regional and district-level audit operations',
-        'Compliance and internal control assessments'
-      ],
       entities: ['Ministries', 'Departments', 'Agencies', 'Foreign Missions']
     },
-    {
-      name: 'Commercial Audit Department (CAD)',
+    'commercial-audit': {
       icon: 'heroicons:briefcase',
-      dag: 'Deputy Auditor-General',
-      description:
-        'The CAD is responsible for the audit of Public Boards, Corporations, Bank of Ghana, tertiary and other Statutory Institutions.',
-      functions: [
-        'Public Boards and Corporations audits',
-        'Bank of Ghana audits',
-        'Tertiary institution audits',
-        'Statutory institution audits'
-      ],
       entities: ['Public Boards', 'Corporations', 'Bank of Ghana', 'Statutory Institutions']
     },
-    {
-      name: 'Educational Institutions & District Assemblies – Southern Zone (EIDA-South)',
+    'eida-southern-zone': {
       icon: 'heroicons:academic-cap',
-      dag: 'Deputy Auditor-General',
-      description:
-        'Responsible for the audit of Pre-Tertiary and Tertiary Institutions, as well as Metropolitan, Municipal and District Assemblies and Traditional Councils in the Southern Zone of Ghana.',
-      functions: [
-        'Pre-Tertiary institution audits',
-        'Tertiary institution audits',
-        'Metropolitan, Municipal and District Assembly audits',
-        'Traditional Council audits'
-      ],
       entities: [
         'Pre-Tertiary Institutions',
         'Tertiary Institutions',
@@ -271,18 +264,8 @@
         'Traditional Councils'
       ]
     },
-    {
-      name: 'Educational Institutions & District Assemblies – Northern Zone (EIDA-North)',
+    'eida-northern-zone': {
       icon: 'heroicons:academic-cap',
-      dag: 'Deputy Auditor-General',
-      description:
-        'Responsible for the audit of Pre-Tertiary and Tertiary Institutions, as well as Metropolitan, Municipal and District Assemblies and Traditional Councils in the Northern Zone of Ghana.',
-      functions: [
-        'Pre-Tertiary institution audits',
-        'Tertiary institution audits',
-        'Metropolitan, Municipal and District Assembly audits',
-        'Traditional Council audits'
-      ],
       entities: [
         'Pre-Tertiary Institutions',
         'Tertiary Institutions',
@@ -290,21 +273,58 @@
         'Traditional Councils'
       ]
     },
-    {
-      name: 'Performance & Special Audits Department (PSAD)',
+    'performance-special-audit': {
       icon: 'heroicons:chart-bar',
-      dag: 'Deputy Auditor-General',
-      description:
-        'Section 13(e) of the Audit Service Act 2000 (Act 584) mandates the Auditor-General to audit programs and activities of public offices with due regard to economy, efficiency and effectiveness in the use of resources. The PSAD comprises three sections: Performance Audit, Special Funds Audit, and Information Technology Audit.',
-      functions: [
-        'Performance audits (economy, efficiency, effectiveness)',
-        'Special Funds audits',
-        'Information Technology audits',
-        'Value-for-money assessments of government programs'
-      ],
       entities: ['Government Programs', 'Public Office Activities', 'Special Funds', 'IT Systems']
-    }
+    },
+    'finance-admin-hr': { icon: 'heroicons:building-office-2' }
+  }
+
+  const departmentCards = computed(() =>
+    departments.value.map((dept) => {
+      const extras = DEPARTMENT_EXTRAS[dept.slug]
+      const head = dept.head
+        ? [dept.head.name, dept.head.position].filter(Boolean).join(', ')
+        : 'Deputy Auditor-General'
+      return {
+        ...dept,
+        descriptionHtml: sanitizeHtml(dept.description),
+        icon: extras?.icon ?? DEFAULT_DEPARTMENT_ICON,
+        entities: extras?.entities ?? [],
+        subtitle: `Under: ${head}`
+      }
+    })
+  )
+
+  // The intro and the first tile count the departments the admin has
+  // published. The fallback only shows if the list could not be loaded.
+  const NUMBER_WORDS = [
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+    'ten',
+    'eleven',
+    'twelve'
   ]
+  const departmentCount = computed(() => departments.value.length || 6)
+  const departmentCountText = computed(() => {
+    const count = departmentCount.value
+    const word = NUMBER_WORDS[count - 1]
+    const noun = count === 1 ? 'department' : 'departments'
+    return word ? `${word} (${count}) ${noun}` : `${count} ${noun}`
+  })
+
+  const overviewStats = computed(() => [
+    { icon: 'heroicons:building-office', value: departmentCount.value, label: 'Departments' },
+    { icon: 'heroicons:user-group', value: 6, label: 'Deputy Auditors-General' },
+    { icon: 'heroicons:clipboard-document-list', value: 5, label: "AG's Office Units" }
+  ])
 
   const financeAdminUnits = [
     {

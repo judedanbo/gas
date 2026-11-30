@@ -1,8 +1,8 @@
 {
+  "id": "36f53207-5a84-44f5-8867-c2f503b05836",
+  "prevId": "689c8716-40f9-4267-8822-1d66aa9dbe40",
   "version": "5",
   "dialect": "mysql",
-  "id": "880a38e7-63bd-4cbc-ae4f-e7565ef441ed",
-  "prevId": "689c8716-40f9-4267-8822-1d66aa9dbe40",
   "tables": {
     "audit_logs": {
       "name": "audit_logs",
@@ -100,15 +100,15 @@
         "audit_logs_user_id_users_id_fk": {
           "name": "audit_logs_user_id_users_id_fk",
           "tableFrom": "audit_logs",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -383,15 +383,15 @@
         "admin_sessions_user_id_users_id_fk": {
           "name": "admin_sessions_user_id_users_id_fk",
           "tableFrom": "admin_sessions",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -472,15 +472,15 @@
         "audit_report_translations_audit_report_id_audit_reports_id_fk": {
           "name": "audit_report_translations_audit_report_id_audit_reports_id_fk",
           "tableFrom": "audit_report_translations",
-          "tableTo": "audit_reports",
           "columnsFrom": [
             "audit_report_id"
           ],
+          "tableTo": "audit_reports",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -640,28 +640,28 @@
         "audit_reports_created_by_users_id_fk": {
           "name": "audit_reports_created_by_users_id_fk",
           "tableFrom": "audit_reports",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "audit_reports_updated_by_users_id_fk": {
           "name": "audit_reports_updated_by_users_id_fk",
           "tableFrom": "audit_reports",
-          "tableTo": "users",
           "columnsFrom": [
             "updated_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -976,41 +976,41 @@
         "report_upload_jobs_user_id_users_id_fk": {
           "name": "report_upload_jobs_user_id_users_id_fk",
           "tableFrom": "report_upload_jobs",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "report_upload_jobs_report_id_audit_reports_id_fk": {
           "name": "report_upload_jobs_report_id_audit_reports_id_fk",
           "tableFrom": "report_upload_jobs",
-          "tableTo": "audit_reports",
           "columnsFrom": [
             "report_id"
           ],
+          "tableTo": "audit_reports",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "report_upload_jobs_publication_id_publications_id_fk": {
           "name": "report_upload_jobs_publication_id_publications_id_fk",
           "tableFrom": "report_upload_jobs",
-          "tableTo": "publications",
           "columnsFrom": [
             "publication_id"
           ],
+          "tableTo": "publications",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -1091,15 +1091,15 @@
         "publication_translations_publication_id_publications_id_fk": {
           "name": "publication_translations_publication_id_publications_id_fk",
           "tableFrom": "publication_translations",
-          "tableTo": "publications",
           "columnsFrom": [
             "publication_id"
           ],
+          "tableTo": "publications",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1245,28 +1245,28 @@
         "publications_created_by_users_id_fk": {
           "name": "publications_created_by_users_id_fk",
           "tableFrom": "publications",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "publications_updated_by_users_id_fk": {
           "name": "publications_updated_by_users_id_fk",
           "tableFrom": "publications",
-          "tableTo": "users",
           "columnsFrom": [
             "updated_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -1356,15 +1356,15 @@
         "news_article_images_news_article_id_news_articles_id_fk": {
           "name": "news_article_images_news_article_id_news_articles_id_fk",
           "tableFrom": "news_article_images",
-          "tableTo": "news_articles",
           "columnsFrom": [
             "news_article_id"
           ],
+          "tableTo": "news_articles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1401,28 +1401,28 @@
         "news_article_tags_news_article_id_news_articles_id_fk": {
           "name": "news_article_tags_news_article_id_news_articles_id_fk",
           "tableFrom": "news_article_tags",
-          "tableTo": "news_articles",
           "columnsFrom": [
             "news_article_id"
           ],
+          "tableTo": "news_articles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "news_article_tags_tag_id_tags_id_fk": {
           "name": "news_article_tags_tag_id_tags_id_fk",
           "tableFrom": "news_article_tags",
-          "tableTo": "tags",
           "columnsFrom": [
             "tag_id"
           ],
+          "tableTo": "tags",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1504,15 +1504,15 @@
         "news_article_translations_news_article_id_news_articles_id_fk": {
           "name": "news_article_translations_news_article_id_news_articles_id_fk",
           "tableFrom": "news_article_translations",
-          "tableTo": "news_articles",
           "columnsFrom": [
             "news_article_id"
           ],
+          "tableTo": "news_articles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1644,15 +1644,15 @@
         "news_articles_created_by_users_id_fk": {
           "name": "news_articles_created_by_users_id_fk",
           "tableFrom": "news_articles",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -1792,15 +1792,15 @@
         "event_images_event_id_events_id_fk": {
           "name": "event_images_event_id_events_id_fk",
           "tableFrom": "event_images",
-          "tableTo": "events",
           "columnsFrom": [
             "event_id"
           ],
+          "tableTo": "events",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1881,15 +1881,15 @@
         "event_translations_event_id_events_id_fk": {
           "name": "event_translations_event_id_events_id_fk",
           "tableFrom": "event_translations",
-          "tableTo": "events",
           "columnsFrom": [
             "event_id"
           ],
+          "tableTo": "events",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2022,15 +2022,15 @@
         "events_created_by_users_id_fk": {
           "name": "events_created_by_users_id_fk",
           "tableFrom": "events",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -2245,15 +2245,15 @@
         "dept_func_trans_function_id_fk": {
           "name": "dept_func_trans_function_id_fk",
           "tableFrom": "department_function_translations",
-          "tableTo": "department_functions",
           "columnsFrom": [
             "function_id"
           ],
+          "tableTo": "department_functions",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2298,15 +2298,15 @@
         "department_functions_department_id_departments_id_fk": {
           "name": "department_functions_department_id_departments_id_fk",
           "tableFrom": "department_functions",
-          "tableTo": "departments",
           "columnsFrom": [
             "department_id"
           ],
+          "tableTo": "departments",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2380,15 +2380,15 @@
         "department_translations_department_id_departments_id_fk": {
           "name": "department_translations_department_id_departments_id_fk",
           "tableFrom": "department_translations",
-          "tableTo": "departments",
           "columnsFrom": [
             "department_id"
           ],
+          "tableTo": "departments",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2633,28 +2633,28 @@
         "management_team_office_id_offices_id_fk": {
           "name": "management_team_office_id_offices_id_fk",
           "tableFrom": "management_team",
-          "tableTo": "offices",
           "columnsFrom": [
             "office_id"
           ],
+          "tableTo": "offices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "management_team_department_id_departments_id_fk": {
           "name": "management_team_department_id_departments_id_fk",
           "tableFrom": "management_team",
-          "tableTo": "departments",
           "columnsFrom": [
             "department_id"
           ],
+          "tableTo": "departments",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -2706,15 +2706,15 @@
         "mgmt_team_resp_team_id_fk": {
           "name": "mgmt_team_resp_team_id_fk",
           "tableFrom": "management_team_responsibilities",
-          "tableTo": "management_team",
           "columnsFrom": [
             "management_team_id"
           ],
+          "tableTo": "management_team",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2774,15 +2774,15 @@
         "mgmt_resp_trans_resp_id_fk": {
           "name": "mgmt_resp_trans_resp_id_fk",
           "tableFrom": "management_team_responsibility_translations",
-          "tableTo": "management_team_responsibilities",
           "columnsFrom": [
             "responsibility_id"
           ],
+          "tableTo": "management_team_responsibilities",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2863,15 +2863,15 @@
         "mgmt_team_trans_team_id_fk": {
           "name": "mgmt_team_trans_team_id_fk",
           "tableFrom": "management_team_translations",
-          "tableTo": "management_team",
           "columnsFrom": [
             "management_team_id"
           ],
+          "tableTo": "management_team",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2931,15 +2931,15 @@
         "past_ag_achiev_trans_achiev_id_fk": {
           "name": "past_ag_achiev_trans_achiev_id_fk",
           "tableFrom": "past_ag_achievement_translations",
-          "tableTo": "past_ag_achievements",
           "columnsFrom": [
             "achievement_id"
           ],
+          "tableTo": "past_ag_achievements",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2984,15 +2984,15 @@
         "past_ag_achievements_past_ag_id_past_auditors_general_id_fk": {
           "name": "past_ag_achievements_past_ag_id_past_auditors_general_id_fk",
           "tableFrom": "past_ag_achievements",
-          "tableTo": "past_auditors_general",
           "columnsFrom": [
             "past_ag_id"
           ],
+          "tableTo": "past_auditors_general",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3066,15 +3066,15 @@
         "past_ag_translations_past_ag_id_past_auditors_general_id_fk": {
           "name": "past_ag_translations_past_ag_id_past_auditors_general_id_fk",
           "tableFrom": "past_ag_translations",
-          "tableTo": "past_auditors_general",
           "columnsFrom": [
             "past_ag_id"
           ],
+          "tableTo": "past_auditors_general",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3231,15 +3231,15 @@
         "team_member_translations_team_member_id_team_members_id_fk": {
           "name": "team_member_translations_team_member_id_team_members_id_fk",
           "tableFrom": "team_member_translations",
-          "tableTo": "team_members",
           "columnsFrom": [
             "team_member_id"
           ],
+          "tableTo": "team_members",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3336,15 +3336,15 @@
         "team_members_department_id_departments_id_fk": {
           "name": "team_members_department_id_departments_id_fk",
           "tableFrom": "team_members",
-          "tableTo": "departments",
           "columnsFrom": [
             "department_id"
           ],
+          "tableTo": "departments",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -3487,15 +3487,15 @@
         "ag_message_trans_message_id_fk": {
           "name": "ag_message_trans_message_id_fk",
           "tableFrom": "auditor_general_message_translations",
-          "tableTo": "auditor_general_message",
           "columnsFrom": [
             "message_id"
           ],
+          "tableTo": "auditor_general_message",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3790,15 +3790,15 @@
         "popups_created_by_users_id_fk": {
           "name": "popups_created_by_users_id_fk",
           "tableFrom": "popups",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -3966,15 +3966,15 @@
         "carousel_settings_updated_by_users_id_fk": {
           "name": "carousel_settings_updated_by_users_id_fk",
           "tableFrom": "carousel_settings",
-          "tableTo": "users",
           "columnsFrom": [
             "updated_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -4057,15 +4057,15 @@
         "languages_updated_by_users_id_fk": {
           "name": "languages_updated_by_users_id_fk",
           "tableFrom": "languages",
-          "tableTo": "users",
           "columnsFrom": [
             "updated_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -4140,28 +4140,28 @@
         "ui_translations_locale_languages_code_fk": {
           "name": "ui_translations_locale_languages_code_fk",
           "tableFrom": "ui_translations",
-          "tableTo": "languages",
           "columnsFrom": [
             "locale"
           ],
+          "tableTo": "languages",
           "columnsTo": [
             "code"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "ui_translations_updated_by_users_id_fk": {
           "name": "ui_translations_updated_by_users_id_fk",
           "tableFrom": "ui_translations",
-          "tableTo": "users",
           "columnsFrom": [
             "updated_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -4284,15 +4284,15 @@
         "service_app_translations_app_id_service_apps_id_fk": {
           "name": "service_app_translations_app_id_service_apps_id_fk",
           "tableFrom": "service_app_translations",
-          "tableTo": "service_apps",
           "columnsFrom": [
             "app_id"
           ],
+          "tableTo": "service_apps",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4419,116 +4419,33 @@
         "service_apps_created_by_users_id_fk": {
           "name": "service_apps_created_by_users_id_fk",
           "tableFrom": "service_apps",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "service_apps_updated_by_users_id_fk": {
           "name": "service_apps_updated_by_users_id_fk",
           "tableFrom": "service_apps",
-          "tableTo": "users",
           "columnsFrom": [
             "updated_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
         "service_apps_id": {
           "name": "service_apps_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "page_content": {
-      "name": "page_content",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "page_key": {
-          "name": "page_key",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "locale": {
-          "name": "locale",
-          "type": "enum('en','ak')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "content": {
-          "name": "content",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "datetime",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "idx_page_content_page_locale": {
-          "name": "idx_page_content_page_locale",
-          "columns": [
-            "page_key",
-            "locale"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "page_content_updated_by_users_id_fk": {
-          "name": "page_content_updated_by_users_id_fk",
-          "tableFrom": "page_content",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "page_content_id": {
-          "name": "page_content_id",
           "columns": [
             "id"
           ]
@@ -4662,28 +4579,28 @@
         "vacancies_department_id_departments_id_fk": {
           "name": "vacancies_department_id_departments_id_fk",
           "tableFrom": "vacancies",
-          "tableTo": "departments",
           "columnsFrom": [
             "department_id"
           ],
+          "tableTo": "departments",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "vacancies_created_by_users_id_fk": {
           "name": "vacancies_created_by_users_id_fk",
           "tableFrom": "vacancies",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -4750,15 +4667,15 @@
         "vac_req_trans_req_id_fk": {
           "name": "vac_req_trans_req_id_fk",
           "tableFrom": "vacancy_requirement_translations",
-          "tableTo": "vacancy_requirements",
           "columnsFrom": [
             "requirement_id"
           ],
+          "tableTo": "vacancy_requirements",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4803,15 +4720,15 @@
         "vacancy_requirements_vacancy_id_vacancies_id_fk": {
           "name": "vacancy_requirements_vacancy_id_vacancies_id_fk",
           "tableFrom": "vacancy_requirements",
-          "tableTo": "vacancies",
           "columnsFrom": [
             "vacancy_id"
           ],
+          "tableTo": "vacancies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4885,15 +4802,15 @@
         "vacancy_translations_vacancy_id_vacancies_id_fk": {
           "name": "vacancy_translations_vacancy_id_vacancies_id_fk",
           "tableFrom": "vacancy_translations",
-          "tableTo": "vacancies",
           "columnsFrom": [
             "vacancy_id"
           ],
+          "tableTo": "vacancies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -4967,15 +4884,15 @@
         "tender_translations_tender_id_tenders_id_fk": {
           "name": "tender_translations_tender_id_tenders_id_fk",
           "tableFrom": "tender_translations",
-          "tableTo": "tenders",
           "columnsFrom": [
             "tender_id"
           ],
+          "tableTo": "tenders",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -5128,15 +5045,15 @@
         "tenders_created_by_users_id_fk": {
           "name": "tenders_created_by_users_id_fk",
           "tableFrom": "tenders",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -5223,15 +5140,15 @@
         "office_translations_office_id_offices_id_fk": {
           "name": "office_translations_office_id_offices_id_fk",
           "tableFrom": "office_translations",
-          "tableTo": "offices",
           "columnsFrom": [
             "office_id"
           ],
+          "tableTo": "offices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -5446,28 +5363,28 @@
         "offices_type_id_office_types_id_fk": {
           "name": "offices_type_id_office_types_id_fk",
           "tableFrom": "offices",
-          "tableTo": "office_types",
           "columnsFrom": [
             "type_id"
           ],
+          "tableTo": "office_types",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "offices_parent_id_offices_id_fk": {
           "name": "offices_parent_id_offices_id_fk",
           "tableFrom": "offices",
-          "tableTo": "offices",
           "columnsFrom": [
             "parent_id"
           ],
+          "tableTo": "offices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -5548,15 +5465,15 @@
         "gallery_album_translations_album_id_gallery_albums_id_fk": {
           "name": "gallery_album_translations_album_id_gallery_albums_id_fk",
           "tableFrom": "gallery_album_translations",
-          "tableTo": "gallery_albums",
           "columnsFrom": [
             "album_id"
           ],
+          "tableTo": "gallery_albums",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -5660,15 +5577,15 @@
         "gallery_albums_created_by_users_id_fk": {
           "name": "gallery_albums_created_by_users_id_fk",
           "tableFrom": "gallery_albums",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -5749,15 +5666,15 @@
         "gallery_image_translations_image_id_gallery_images_id_fk": {
           "name": "gallery_image_translations_image_id_gallery_images_id_fk",
           "tableFrom": "gallery_image_translations",
-          "tableTo": "gallery_images",
           "columnsFrom": [
             "image_id"
           ],
+          "tableTo": "gallery_images",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -5852,28 +5769,28 @@
         "gallery_images_album_id_gallery_albums_id_fk": {
           "name": "gallery_images_album_id_gallery_albums_id_fk",
           "tableFrom": "gallery_images",
-          "tableTo": "gallery_albums",
           "columnsFrom": [
             "album_id"
           ],
+          "tableTo": "gallery_albums",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "gallery_images_created_by_users_id_fk": {
           "name": "gallery_images_created_by_users_id_fk",
           "tableFrom": "gallery_images",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -5947,15 +5864,15 @@
         "video_translations_video_id_videos_id_fk": {
           "name": "video_translations_video_id_videos_id_fk",
           "tableFrom": "video_translations",
-          "tableTo": "videos",
           "columnsFrom": [
             "video_id"
           ],
+          "tableTo": "videos",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -6066,15 +5983,15 @@
         "videos_created_by_users_id_fk": {
           "name": "videos_created_by_users_id_fk",
           "tableFrom": "videos",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -6397,15 +6314,15 @@
         "bot_signatures_decided_by_users_id_fk": {
           "name": "bot_signatures_decided_by_users_id_fk",
           "tableFrom": "bot_signatures",
-          "tableTo": "users",
           "columnsFrom": [
             "decided_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -7159,15 +7076,15 @@
         "contact_submissions_responded_by_users_id_fk": {
           "name": "contact_submissions_responded_by_users_id_fk",
           "tableFrom": "contact_submissions",
-          "tableTo": "users",
           "columnsFrom": [
             "responded_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -7343,9 +7260,9 @@
   },
   "views": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
+    "tables": {}
   },
   "internal": {
     "tables": {},
