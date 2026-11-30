@@ -7,6 +7,12 @@ import {
   isAppIcon,
   isEmptyAppTranslation
 } from '../../utils/serviceApps'
+import {
+  THE_SERVICE_MAX_LINES,
+  THE_SERVICE_SECTION_LIMITS,
+  THE_SERVICE_TEXT_LIMITS,
+  isEmptyTheServiceContent
+} from '../../utils/theServicePage'
 import { POPUP_IMAGE_SIZE_LABEL } from '~/utils/popupImage'
 
 /**
@@ -636,6 +642,126 @@ export const serviceAppSchema = z.object({
   })
 })
 
+// "The Service" page (/admin/the-service). Shape and limits live in
+// utils/theServicePage.ts, shared with the admin form.
+
+/** A list entered one per line (a function's points, a group's entities, the goals). */
+const serviceLinesSchema = z.preprocess(
+  (val) => (val == null ? [] : val),
+  z
+    .array(z.string().trim().min(1, 'Remove empty lines').max(THE_SERVICE_TEXT_LIMITS.line))
+    .max(THE_SERVICE_MAX_LINES, `Add at most ${THE_SERVICE_MAX_LINES} lines`)
+)
+
+/** An optional link or image address, stored as '' when not set. */
+const serviceUrl = (refine: (val: string) => boolean, message: string) =>
+  z.preprocess(
+    (val) => (val == null ? '' : val),
+    z
+      .string()
+      .trim()
+      .max(THE_SERVICE_TEXT_LIMITS.url)
+      .refine((val) => val === '' || refine(val), message)
+  )
+
+const serviceCardSchema = z.object({
+  icon: appIconSchema,
+  title: appItemTitle,
+  description: appText(THE_SERVICE_TEXT_LIMITS.itemText)
+})
+
+function theServiceContentSchema(isDefaultLanguage: boolean) {
+  return z.object({
+    title: isDefaultLanguage
+      ? appRequiredText(THE_SERVICE_TEXT_LIMITS.title, 'Enter the page title')
+      : appText(THE_SERVICE_TEXT_LIMITS.title),
+    subtitle: appText(THE_SERVICE_TEXT_LIMITS.subtitle),
+    metaDescription: appText(THE_SERVICE_TEXT_LIMITS.metaDescription),
+    story: z.preprocess(
+      (val) => (val == null ? {} : val),
+      z.object({
+        title: appText(THE_SERVICE_TEXT_LIMITS.heading),
+        body: appText(THE_SERVICE_TEXT_LIMITS.storyBody),
+        figure: appText(THE_SERVICE_TEXT_LIMITS.figure),
+        figureLabel: appText(THE_SERVICE_TEXT_LIMITS.figureLabel)
+      })
+    ),
+    timeline: appSectionSchema(
+      z.object({
+        year: z.preprocess(
+          (val) => (val == null ? '' : val),
+          z
+            .string()
+            .trim()
+            .min(1, 'Enter a year or period')
+            .max(
+              THE_SERVICE_TEXT_LIMITS.year,
+              `Use at most ${THE_SERVICE_TEXT_LIMITS.year} characters, e.g. 1992 or Present`
+            )
+        ),
+        title: appItemTitle,
+        description: appText(THE_SERVICE_TEXT_LIMITS.itemText)
+      }),
+      THE_SERVICE_SECTION_LIMITS.timeline
+    ),
+    functions: appSectionSchema(
+      serviceCardSchema.extend({ points: serviceLinesSchema }),
+      THE_SERVICE_SECTION_LIMITS.functions
+    ),
+    auditTypes: appSectionSchema(serviceCardSchema, THE_SERVICE_SECTION_LIMITS.auditTypes),
+    universe: appSectionSchema(
+      z.object({ title: appItemTitle, entities: serviceLinesSchema }),
+      THE_SERVICE_SECTION_LIMITS.universe
+    ),
+    independence: appSectionSchema(serviceCardSchema, THE_SERVICE_SECTION_LIMITS.independence),
+    strategy: z.preprocess(
+      (val) => (val == null ? {} : val),
+      z
+        .object({
+          title: appText(THE_SERVICE_TEXT_LIMITS.heading),
+          body: appText(THE_SERVICE_TEXT_LIMITS.strategyBody),
+          goals: serviceLinesSchema,
+          linkLabel: appText(THE_SERVICE_TEXT_LIMITS.linkLabel),
+          linkUrl: serviceUrl(
+            (val) => isSafeUrl(val, { allowHttp: true }),
+            'Must be a path on this site (e.g. /publications/strategic-plan) or a full http(s) URL'
+          ),
+          // Uploaded images are root-relative (/uploads/images/…); the CSP
+          // only allows https for remote ones.
+          imageUrl: serviceUrl(
+            (val) => isSafeUrl(val, { allowHttp: false }),
+            'Must be an uploaded image or an https URL'
+          ),
+          imageAlt: appText(THE_SERVICE_TEXT_LIMITS.imageAlt)
+        })
+        .superRefine((strategy, ctx) => {
+          // Another language may leave either half to the English version.
+          if (!isDefaultLanguage) return
+          if (strategy.linkLabel && !strategy.linkUrl) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['linkUrl'],
+              message: 'Enter where the button leads'
+            })
+          }
+          if (strategy.linkUrl && !strategy.linkLabel) {
+            ctx.addIssue({ code: 'custom', path: ['linkLabel'], message: 'Enter the button text' })
+          }
+        })
+    )
+  })
+}
+
+export const theServicePageSchema = z.object({
+  translations: z.object({
+    en: theServiceContentSchema(true),
+    ak: theServiceContentSchema(false)
+      .optional()
+      .nullable()
+      .transform((ak) => (ak && !isEmptyTheServiceContent(ak) ? ak : undefined))
+  })
+})
+
 /**
  * Where `popup` uploads land: /uploads/popups/<generated name> (see
  * uploadConfigs.popup and serveUpload's name pattern).
@@ -883,6 +1009,7 @@ export type BoardMemberInput = z.infer<typeof boardMemberSchema>
 export type SiteStatUpdateInput = z.infer<typeof siteStatUpdateSchema>
 export type PopupInput = z.infer<typeof popupSchema>
 export type ServiceAppInput = z.infer<typeof serviceAppSchema>
+export type TheServicePageInput = z.infer<typeof theServicePageSchema>
 export type AuditorGeneralMessageInput = z.infer<typeof auditorGeneralMessageSchema>
 export type OfficeInput = z.infer<typeof officeSchema>
 export type GalleryImageInput = z.infer<typeof galleryImageSchema>

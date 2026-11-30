@@ -214,6 +214,7 @@
       departments: 'Departments',
       'team-members': 'Team Members',
       offices: 'Offices',
+      'the-service': 'The Service Page',
       gallery: 'Gallery',
       carousel: 'Home Carousel',
       videos: 'Videos',

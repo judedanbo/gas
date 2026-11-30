@@ -26,6 +26,8 @@ export const STATIC_SEARCHABLE_PAGES: ReadonlyArray<StaticSearchablePage> = [
       ak: 'Sua Ghana Nsɛm Hwɛfo amammui ne ne dwumadie a ɛhwɛ sɛ ɔman sika ho asɛm yɛ pɛpɛɛpɛ.'
     }
   },
+  // The page's own text is edited at /admin/the-service; this entry does not
+  // follow it.
   {
     id: 'the-service',
     path: '/about/the-service',

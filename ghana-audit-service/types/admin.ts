@@ -1,5 +1,6 @@
 import type { HeroSlide } from './index'
 import type { AppTranslation } from '../utils/serviceApps'
+import type { TheServiceContent } from '../utils/theServicePage'
 
 // Admin Dashboard Types
 
@@ -889,6 +890,19 @@ export interface ServiceAppInput {
   sortOrder: number
   isActive: boolean
   translations: Translations<AppTranslation>
+}
+
+/** The "The Service" page as the admin panel edits it (/api/admin/the-service). */
+export interface AdminTheServicePage {
+  /** Nothing has been saved yet: `translations.en` is the built-in text. */
+  isDefault: boolean
+  /** When the page was last saved; null while it shows the built-in text. */
+  updatedAt: string | null
+  translations: Translations<TheServiceContent>
+}
+
+export interface TheServicePageInput {
+  translations: Translations<TheServiceContent>
 }
 
 export interface AdminPopup {

@@ -8,6 +8,10 @@ describe('moduleForAdminPage', () => {
     expect(moduleForAdminPage('/admin/site-stats/3/edit')).toBe('content')
   })
 
+  it('gates the "The Service" page editor on the organization module', () => {
+    expect(moduleForAdminPage('/admin/the-service')).toBe('organization')
+  })
+
   it('leaves the dashboard, profile and users pages un-gated', () => {
     expect(moduleForAdminPage('/admin')).toBeNull()
     expect(moduleForAdminPage('/admin/profile')).toBeNull()

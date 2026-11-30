@@ -95,9 +95,10 @@ export function appLogoUrl(logoUrl: string | null | undefined): string {
 // ── Icons ──────────────────────────────────────────────────────────────────
 
 /**
- * Icons an admin can pick for a section item (a feature, a step, …). A fixed
- * list keeps the choice to icons that are bundled with the site (the names
- * below are plain literals, so the client icon bundle picks them up).
+ * Icons an admin can pick for a section item (a feature, a step, …), here and
+ * on the "The Service" page (utils/theServicePage.ts). A fixed list keeps the
+ * choice to icons that are bundled with the site (the names below are plain
+ * literals, so the client icon bundle picks them up).
  */
 export const APP_ICON_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'heroicons:eye', label: 'Eye' },
@@ -107,8 +108,12 @@ export const APP_ICON_OPTIONS: ReadonlyArray<{ value: string; label: string }> =
   { value: 'heroicons:clipboard-document-check', label: 'Checklist' },
   { value: 'heroicons:clipboard-document-list', label: 'Clipboard list' },
   { value: 'heroicons:document-text', label: 'Document' },
+  { value: 'heroicons:document-duplicate', label: 'Documents' },
   { value: 'heroicons:check-badge', label: 'Badge' },
+  { value: 'heroicons:check-circle', label: 'Tick (circle)' },
   { value: 'heroicons:check', label: 'Tick' },
+  { value: 'heroicons:flag', label: 'Flag' },
+  { value: 'heroicons:wrench-screwdriver', label: 'Tools' },
   { value: 'heroicons:chart-bar', label: 'Bar chart' },
   { value: 'heroicons:presentation-chart-line', label: 'Line chart' },
   { value: 'heroicons:arrow-trending-up', label: 'Trending up' },
