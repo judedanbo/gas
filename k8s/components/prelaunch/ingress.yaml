@@ -8,7 +8,8 @@ metadata:
     deploy.audit.gov.gh/stage: app
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    nginx.ingress.kubernetes.io/proxy-body-size: "105m"
+    # Same limit as the main ingress: above the app's 200MB PDF upload limit.
+    nginx.ingress.kubernetes.io/proxy-body-size: "205m"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     # Do NOT use basic auth here: it occupies the Authorization header that
     # the admin API needs for Bearer tokens.

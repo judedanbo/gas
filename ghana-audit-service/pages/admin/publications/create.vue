@@ -48,10 +48,15 @@
               :file-size="form.fileSize"
               :thumbnail="form.thumbnail"
               :error="errors.fileUrl"
+              :upload-job-id="form.uploadJobId"
               @update:file-url="form.fileUrl = $event"
               @update:file-size="form.fileSize = $event"
               @update:thumbnail="form.thumbnail = $event"
+              @update:upload-job="form.uploadJobId = $event"
             />
+            <!-- Server-side upload pipeline for the attached file (store,
+                 cover, optimize); keeps updating after the dialog closes. -->
+            <AdminUiAdminUploadJobProgress v-if="pageJob" :job="pageJob" class="mt-4" />
           </div>
         </div>
 
@@ -152,9 +157,11 @@
 </template>
 
 <script setup lang="ts">
-  import type { AdminPublication, PublicationInput } from '~/types/admin'
+  import type { AdminPublication, PublicationInput, ReportUploadJob } from '~/types/admin'
+  import { uploadJobKind } from '~/utils/reportUploadJobUi'
   definePageMeta({ layout: 'admin' })
 
+  const route = useRoute()
   const router = useRouter()
   const { create, saving, error, fieldErrors } = useAdminCrud<AdminPublication>('publications')
   const { errors, validate, setErrors, rules } = useFormValidation()
@@ -181,7 +188,38 @@
     thumbnail: '',
     isPublished: false,
     publishedAt: '',
+    uploadJobId: null,
     translations: { en: { title: '', excerpt: '', content: '' } }
+  })
+
+  // Follow the background upload job behind form.fileUrl, so the form picks
+  // up the generated cover and the optimized size after the dialog closes.
+  const { pageJob } = useFormUploadJob(form)
+
+  // Resume from a notification: /admin/publications/create?uploadJobId=…
+  // pre-fills the file from a background upload (finished or still running)
+  // — e.g. after signing out mid-upload and coming back.
+  onMounted(async () => {
+    const raw = route.query.uploadJobId
+    const jobId = typeof raw === 'string' ? raw : null
+    if (!jobId) return
+    try {
+      const { get } = useAdminApi()
+      const job = await get<ReportUploadJob>(`upload-jobs/${jobId}`)
+      if (job.status === 'failed' || uploadJobKind(job) !== 'publication') return
+      form.fileUrl = job.fileUrl
+      form.fileSize = job.finalSize ?? job.size
+      form.thumbnail = job.thumbnailUrl ?? ''
+      form.uploadJobId = job.id
+      if (!form.translations.en?.title) {
+        form.translations.en = {
+          ...form.translations.en,
+          title: job.originalName.replace(/\.pdf$/i, '')
+        }
+      }
+    } catch {
+      // Job gone (pruned) — start with an empty form.
+    }
   })
 
   const validationRules = {

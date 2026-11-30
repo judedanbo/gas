@@ -16,7 +16,7 @@ import { logWarn } from './logger'
  * it and can run it again. What matters is that they hear about it: on
  * shutdown (drainExplicitOptimizations) every one still queued or running is
  * reported INTERRUPTED at once, instead of reading as running until the
- * stall watchdog calls it a timeout 15 minutes later.
+ * stall watchdog calls it a timeout much later.
  */
 
 export type ExplicitOptimizationOptions = Omit<RunReportOptimizationOptions, 'jobId' | 'signal'>

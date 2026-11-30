@@ -24,7 +24,7 @@ const dbConfig = {
 }
 
 // Key functions are English only here; Akan is entered at /admin/departments.
-// Migration 0014 adds the same lists to a database seeded before they existed.
+// Migration 0015 adds the same lists to a database seeded before they existed.
 const departmentsData: Array<{
   slug: string
   displayOrder: number

@@ -202,6 +202,19 @@
                     {{ optimization.result.value.ocrFailedPages }} page(s) could not be
                     OCR-processed and were kept as scans.
                   </p>
+                  <p
+                    v-if="ocrSkippedMessage(optimization.result.value.ocrSkippedPages)"
+                    class="text-xs text-amber-600 dark:text-amber-400"
+                  >
+                    {{ ocrSkippedMessage(optimization.result.value.ocrSkippedPages) }}
+                    <button
+                      type="button"
+                      class="ml-1 underline"
+                      @click="optimizeExistingFile({ allowDropBookmarks: true })"
+                    >
+                      {{ DROP_BOOKMARKS_LABEL }}
+                    </button>
+                  </p>
                 </div>
                 <p
                   v-else-if="optimization.status.value === 'error'"
@@ -214,7 +227,7 @@
                     class="ml-2 underline"
                     @click="optimizeExistingFile({ allowDropBookmarks: true })"
                   >
-                    Optimize anyway (drops bookmarks)
+                    {{ DROP_BOOKMARKS_LABEL }}
                   </button>
                 </p>
               </div>
@@ -508,7 +521,11 @@
 <script setup lang="ts">
   import { useOptimizePreset } from '~/composables/useReportOptimization'
   import { formatBytes } from '~/utils/formatBytes'
-  import { optimizationPhaseLabel } from '~/utils/reportOptimizationUi'
+  import {
+    DROP_BOOKMARKS_LABEL,
+    ocrSkippedMessage,
+    optimizationPhaseLabel
+  } from '~/utils/reportOptimizationUi'
   import type { AdminAuditReport, ReportInput, ReportUploadJob } from '~/types/admin'
 
   definePageMeta({

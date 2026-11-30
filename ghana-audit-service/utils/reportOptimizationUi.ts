@@ -5,7 +5,8 @@ import type { OptimizationPhase } from '~/composables/useReportOptimization'
 // here in one place. The admin surface is intentionally English-only.
 export const OPTIMIZATION_ERROR_MESSAGES: Record<string, string> = {
   MISSING_BINARY: 'The server is missing its PDF tools. Contact the administrator.',
-  HAS_BOOKMARKS: 'This PDF contains bookmarks that optimization would remove.',
+  HAS_BOOKMARKS:
+    'This PDF has bookmarks, and it could not be compressed without losing them, so it was left as it is.',
   TIMEOUT:
     'Optimization took too long and was stopped. The original file is unchanged — you can retry.',
   QUEUE_TIMEOUT:
@@ -27,6 +28,19 @@ export function optimizationErrorMessage(code: string | null | undefined): strin
     ? `Optimization failed (${code}). The original file is unchanged.`
     : 'Optimization failed. The original file is unchanged.'
 }
+
+/**
+ * A PDF with bookmarks is compressed as one document so they survive, which
+ * leaves its scanned pages without an OCR text layer. Null when no page was
+ * affected.
+ */
+export function ocrSkippedMessage(pages: number | null | undefined): string | null {
+  if (!pages || pages <= 0) return null
+  return `This PDF has bookmarks, so they were kept and its ${pages} scanned page(s) were not OCR-processed (their text is not searchable).`
+}
+
+/** Label for re-running the full optimization on a PDF with bookmarks. */
+export const DROP_BOOKMARKS_LABEL = 'Optimize anyway (drops bookmarks)'
 
 export const OPTIMIZATION_PHASE_LABELS: Record<OptimizationPhase, string> = {
   inspect: 'Inspecting PDF…',

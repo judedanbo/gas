@@ -1,14 +1,4 @@
-import { getCurrentUser, requirePermission } from '../../../../utils/adminHelpers'
-import { dismissFinishedUploadJobs } from '../../../../utils/reportUploadJobs'
-
-/**
- * "Clear all" in the notification center: acknowledge every finished upload
- * the caller started. Uploads still running stay listed.
- */
-export default defineEventHandler(async (event) => {
-  requirePermission(event, 'create')
-  const user = getCurrentUser(event)
-
-  const dismissed = await dismissFinishedUploadJobs(user.id)
-  return { success: true, dismissed }
-})
+// Former address of this endpoint, kept for admin pages that were opened
+// before upload jobs moved to /api/admin/upload-jobs (they keep polling here
+// until reloaded). Safe to delete once no such page can still be open.
+export { default } from '../../upload-jobs/dismiss-finished.post'

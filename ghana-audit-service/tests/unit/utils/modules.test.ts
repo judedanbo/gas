@@ -50,7 +50,9 @@ describe('moduleForPath', () => {
   // A new folder under server/api/admin is reachable by every signed-in user
   // until it is added to PATH_MODULE_MAP. Make that an explicit decision.
   it('has a module for every admin API folder, bar the deliberately un-gated ones', () => {
-    const ungated = ['auth', 'upload', 'users']
+    // upload-jobs spans modules (report and publication uploads) and applies
+    // its own per-job rules instead: server/utils/uploadJobAccess.ts.
+    const ungated = ['auth', 'upload', 'upload-jobs', 'users']
     const adminApiDir = resolve(process.cwd(), 'server/api/admin')
     const folders = readdirSync(adminApiDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())

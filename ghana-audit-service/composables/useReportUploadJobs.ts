@@ -1,9 +1,10 @@
-import { ref, computed, getCurrentScope, onScopeDispose, type Ref } from 'vue'
+import { ref, computed, watch, getCurrentScope, onScopeDispose, type Ref } from 'vue'
 import type { ReportUploadJob } from '~/types/admin'
 import { BACKGROUND_REQUEST_HEADERS } from '~/composables/useAdminApi'
 
 /**
- * Polling clients for background A-G report uploads.
+ * Polling clients for background PDF uploads — A-G reports and publications
+ * (the names date from when only reports were uploaded this way).
  *
  * The server keeps the job in MySQL, so these composables only ever *read*
  * — nothing here is lost on logout, tab close or session expiry; the next
@@ -77,7 +78,7 @@ export function useReportUploadJobs(options: UseReportUploadJobsOptions = {}) {
     loading.value = !loaded.value
     try {
       const res = await api.get<JobsListResponse>(
-        'reports/upload-jobs',
+        'upload-jobs',
         {
           limit: options.limit,
           sinceHours: options.sinceHours,
@@ -97,8 +98,7 @@ export function useReportUploadJobs(options: UseReportUploadJobsOptions = {}) {
       failures++
       const e = err as { statusCode?: number; data?: { message?: string }; message?: string }
       error.value = e.data?.message || e.message || 'Could not load uploads'
-      // No permission (e.g. no access to the reports module) will not fix
-      // itself by retrying.
+      // No permission will not fix itself by retrying.
       if (e.statusCode === 403) stopPolling()
     } finally {
       loading.value = false
@@ -178,7 +178,7 @@ export function useReportUploadJobs(options: UseReportUploadJobsOptions = {}) {
   async function dismiss(id: string): Promise<boolean> {
     const api = useAdminApi()
     try {
-      await api.post(`reports/upload-jobs/${id}/dismiss`)
+      await api.post(`upload-jobs/${id}/dismiss`)
       appliedUpTo = lastRequest
       jobs.value = jobs.value.filter((j) => j.id !== id)
       return true
@@ -199,7 +199,7 @@ export function useReportUploadJobs(options: UseReportUploadJobsOptions = {}) {
   async function dismissFinished(): Promise<boolean> {
     const api = useAdminApi()
     try {
-      await api.post('reports/upload-jobs/dismiss-finished')
+      await api.post('upload-jobs/dismiss-finished')
       appliedUpTo = lastRequest
       jobs.value = jobs.value.filter((j) => j.active)
       return true
@@ -259,7 +259,7 @@ export function useReportUploadJob() {
     if (!id) return null
     const api = useAdminApi()
     try {
-      const fresh = await api.get<ReportUploadJob>(`reports/upload-jobs/${id}`)
+      const fresh = await api.get<ReportUploadJob>(`upload-jobs/${id}`)
       // A follow() to a different job may have happened while awaiting.
       if (following !== id) return job.value
       job.value = fresh
@@ -322,4 +322,42 @@ export function useReportUploadJob() {
   }
 
   return { job, error, isActive, follow, refresh, stop, reset }
+}
+
+/** The fields of a create/edit form that its file's upload job fills in. */
+export interface UploadJobFormFields {
+  fileUrl?: string | null
+  fileSize?: number | null
+  thumbnail?: string | null
+  uploadJobId?: string | null
+}
+
+/**
+ * Keep a create/edit form in step with the background upload job behind its
+ * file (`form.uploadJobId`, set when the upload dialog is confirmed): the
+ * generated cover and the optimized size land on the form as the pipeline
+ * produces them, even after the dialog is closed. `pageJob` is that job
+ * while it is still the form's file, for showing its progress on the page.
+ */
+export function useFormUploadJob(form: UploadJobFormFields) {
+  const follower = useReportUploadJob()
+  const pageJob = computed<ReportUploadJob | null>(() => {
+    const job = follower.job.value
+    return job && job.fileUrl === form.fileUrl ? job : null
+  })
+
+  watch(
+    () => form.uploadJobId,
+    (id) => {
+      if (id) follower.follow(id)
+      else follower.reset()
+    }
+  )
+  watch(follower.job, (job) => {
+    if (!job || job.fileUrl !== form.fileUrl) return
+    if (job.thumbnailUrl && !form.thumbnail) form.thumbnail = job.thumbnailUrl
+    if (job.status === 'completed' && job.finalSize) form.fileSize = job.finalSize
+  })
+
+  return { pageJob, follower }
 }
