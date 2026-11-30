@@ -4,13 +4,12 @@
  * tender documents, which are rows an admin manages.
  *
  * Pages link to them through `/api/downloads/documents/{slug}`
- * (server/api/downloads/documents/[slug].get.ts), not to the file. A direct
- * link is not dependable: paths under `/uploads/publications/` are refused by
- * the rate-limit middleware whenever Nitro's static handler does not answer
- * first, and that handler fails on PDFs in the production image (its manifest
- * still lists the `.br`/`.gz` copies that scripts/strip-pdf-precompression.mjs
- * deletes after the build). The endpoint also meters and records the download
- * like any other.
+ * (server/api/downloads/documents/[slug].get.ts), not to the file: a direct
+ * request for a PDF under `/uploads/publications/` is refused with 403
+ * (BLOCKED_DIRECT_PATHS, server/utils/staticAssets.ts), and the production
+ * build keeps that folder out of Nitro's static asset manifest so that the
+ * refusal applies to committed files too (modules/download-only-assets.ts).
+ * The endpoint meters and records the download like any other.
  *
  * Shared by the server (lookup) and the pages (link).
  */

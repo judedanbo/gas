@@ -5,10 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "nuxt build",
-    "postbuild": "node scripts/strip-pdf-precompression.mjs",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
-    "postgenerate": "node scripts/strip-pdf-precompression.mjs .output/public",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",

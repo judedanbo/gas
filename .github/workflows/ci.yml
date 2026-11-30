@@ -66,6 +66,11 @@ jobs:
   # (so @nuxt/icon icons aren't blocked) and a nonce-only `script-src`, with zero CSP
   # violations on render. Scoped to one spec + one browser to keep CI fast; the full,
   # seed-dependent e2e route suite is intentionally not enabled here.
+  #
+  # The same production build also runs tests/e2e/direct-downloads.spec.ts: direct
+  # requests for the publication PDFs baked into public/ must be refused whatever
+  # Accept-Encoding the client sends. That depends on how the build assembles Nitro's
+  # static asset manifest (modules/download-only-assets.ts), so only a real build shows it.
   e2e-csp:
     name: E2E CSP guard
     runs-on: ubuntu-latest
@@ -137,8 +142,8 @@ jobs:
       - name: Install Playwright (chromium)
         run: npx playwright install --with-deps chromium
 
-      - name: Run CSP regression guard
-        run: npm run test:e2e -- csp.spec.ts --project=chromium
+      - name: Run CSP and direct-download regression guards
+        run: npm run test:e2e -- csp.spec.ts direct-downloads.spec.ts --project=chromium
         env:
           PLAYWRIGHT_WEB_SERVER: NODE_ENV=production node .output/server/index.mjs
 

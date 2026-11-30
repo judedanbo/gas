@@ -38,10 +38,23 @@ export function isStaticAsset(path: string): boolean {
 }
 
 /**
- * PDFs in /uploads/{reports,publications}/ must be fetched through
- * /api/downloads/{type}/{id} so they are subject to per-IP download
- * limits and bandwidth accounting. The rate-limit middleware blocks
- * them with 403; the analytics middleware skips them so we don't log
+ * Folders under `public/uploads/` that hold downloads, not static assets.
+ * Their PDFs must be fetched through /api/downloads/** so they are subject to
+ * per-IP download limits and bandwidth accounting.
+ *
+ * Shared with the build: modules/download-only-assets.ts keeps everything in
+ * these folders out of Nitro's static asset manifest. Nitro's static handler
+ * runs ahead of all server middleware, so a file it knows about is served
+ * before the block below is ever reached.
+ */
+export const DOWNLOAD_ONLY_UPLOAD_DIRS = ['reports', 'publications'] as const
+
+/**
+ * Direct requests for the PDFs in those folders. The rate-limit middleware
+ * blocks them with 403; the analytics middleware skips them so we don't log
  * blocked-but-noisy attempts twice.
  */
-export const BLOCKED_DIRECT_PATHS = /^\/uploads\/(?:reports|publications)\/.+\.pdf$/i
+export const BLOCKED_DIRECT_PATHS = new RegExp(
+  `^/uploads/(?:${DOWNLOAD_ONLY_UPLOAD_DIRS.join('|')})/.+\\.pdf$`,
+  'i'
+)
