@@ -65,6 +65,12 @@ describe('hasRichText', () => {
     expect(hasRichText('<p>&nbsp;</p><p> </p>')).toBe(false)
     expect(hasRichText('<p>Since 1910</p>')).toBe(true)
   })
+
+  it('reads the markup as a browser would, not by stripping tags', () => {
+    expect(hasRichText('<p><br></p>')).toBe(false)
+    expect(hasRichText('<script>alert(1)</script>')).toBe(false)
+    expect(hasRichText('<p>Audit &amp; accountability</p>')).toBe(true)
+  })
 })
 
 describe('isSitePath', () => {

@@ -11,9 +11,10 @@
  * "Reset to defaults" deletes the rows again.
  *
  * Shared by the server (validation, transforms) and the client (admin form,
- * public page) — keep it free of runtime imports. Item icons come from
- * APP_ICON_OPTIONS (utils/serviceApps.ts).
+ * public page) — keep its runtime imports to helpers that run on both. Item
+ * icons come from APP_ICON_OPTIONS (utils/serviceApps.ts).
  */
+import { htmlToPlainText } from './htmlToPlainText'
 import type { AppSection } from './serviceApps'
 
 /** `page_content.page_key` of this page. */
@@ -425,15 +426,10 @@ export function emptyTheServiceContent(): TheServiceContent {
 
 /**
  * Whether rich text holds anything to read: the editor leaves "<p></p>" behind
- * when it is emptied.
+ * when it is emptied. Parsed, not regex-stripped — see htmlToPlainText().
  */
 export function hasRichText(html: string): boolean {
-  return (
-    html
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .trim().length > 0
-  )
+  return htmlToPlainText(html).length > 0
 }
 
 type Raw = Record<string, unknown>
