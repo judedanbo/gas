@@ -1,6 +1,7 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { requirePermission, parsePagination } from '../../../utils/adminHelpers'
 import { getDatabase, schema } from '../../../database'
+import { isSeverity, severitiesAtLeast } from '../../../utils/analytics/severity'
 
 const ALLOWED_KINDS = new Set([
   'rate_limit_api',
@@ -10,11 +11,12 @@ const ALLOWED_KINDS = new Set([
   'probing_path',
   'header_anomaly',
   'download_burst',
+  // Before the detector recorded signature_abusive it recorded crawl_burst,
+  // once an hour while a visitor stayed abusive. Kept for those older rows.
   'crawl_burst',
-  'fuzz_attempt'
+  'fuzz_attempt',
+  'signature_abusive'
 ])
-
-const ALLOWED_SEVERITIES = new Set(['info', 'warning', 'critical'])
 
 const WINDOW_HOURS: Record<string, number> = {
   '24h': 24,
@@ -28,7 +30,8 @@ const WINDOW_HOURS: Record<string, number> = {
  *
  * Query params:
  *   kind:     filter to one of the allowed kinds
- *   severity: 'info' | 'warning' | 'critical'
+ *   severity: 'info' | 'warning' | 'critical' (exactly this one)
+ *   minSeverity: 'info' | 'warning' | 'critical' (this one and worse)
  *   window:   '24h' | '7d' | '30d' | '90d' (default '7d')
  *   ipHash:   filter to a specific signature
  *   page / perPage
@@ -47,8 +50,11 @@ export default defineEventHandler(async (event) => {
   if (typeof query.kind === 'string' && ALLOWED_KINDS.has(query.kind)) {
     conds.push(eq(schema.abuseIncidents.kind, query.kind))
   }
-  if (typeof query.severity === 'string' && ALLOWED_SEVERITIES.has(query.severity)) {
+  if (isSeverity(query.severity)) {
     conds.push(eq(schema.abuseIncidents.severity, query.severity))
+  }
+  if (isSeverity(query.minSeverity) && query.minSeverity !== 'info') {
+    conds.push(inArray(schema.abuseIncidents.severity, severitiesAtLeast(query.minSeverity)))
   }
   if (typeof query.ipHash === 'string' && query.ipHash) {
     conds.push(eq(schema.abuseIncidents.ipHash, query.ipHash.slice(0, 64)))

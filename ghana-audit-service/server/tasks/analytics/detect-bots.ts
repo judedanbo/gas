@@ -1,17 +1,28 @@
 import { getPool } from '../../database'
-import { scoreSignature, type ScoreSnapshot } from '../../utils/analytics/score'
+import {
+  becameAbusive,
+  scoreSignature,
+  type Classification,
+  type ScoreSnapshot,
+  type StoredClassification
+} from '../../utils/analytics/score'
 import type { UaFamily } from '../../utils/analytics/fingerprint'
 
 /**
  * Score every (ip_hash, ua_hash) pair active in the last 24h, upsert into
- * bot_signatures, and emit warning-severity abuse_incidents for newly
- * abusive pairs.
+ * bot_signatures, and record a `signature_abusive` incident when a pair
+ * becomes abusive.
  *
  * Human overrides are preserved: if an existing row was decided manually
- * (decided_by IS NOT NULL and classification IN ('safe-allowlist',
- * 'abusive')), we update the rolling counters/score/last-seen but leave
- * the classification untouched. The dashboard surfaces both the auto
- * score and the override.
+ * (decided_by IS NOT NULL), we update the rolling counters/score/last-seen
+ * but leave the classification untouched. The dashboard surfaces both the
+ * auto score and the override.
+ *
+ * The incident marks the change, not the state (`becameAbusive()`): one
+ * when a pair the detector had not classified abusive scores 60 or more —
+ * never for a pair a person decided, e.g. marked safe — and nothing more
+ * while it stays abusive. It carries the raw IP and the scoring reasons.
+ * A pair whose score keeps crossing the line records at most one a day.
  */
 
 interface AggregateRow {
@@ -34,74 +45,88 @@ interface AggregateRow {
   any_missing_accept_language: number
   any_missing_accept_encoding: number
   any_http_10: number
+  /** bot_signatures.classification before this pass; NULL for a new pair. */
+  prev_classification: Classification | null
+  /** 1 when a person decided the stored classification. */
+  prev_decided: number | string | null
 }
 
 const WINDOW_HOURS = 24
 
+// The 24h aggregate per pair, joined afterwards (once per pair, on the
+// unique key) to what bot_signatures held before this pass.
 const AGGREGATE_SQL = `
   SELECT
-    re.ip_hash,
-    re.ua_hash,
-    -- ua_family is consistent within a uaHash; MAX picks an arbitrary
-    -- representative cheaply.
-    MAX(re.ua_family) AS ua_family,
-    NULL AS ua_sample,
-    COUNT(*) AS total_requests,
-    COUNT(DISTINCT re.route_pattern) AS distinct_routes,
-    MIN(re.ts) AS first_seen,
-    MAX(re.ts) AS last_seen,
-    -- Representative raw IP for the signature (NULL on /citizenseye rows; MAX
-    -- picks one cheaply, consistent with country/ua_family below).
-    MAX(re.ip) AS ip,
-    -- Geo is mostly stable per IP; pick a representative cheaply.
-    MAX(re.country) AS country,
-    MAX(re.asn) AS asn,
-    -- Header-anomaly per-signature flags (Phase 5d). The MAX-of-CASE
-    -- pattern reads as "this signature has been observed with the
-    -- anomaly on at least one request in the window". NULLs (events
-    -- captured before the column existed) are treated as "unknown" —
-    -- they can't trip the signal.
-    MAX(CASE WHEN re.has_accept_language = 0 THEN 1 ELSE 0 END) AS any_missing_accept_language,
-    MAX(CASE WHEN re.has_accept_encoding = 0 THEN 1 ELSE 0 END) AS any_missing_accept_encoding,
-    MAX(CASE WHEN re.http_version = '1.0' THEN 1 ELSE 0 END) AS any_http_10,
-    MAX(COALESCE(rl.hits, 0)) AS rate_limit_hits,
-    MAX(COALESCE(pp.hits, 0)) AS probing_hits,
-    MAX(COALESCE(fz.hits, 0)) AS fuzz_hits,
-    MAX(COALESCE(fl.hits, 0)) AS failed_logins,
-    MAX(COALESCE(dl.dls, 0)) AS downloads
-  FROM request_events re
-  LEFT JOIN (
-    SELECT ip_hash, ua_hash, COUNT(*) AS hits
-    FROM abuse_incidents
-    WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind LIKE 'rate_limit_%'
-    GROUP BY ip_hash, ua_hash
-  ) rl ON rl.ip_hash = re.ip_hash AND rl.ua_hash = re.ua_hash
-  LEFT JOIN (
-    SELECT ip_hash, ua_hash, COUNT(*) AS hits
-    FROM abuse_incidents
-    WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind = 'probing_path'
-    GROUP BY ip_hash, ua_hash
-  ) pp ON pp.ip_hash = re.ip_hash AND pp.ua_hash = re.ua_hash
-  LEFT JOIN (
-    SELECT ip_hash, ua_hash, COUNT(*) AS hits
-    FROM abuse_incidents
-    WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind = 'fuzz_attempt'
-    GROUP BY ip_hash, ua_hash
-  ) fz ON fz.ip_hash = re.ip_hash AND fz.ua_hash = re.ua_hash
-  LEFT JOIN (
-    SELECT ip_hash, ua_hash, COUNT(*) AS hits
-    FROM abuse_incidents
-    WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind = 'failed_login'
-    GROUP BY ip_hash, ua_hash
-  ) fl ON fl.ip_hash = re.ip_hash AND fl.ua_hash = re.ua_hash
-  LEFT JOIN (
-    SELECT ip_hash, ua_hash, COUNT(*) AS dls
-    FROM download_events
-    WHERE ts >= (NOW() - INTERVAL ? HOUR)
-    GROUP BY ip_hash, ua_hash
-  ) dl ON dl.ip_hash = re.ip_hash AND dl.ua_hash = re.ua_hash
-  WHERE re.ts >= (NOW() - INTERVAL ? HOUR)
-  GROUP BY re.ip_hash, re.ua_hash
+    agg.*,
+    bs.classification AS prev_classification,
+    (bs.decided_by IS NOT NULL) AS prev_decided
+  FROM (
+    SELECT
+      re.ip_hash,
+      re.ua_hash,
+      -- ua_family is consistent within a uaHash; MAX picks an arbitrary
+      -- representative cheaply.
+      MAX(re.ua_family) AS ua_family,
+      NULL AS ua_sample,
+      COUNT(*) AS total_requests,
+      COUNT(DISTINCT re.route_pattern) AS distinct_routes,
+      MIN(re.ts) AS first_seen,
+      MAX(re.ts) AS last_seen,
+      -- Representative raw IP for the signature (NULL on /citizenseye rows; MAX
+      -- picks one cheaply, consistent with country/ua_family below).
+      MAX(re.ip) AS ip,
+      -- Geo is mostly stable per IP; pick a representative cheaply.
+      MAX(re.country) AS country,
+      MAX(re.asn) AS asn,
+      -- Header-anomaly per-signature flags (Phase 5d). The MAX-of-CASE
+      -- pattern reads as "this signature has been observed with the
+      -- anomaly on at least one request in the window". NULLs (events
+      -- captured before the column existed) are treated as "unknown" —
+      -- they can't trip the signal.
+      MAX(CASE WHEN re.has_accept_language = 0 THEN 1 ELSE 0 END) AS any_missing_accept_language,
+      MAX(CASE WHEN re.has_accept_encoding = 0 THEN 1 ELSE 0 END) AS any_missing_accept_encoding,
+      MAX(CASE WHEN re.http_version = '1.0' THEN 1 ELSE 0 END) AS any_http_10,
+      MAX(COALESCE(rl.hits, 0)) AS rate_limit_hits,
+      MAX(COALESCE(pp.hits, 0)) AS probing_hits,
+      MAX(COALESCE(fz.hits, 0)) AS fuzz_hits,
+      MAX(COALESCE(fl.hits, 0)) AS failed_logins,
+      MAX(COALESCE(dl.dls, 0)) AS downloads
+    FROM request_events re
+    LEFT JOIN (
+      SELECT ip_hash, ua_hash, COUNT(*) AS hits
+      FROM abuse_incidents
+      WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind LIKE 'rate_limit_%'
+      GROUP BY ip_hash, ua_hash
+    ) rl ON rl.ip_hash = re.ip_hash AND rl.ua_hash = re.ua_hash
+    LEFT JOIN (
+      SELECT ip_hash, ua_hash, COUNT(*) AS hits
+      FROM abuse_incidents
+      WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind = 'probing_path'
+      GROUP BY ip_hash, ua_hash
+    ) pp ON pp.ip_hash = re.ip_hash AND pp.ua_hash = re.ua_hash
+    LEFT JOIN (
+      SELECT ip_hash, ua_hash, COUNT(*) AS hits
+      FROM abuse_incidents
+      WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind = 'fuzz_attempt'
+      GROUP BY ip_hash, ua_hash
+    ) fz ON fz.ip_hash = re.ip_hash AND fz.ua_hash = re.ua_hash
+    LEFT JOIN (
+      SELECT ip_hash, ua_hash, COUNT(*) AS hits
+      FROM abuse_incidents
+      WHERE ts >= (NOW() - INTERVAL ? HOUR) AND kind = 'failed_login'
+      GROUP BY ip_hash, ua_hash
+    ) fl ON fl.ip_hash = re.ip_hash AND fl.ua_hash = re.ua_hash
+    LEFT JOIN (
+      SELECT ip_hash, ua_hash, COUNT(*) AS dls
+      FROM download_events
+      WHERE ts >= (NOW() - INTERVAL ? HOUR)
+      GROUP BY ip_hash, ua_hash
+    ) dl ON dl.ip_hash = re.ip_hash AND dl.ua_hash = re.ua_hash
+    WHERE re.ts >= (NOW() - INTERVAL ? HOUR)
+    GROUP BY re.ip_hash, re.ua_hash
+  ) agg
+  LEFT JOIN bot_signatures bs
+    ON bs.ip_hash = agg.ip_hash AND bs.ua_hash = agg.ua_hash
 `
 
 const UPSERT_SQL = `
@@ -135,14 +160,16 @@ const UPSERT_SQL = `
     END
 `
 
-const NEWLY_ABUSIVE_INCIDENT_SQL = `
-  INSERT INTO abuse_incidents (kind, severity, ip_hash, ua_hash, details)
-  SELECT 'crawl_burst', 'warning', ?, ?, ?
+// Guarded so that two pods running the task in the same tick, or a pair
+// whose score keeps crossing the line, record one incident a day at most.
+const BECAME_ABUSIVE_INCIDENT_SQL = `
+  INSERT INTO abuse_incidents (kind, severity, ip_hash, ip, ua_hash, details)
+  SELECT 'signature_abusive', 'warning', ?, ?, ?, ?
   WHERE NOT EXISTS (
     SELECT 1 FROM abuse_incidents
     WHERE ip_hash = ? AND ua_hash = ?
-      AND kind = 'crawl_burst'
-      AND ts >= (NOW() - INTERVAL 1 HOUR)
+      AND kind = 'signature_abusive'
+      AND ts >= (NOW() - INTERVAL 24 HOUR)
   )
 `
 
@@ -200,13 +227,18 @@ export default defineTask({
       ])
       upserted++
 
-      if (result.classification === 'abusive') {
-        const [insRes] = (await pool.execute(NEWLY_ABUSIVE_INCIDENT_SQL, [
+      const previous: StoredClassification | null = row.prev_classification
+        ? { classification: row.prev_classification, decided: Number(row.prev_decided) > 0 }
+        : null
+      if (becameAbusive(previous, result.classification)) {
+        const [insRes] = (await pool.execute(BECAME_ABUSIVE_INCIDENT_SQL, [
           row.ip_hash,
+          row.ip,
           row.ua_hash,
           JSON.stringify({
             score: result.score,
             reasons: result.reasons,
+            previousClassification: previous?.classification ?? null,
             snapshot
           }),
           row.ip_hash,

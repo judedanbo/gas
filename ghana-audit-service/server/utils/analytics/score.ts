@@ -63,6 +63,32 @@ export function effectiveClassification(
   return computed
 }
 
+/** What bot_signatures held for a visitor before the detector's latest pass. */
+export interface StoredClassification {
+  classification: Classification
+  /** True when a person set the classification (decided_by is set). */
+  decided: boolean
+}
+
+/**
+ * Whether this detector pass moves a visitor into 'abusive', i.e. whether to
+ * record a `signature_abusive` incident.
+ *
+ * Only a change counts: a visitor that was already abusive raises nothing
+ * more while it stays that way. And a person's decision stands — the
+ * detector's upsert never changes a decided row's classification, so a
+ * visitor someone marked safe (or anything else) never "becomes" abusive
+ * here, however high it scores. `previous` is null for a visitor seen for
+ * the first time.
+ */
+export function becameAbusive(
+  previous: StoredClassification | null,
+  computed: ScoreResult['classification']
+): boolean {
+  if (previous?.decided) return false
+  return computed === 'abusive' && previous?.classification !== 'abusive'
+}
+
 export function scoreSignature(snapshot: ScoreSnapshot): ScoreResult {
   let score = 0
   const reasons: string[] = []

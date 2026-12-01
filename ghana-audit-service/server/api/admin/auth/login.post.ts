@@ -12,13 +12,23 @@ import { checkRateLimit, createRateLimitKey, getClientIP } from '../../../utils/
 import { recordIncident } from '../../../utils/analytics/recordIncident'
 import { isAccountLocked, nextFailureState, lockoutResetState } from '../../../utils/loginLockout'
 
-function recordFailedLogin(event: Parameters<typeof setHeader>[0], reason: string) {
+/**
+ * Records a failed_login incident for the Abuse tab. A single wrong password
+ * is routine (info); an attempt on an account that is already locked shows
+ * someone keeps trying (warning); the attempt that locks an account is a
+ * lockout, which the Abuse tab counts and lists as critical.
+ */
+function recordFailedLogin(
+  event: Parameters<typeof setHeader>[0],
+  reason: string,
+  severity: 'info' | 'warning' | 'critical' = 'info'
+) {
   // Stash is populated by the capture middleware (00-analytics.ts). Fall
   // back to nulls for the rare case where the middleware didn't run.
   const stash = event.context.analytics
   recordIncident({
     kind: 'failed_login',
-    severity: 'info',
+    severity,
     ipHash: stash?.ipHash ?? null,
     ip: stash?.ip ?? null,
     uaHash: stash?.uaHash ?? null,
@@ -139,7 +149,7 @@ async function handleLogin(event: H3Event) {
       ipAddress: clientIP,
       userAgent: getHeader(event, 'user-agent') || null
     })
-    recordFailedLogin(event, 'account_locked')
+    recordFailedLogin(event, 'account_locked', 'warning')
 
     throw createError({
       statusCode: 429,
@@ -172,7 +182,11 @@ async function handleLogin(event: H3Event) {
       ipAddress: clientIP,
       userAgent: getHeader(event, 'user-agent') || null
     })
-    recordFailedLogin(event, failure.lockedUntil !== null ? 'account_locked' : 'invalid_password')
+    if (failure.lockedUntil !== null) {
+      recordFailedLogin(event, 'account_locked', 'critical')
+    } else {
+      recordFailedLogin(event, 'invalid_password')
+    }
 
     throw createError({
       statusCode: 401,

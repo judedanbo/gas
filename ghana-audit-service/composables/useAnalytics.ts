@@ -159,16 +159,22 @@ export interface RoutesQuery {
 }
 
 export interface BotsQuery {
-  classification?: Classification | ''
+  /** '' (or omitted) = suspicious + abusive; 'all' = every class. */
+  classification?: Classification | '' | 'all'
   minScore?: number
   q?: string
   page?: number
   perPage?: number
 }
 
+export type IncidentSeverity = 'info' | 'warning' | 'critical'
+
 export interface IncidentsQuery {
   kind?: string
-  severity?: 'info' | 'warning' | 'critical'
+  /** Exactly this severity. */
+  severity?: IncidentSeverity
+  /** This severity and worse, e.g. 'warning' → warning + critical. */
+  minSeverity?: IncidentSeverity
   window?: IncidentWindow
   ipHash?: string
   ip?: string
@@ -240,6 +246,20 @@ export interface FuzzAttemptsResponse {
   }>
 }
 
+/** A figure for the last 24 hours next to the 24 hours before. */
+export interface AbusePeriodCount {
+  current: number
+  previous: number
+}
+
+export interface AbuseSummaryResponse {
+  windowHours: number
+  critical: AbusePeriodCount
+  newlyAbusive: AbusePeriodCount
+  failedLogins: AbusePeriodCount & { lockouts: AbusePeriodCount }
+  fuzzSenders: AbusePeriodCount
+}
+
 export interface CapacityResponse {
   windowDays: number
   hourly: Array<{ hour: string; visits: number; bytes: number; cacheHits: number }>
@@ -306,6 +326,10 @@ export function useAnalytics() {
     return api.get<IncidentsResponse>('analytics/incidents', { ...params })
   }
 
+  function fetchAbuseSummary(): Promise<AbuseSummaryResponse> {
+    return api.get<AbuseSummaryResponse>('analytics/abuse-summary')
+  }
+
   function fetchCapacity(window: CapacityWindow = '30d'): Promise<CapacityResponse> {
     return api.get<CapacityResponse>('analytics/capacity', { window })
   }
@@ -369,6 +393,7 @@ export function useAnalytics() {
     fetchBots,
     updateBotClassification,
     fetchIncidents,
+    fetchAbuseSummary,
     fetchCapacity,
     fetchInsights,
     fetchFormSubmissions,

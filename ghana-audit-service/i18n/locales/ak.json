@@ -502,13 +502,27 @@
           "rateLimit": "RL hits",
           "lastSeen": "Bere kɔɔ",
           "actions": "Yɛ"
-        }
+        },
+        "filterLabel": "Classification",
+        "allClasses": "All classes",
+        "searchLabel": "Find a visitor",
+        "searchPlaceholder": "IP address or hash",
+        "search": "Search",
+        "showIncidents": "Show incidents from {ip}"
       },
       "incidents": {
         "title": "Asɛm timeline",
         "allKinds": "Nyinaa",
         "allSeverities": "Nyinaa",
-        "details": "Hwɛ evidence"
+        "details": "Hwɛ evidence",
+        "kindLabel": "Incident kind",
+        "severityLabel": "Severity",
+        "warningAndCritical": "Warning and critical",
+        "onlyVisitor": "Only incidents from",
+        "findVisitor": "Find {ip} in the suspect leaderboard",
+        "showing": "Showing {from}–{to} of {total}",
+        "previous": "Previous",
+        "next": "Next"
       },
       "fuzz": {
         "title": "Fuzz-attempt leaderboard",
@@ -521,6 +535,21 @@
           "classification": "Class",
           "lastSeen": "Bere kɔɔ"
         }
+      },
+      "windowLabel": "Time window",
+      "clearFilter": "Clear",
+      "summary": {
+        "title": "Last 24 hours",
+        "critical": "Critical incidents",
+        "newlyAbusive": "Visitors that became abusive",
+        "failedLogins": "Failed admin sign-ins",
+        "lockouts": "No account lockouts | 1 account lockout | {count} account lockouts",
+        "fuzzSenders": "Fuzzing senders",
+        "deltaUp": "{count} more than the 24 hours before",
+        "deltaDown": "{count} fewer than the 24 hours before",
+        "deltaSame": "Same as the 24 hours before",
+        "showInTimeline": "Show in the timeline",
+        "showInFuzz": "Show in the fuzz-attempt leaderboard"
       }
     },
     "report": {

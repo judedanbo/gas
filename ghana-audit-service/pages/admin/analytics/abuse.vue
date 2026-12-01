@@ -26,23 +26,89 @@
       </div>
     </div>
 
+    <!-- Last 24 hours at a glance -->
+    <section class="mb-6" aria-labelledby="abuse-summary-heading">
+      <h2
+        id="abuse-summary-heading"
+        class="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200"
+      >
+        {{ $t('analytics.abuse.summary.title') }}
+      </h2>
+      <div
+        v-if="summaryError"
+        role="alert"
+        class="mb-3 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+      >
+        {{ summaryError }}
+      </div>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <AdminAnalyticsAbuseSummaryCard
+          :label="$t('analytics.abuse.summary.critical')"
+          :current="summary?.critical.current ?? null"
+          :previous="summary?.critical.previous ?? null"
+          :action-label="$t('analytics.abuse.summary.showInTimeline')"
+          alert
+          @select="showIncidents({ severity: 'critical' })"
+        />
+        <AdminAnalyticsAbuseSummaryCard
+          :label="$t('analytics.abuse.summary.newlyAbusive')"
+          :current="summary?.newlyAbusive.current ?? null"
+          :previous="summary?.newlyAbusive.previous ?? null"
+          :action-label="$t('analytics.abuse.summary.showInTimeline')"
+          @select="showIncidents({ kind: 'signature_abusive' })"
+        />
+        <AdminAnalyticsAbuseSummaryCard
+          :label="$t('analytics.abuse.summary.failedLogins')"
+          :current="summary?.failedLogins.current ?? null"
+          :previous="summary?.failedLogins.previous ?? null"
+          :detail="
+            summary
+              ? $t(
+                  'analytics.abuse.summary.lockouts',
+                  { count: summary.failedLogins.lockouts.current },
+                  summary.failedLogins.lockouts.current
+                )
+              : undefined
+          "
+          :action-label="$t('analytics.abuse.summary.showInTimeline')"
+          :alert="(summary?.failedLogins.lockouts.current ?? 0) > 0"
+          @select="showIncidents({ kind: 'failed_login' })"
+        />
+        <AdminAnalyticsAbuseSummaryCard
+          :label="$t('analytics.abuse.summary.fuzzSenders')"
+          :current="summary?.fuzzSenders.current ?? null"
+          :previous="summary?.fuzzSenders.previous ?? null"
+          :action-label="$t('analytics.abuse.summary.showInFuzz')"
+          @select="showFuzzSenders"
+        />
+      </div>
+    </section>
+
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <!-- Suspect leaderboard -->
-      <div
+      <section
         class="rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+        aria-labelledby="abuse-leaderboard-heading"
       >
         <div
           class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700"
         >
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          <h2
+            id="abuse-leaderboard-heading"
+            ref="botsHeading"
+            tabindex="-1"
+            class="rounded text-base font-semibold text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-white"
+          >
             {{ $t('analytics.abuse.leaderboard.title') }}
           </h2>
           <select
             v-model="botFilter"
+            :aria-label="$t('analytics.abuse.leaderboard.filterLabel')"
             class="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
             @change="loadBots"
           >
             <option value="">{{ $t('analytics.abuse.leaderboard.suspiciousAndAbusive') }}</option>
+            <option value="all">{{ $t('analytics.abuse.leaderboard.allClasses') }}</option>
             <option value="suspicious">suspicious</option>
             <option value="abusive">abusive</option>
             <option value="safe-allowlist">safe-allowlist</option>
@@ -50,8 +116,46 @@
             <option value="clean">clean</option>
           </select>
         </div>
+        <form
+          role="search"
+          class="flex flex-wrap items-end gap-2 border-b border-gray-200 px-4 py-2 dark:border-gray-700"
+          @submit.prevent="applyBotSearch(botSearchInput)"
+        >
+          <div class="flex min-w-[12rem] flex-1 flex-col gap-1">
+            <label
+              for="abuse-visitor-search"
+              class="text-xs font-medium text-gray-700 dark:text-gray-200"
+            >
+              {{ $t('analytics.abuse.leaderboard.searchLabel') }}
+            </label>
+            <input
+              id="abuse-visitor-search"
+              v-model="botSearchInput"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              :placeholder="$t('analytics.abuse.leaderboard.searchPlaceholder')"
+              class="rounded-md border border-gray-300 bg-white px-2 py-1 font-mono text-xs text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+            />
+          </div>
+          <button
+            type="submit"
+            class="rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700"
+          >
+            {{ $t('analytics.abuse.leaderboard.search') }}
+          </button>
+          <button
+            v-if="botSearch"
+            type="button"
+            class="rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline dark:text-green-400"
+            @click="clearBotSearch"
+          >
+            {{ $t('analytics.abuse.clearFilter') }}
+          </button>
+        </form>
         <div
           v-if="botsError"
+          role="alert"
           class="border-b border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
         >
           {{ botsError }}
@@ -106,11 +210,18 @@
                 >
                   {{ b.score }}
                 </td>
-                <td
-                  class="px-2 py-2 font-mono text-[11px] text-gray-700 dark:text-gray-200"
-                  :title="b.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
-                >
-                  {{ b.ip || `${b.ipHash.slice(0, 10)}…` }}
+                <td class="px-2 py-2">
+                  <button
+                    type="button"
+                    :class="ipLinkClass"
+                    :title="b.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
+                    :aria-label="
+                      $t('analytics.abuse.leaderboard.showIncidents', { ip: visitorLabel(b) })
+                    "
+                    @click="showIncidentsFor(b)"
+                  >
+                    {{ visitorLabel(b) }}
+                  </button>
                 </td>
                 <td class="px-2 py-2 text-gray-700 dark:text-gray-200">
                   {{ b.country || '—' }}
@@ -157,25 +268,33 @@
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
       <!-- Incident timeline -->
-      <div
-        class="rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+      <section
+        class="flex flex-col rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+        aria-labelledby="abuse-timeline-heading"
       >
         <div
           class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-700"
         >
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          <h2
+            id="abuse-timeline-heading"
+            ref="timelineHeading"
+            tabindex="-1"
+            class="rounded text-base font-semibold text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-white"
+          >
             {{ $t('analytics.abuse.incidents.title') }}
           </h2>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <select
               v-model="incidentKindFilter"
+              :aria-label="$t('analytics.abuse.incidents.kindLabel')"
               class="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
-              @change="loadIncidents"
+              @change="reloadIncidents"
             >
               <option value="">{{ $t('analytics.abuse.incidents.allKinds') }}</option>
+              <option value="signature_abusive">signature_abusive</option>
               <option value="rate_limit_api">rate_limit_api</option>
               <option value="rate_limit_download">rate_limit_download</option>
               <option value="rate_limit_form">rate_limit_form</option>
@@ -186,18 +305,23 @@
             </select>
             <select
               v-model="incidentSeverityFilter"
+              :aria-label="$t('analytics.abuse.incidents.severityLabel')"
               class="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
-              @change="loadIncidents"
+              @change="reloadIncidents"
             >
+              <option value="warningUp">
+                {{ $t('analytics.abuse.incidents.warningAndCritical') }}
+              </option>
               <option value="">{{ $t('analytics.abuse.incidents.allSeverities') }}</option>
-              <option value="info">info</option>
-              <option value="warning">warning</option>
               <option value="critical">critical</option>
+              <option value="warning">warning</option>
+              <option value="info">info</option>
             </select>
             <select
               v-model="incidentWindow"
+              :aria-label="$t('analytics.abuse.windowLabel')"
               class="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
-              @change="loadIncidents"
+              @change="reloadIncidents"
             >
               <option value="24h">24h</option>
               <option value="7d">7d</option>
@@ -207,12 +331,30 @@
           </div>
         </div>
         <div
+          v-if="incidentVisitor"
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200 bg-blue-50 px-4 py-2 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100"
+        >
+          <span>
+            {{ $t('analytics.abuse.incidents.onlyVisitor') }}
+            <span class="font-mono">{{ incidentVisitor.label }}</span>
+          </span>
+          <button
+            type="button"
+            class="font-medium text-blue-900 underline hover:no-underline dark:text-blue-100"
+            @click="clearIncidentVisitor"
+          >
+            {{ $t('analytics.abuse.clearFilter') }}
+          </button>
+        </div>
+        <div
           v-if="incError"
+          role="alert"
           class="border-b border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
         >
           {{ incError }}
         </div>
         <ul
+          ref="incidentList"
           class="max-h-[640px] divide-y divide-gray-200 overflow-y-auto text-xs dark:divide-gray-700"
         >
           <li
@@ -243,9 +385,18 @@
                 <div
                   v-if="i.ip || i.ipHash"
                   class="mt-1 font-mono text-[11px] text-gray-500 dark:text-gray-400"
-                  :title="i.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
                 >
-                  ip:{{ i.ip || `${i.ipHash?.slice(0, 10)}…` }}
+                  ip:<button
+                    type="button"
+                    :class="ipLinkClass"
+                    :title="i.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
+                    :aria-label="
+                      $t('analytics.abuse.incidents.findVisitor', { ip: visitorLabel(i) })
+                    "
+                    @click="findVisitor(i)"
+                  >
+                    {{ visitorLabel(i) }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -261,18 +412,58 @@
             </details>
           </li>
         </ul>
-      </div>
+        <div
+          class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 px-4 py-2 text-xs dark:border-gray-700"
+        >
+          <p class="text-gray-600 dark:text-gray-300" aria-live="polite">
+            <template v-if="incLoading">{{ $t('analytics.loading') }}</template>
+            <template v-else-if="incidentRange">
+              {{
+                $t('analytics.abuse.incidents.showing', {
+                  from: formatNumber(incidentRange.from),
+                  to: formatNumber(incidentRange.to),
+                  total: formatNumber(incidentRange.total)
+                })
+              }}
+            </template>
+          </p>
+          <div v-if="incidentRange && incidentRange.lastPage > 1" class="flex gap-2">
+            <button
+              type="button"
+              :class="pagerClass"
+              :disabled="incLoading || incidentRange.page <= 1"
+              @click="goToIncidentPage(incidentRange.page - 1)"
+            >
+              ← {{ $t('analytics.abuse.incidents.previous') }}
+            </button>
+            <button
+              type="button"
+              :class="pagerClass"
+              :disabled="incLoading || incidentRange.page >= incidentRange.lastPage"
+              @click="goToIncidentPage(incidentRange.page + 1)"
+            >
+              {{ $t('analytics.abuse.incidents.next') }} →
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- Fuzz-attempts leaderboard -->
-    <div
+    <section
       class="mt-6 rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+      aria-labelledby="abuse-fuzz-heading"
     >
       <div
         class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700"
       >
         <div>
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          <h2
+            id="abuse-fuzz-heading"
+            ref="fuzzHeading"
+            tabindex="-1"
+            class="rounded text-base font-semibold text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-white"
+          >
             {{ $t('analytics.abuse.fuzz.title') }}
           </h2>
           <p class="text-xs text-gray-500 dark:text-gray-400">
@@ -281,6 +472,7 @@
         </div>
         <select
           v-model="fuzzWindow"
+          :aria-label="$t('analytics.abuse.windowLabel')"
           class="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
           @change="loadFuzz"
         >
@@ -291,6 +483,7 @@
       </div>
       <div
         v-if="fuzzError"
+        role="alert"
         class="border-b border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
       >
         {{ fuzzError }}
@@ -339,11 +532,18 @@
               >
                 {{ f.count }}
               </td>
-              <td
-                class="px-2 py-2 font-mono text-[11px] text-gray-700 dark:text-gray-200"
-                :title="f.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
-              >
-                {{ f.ip || `${f.ipHash.slice(0, 10)}…` }}
+              <td class="px-2 py-2">
+                <button
+                  type="button"
+                  :class="ipLinkClass"
+                  :title="f.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
+                  :aria-label="
+                    $t('analytics.abuse.leaderboard.showIncidents', { ip: visitorLabel(f) })
+                  "
+                  @click="showIncidentsFor(f)"
+                >
+                  {{ visitorLabel(f) }}
+                </button>
               </td>
               <td class="px-2 py-2 text-gray-700 dark:text-gray-200">
                 {{ f.country || '—' }}
@@ -370,14 +570,17 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
   import type {
+    AbuseIncident,
+    AbuseSummaryResponse,
     BotSignaturesResponse,
     IncidentsResponse,
+    IncidentSeverity,
     Classification,
     IncidentWindow,
     FuzzAttemptsResponse,
@@ -386,29 +589,103 @@
 
   definePageMeta({ layout: 'admin' })
 
-  const { fetchBots, fetchIncidents, updateBotClassification, fetchFuzzAttempts } = useAnalytics()
+  const {
+    fetchBots,
+    fetchIncidents,
+    updateBotClassification,
+    fetchFuzzAttempts,
+    fetchAbuseSummary
+  } = useAnalytics()
+
+  const ipLinkClass =
+    'rounded font-mono text-[11px] text-primary underline underline-offset-2 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-green-400'
+  const pagerClass =
+    'rounded-md border border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700'
+
+  /** The IP when we have it, otherwise the start of its hash. */
+  function visitorLabel(v: { ip: string | null; ipHash: string | null }): string {
+    return v.ip || (v.ipHash ? `${v.ipHash.slice(0, 10)}…` : '—')
+  }
+
+  // Section headings the cards and IP links move focus to, so keyboard and
+  // screen-reader users land on the list that just changed.
+  const botsHeading = ref<HTMLElement | null>(null)
+  const timelineHeading = ref<HTMLElement | null>(null)
+  const fuzzHeading = ref<HTMLElement | null>(null)
+
+  async function focusHeading(heading: Ref<HTMLElement | null>) {
+    await nextTick()
+    heading.value?.focus()
+  }
+
+  // ── last 24 hours ──────────────────────────────────────────────────────
+  const summary = ref<AbuseSummaryResponse | null>(null)
+  const summaryError = ref<string | null>(null)
+
+  async function loadSummary() {
+    summaryError.value = null
+    try {
+      summary.value = await fetchAbuseSummary()
+    } catch (err) {
+      summaryError.value =
+        (err as { message?: string })?.message ?? 'Failed to load the last 24 hours'
+    }
+  }
 
   // ── bots leaderboard ───────────────────────────────────────────────────
   const bots = ref<BotSignaturesResponse | null>(null)
   const botsLoading = ref(false)
   const botsError = ref<string | null>(null)
-  const botFilter = ref<string>('')
+  const botFilter = ref<Classification | '' | 'all'>('')
   const actingId = ref<number | null>(null)
+  /** What is typed in the search box, and what the list is searched by. */
+  const botSearchInput = ref('')
+  const botSearch = ref('')
+  /** The class filter a search replaced with 'all', restored on clearing. */
+  let botFilterBeforeSearch: Classification | '' | null = null
+  let botsRequest = 0
 
   async function loadBots() {
+    const request = ++botsRequest
     botsLoading.value = true
     botsError.value = null
     try {
-      bots.value = await fetchBots({
-        classification: (botFilter.value || undefined) as Classification | undefined,
+      const result = await fetchBots({
+        classification: botFilter.value || undefined,
+        q: botSearch.value || undefined,
         page: 1,
         perPage: 50
       })
+      if (request === botsRequest) bots.value = result
     } catch (err) {
-      botsError.value = (err as { message?: string })?.message ?? 'Failed to load bot signatures'
+      if (request === botsRequest) {
+        botsError.value = (err as { message?: string })?.message ?? 'Failed to load bot signatures'
+      }
     } finally {
-      botsLoading.value = false
+      if (request === botsRequest) botsLoading.value = false
     }
+  }
+
+  function applyBotSearch(term: string) {
+    botSearchInput.value = term
+    botSearch.value = term.trim()
+    // The default view leaves out clean visitors, crawlers and those marked
+    // safe; a search looks through every class unless one was chosen.
+    if (botSearch.value && botFilter.value === '') {
+      botFilterBeforeSearch = ''
+      botFilter.value = 'all'
+    }
+    void loadBots()
+  }
+
+  function clearBotSearch() {
+    botSearchInput.value = ''
+    botSearch.value = ''
+    if (botFilterBeforeSearch !== null && botFilter.value === 'all') {
+      botFilter.value = botFilterBeforeSearch
+    }
+    botFilterBeforeSearch = null
+    void loadBots()
   }
 
   async function markBot(id: number, classification: Classification) {
@@ -424,28 +701,104 @@
   }
 
   // ── incident timeline ──────────────────────────────────────────────────
+  /** 'warningUp' = warning and critical, the default view. */
+  type SeverityChoice = 'warningUp' | '' | IncidentSeverity
+
+  const INCIDENTS_PER_PAGE = 50
+
   const incidents = ref<IncidentsResponse | null>(null)
   const incLoading = ref(false)
   const incError = ref<string | null>(null)
   const incidentKindFilter = ref<string>('')
-  const incidentSeverityFilter = ref<string>('')
+  const incidentSeverityFilter = ref<SeverityChoice>('warningUp')
   const incidentWindow = ref<IncidentWindow>('7d')
+  const incidentPage = ref(1)
+  /** Set when an IP was clicked: only that visitor's incidents. */
+  const incidentVisitor = ref<{ ipHash: string; label: string } | null>(null)
+  const incidentList = ref<HTMLElement | null>(null)
+  let incidentsRequest = 0
 
   async function loadIncidents() {
+    const request = ++incidentsRequest
+    const severity = incidentSeverityFilter.value
     incLoading.value = true
     incError.value = null
     try {
-      incidents.value = await fetchIncidents({
+      const result = await fetchIncidents({
         kind: incidentKindFilter.value || undefined,
-        severity: (incidentSeverityFilter.value as 'info' | 'warning' | 'critical') || undefined,
+        severity: severity && severity !== 'warningUp' ? severity : undefined,
+        minSeverity: severity === 'warningUp' ? 'warning' : undefined,
         window: incidentWindow.value,
-        perPage: 100
+        ipHash: incidentVisitor.value?.ipHash,
+        page: incidentPage.value,
+        perPage: INCIDENTS_PER_PAGE
       })
+      if (request !== incidentsRequest) return
+      incidents.value = result
+      if (incidentList.value) incidentList.value.scrollTop = 0
     } catch (err) {
-      incError.value = (err as { message?: string })?.message ?? 'Failed to load incidents'
+      if (request === incidentsRequest) {
+        incError.value = (err as { message?: string })?.message ?? 'Failed to load incidents'
+      }
     } finally {
-      incLoading.value = false
+      if (request === incidentsRequest) incLoading.value = false
     }
+  }
+
+  /** After a filter changes: back to the first page. */
+  function reloadIncidents() {
+    incidentPage.value = 1
+    void loadIncidents()
+  }
+
+  function goToIncidentPage(page: number) {
+    incidentPage.value = page
+    void loadIncidents()
+  }
+
+  const incidentRange = computed(() => {
+    const meta = incidents.value?.meta
+    if (!meta || meta.total === 0) return null
+    return {
+      from: (meta.page - 1) * meta.perPage + 1,
+      to: Math.min(meta.page * meta.perPage, meta.total),
+      total: meta.total,
+      page: meta.page,
+      lastPage: meta.lastPage
+    }
+  })
+
+  /** From a summary card: the last 24 hours of what it counts. */
+  function showIncidents(filters: { kind?: string; severity?: SeverityChoice }) {
+    incidentKindFilter.value = filters.kind ?? ''
+    incidentSeverityFilter.value = filters.severity ?? ''
+    incidentWindow.value = '24h'
+    incidentVisitor.value = null
+    reloadIncidents()
+    void focusHeading(timelineHeading)
+  }
+
+  /** From an IP in either leaderboard: everything recorded for that IP. */
+  function showIncidentsFor(v: { ipHash: string; ip: string | null }) {
+    incidentVisitor.value = { ipHash: v.ipHash, label: visitorLabel(v) }
+    incidentKindFilter.value = ''
+    incidentSeverityFilter.value = ''
+    incidentWindow.value = '90d'
+    reloadIncidents()
+    void focusHeading(timelineHeading)
+  }
+
+  function clearIncidentVisitor() {
+    incidentVisitor.value = null
+    reloadIncidents()
+  }
+
+  /** From an incident's IP: that visitor in the leaderboard. */
+  function findVisitor(i: AbuseIncident) {
+    const term = i.ip || i.ipHash
+    if (!term) return
+    applyBotSearch(term)
+    void focusHeading(botsHeading)
   }
 
   // ── fuzz-attempts leaderboard ─────────────────────────────────────────
@@ -466,7 +819,14 @@
     }
   }
 
+  function showFuzzSenders() {
+    fuzzWindow.value = '24h'
+    void loadFuzz()
+    void focusHeading(fuzzHeading)
+  }
+
   onMounted(() => {
+    void loadSummary()
     void loadBots()
     void loadIncidents()
     void loadFuzz()
@@ -504,7 +864,7 @@
     }
   }
 
-  function sevBadge(s: 'info' | 'warning' | 'critical'): string {
+  function sevBadge(s: IncidentSeverity): string {
     switch (s) {
       case 'critical':
         return 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300'

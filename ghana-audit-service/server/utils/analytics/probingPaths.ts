@@ -5,9 +5,12 @@
  * strong signal that the client is malicious and worth flagging in
  * abuse_incidents.
  *
- * Conservative: every match is a critical-severity incident. Add new
- * paths as we observe them; don't add common 404s here (this list is
- * for "no legitimate user types this").
+ * Every match is recorded as a warning-severity incident (00-analytics.ts),
+ * not critical: scanners try these on every public site around the clock,
+ * and critical is kept for what needs attention now (SQL injection and
+ * path-traversal payloads, admin account lockouts) so it stays rare enough
+ * to mean something. Add new paths as we observe them; don't add common
+ * 404s here (this list is for "no legitimate user types this").
  */
 
 const EXACT_PROBING_PATHS = new Set([

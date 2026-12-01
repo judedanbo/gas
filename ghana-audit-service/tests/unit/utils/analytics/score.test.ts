@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   scoreSignature,
   effectiveClassification,
+  becameAbusive,
   type ScoreSnapshot
 } from '../../../../server/utils/analytics/score'
 
@@ -240,6 +241,33 @@ describe('analytics/score', () => {
     it('non-special override (e.g. "clean") still falls through to auto', () => {
       // Only 'safe-allowlist' and 'abusive' are sticky overrides.
       expect(effectiveClassification('clean', 'abusive')).toBe('abusive')
+    })
+  })
+
+  describe('becameAbusive', () => {
+    it('a visitor seen for the first time that scores abusive becomes abusive', () => {
+      expect(becameAbusive(null, 'abusive')).toBe(true)
+      expect(becameAbusive(null, 'suspicious')).toBe(false)
+    })
+
+    it('moving up into abusive counts once', () => {
+      expect(becameAbusive({ classification: 'suspicious', decided: false }, 'abusive')).toBe(true)
+      expect(becameAbusive({ classification: 'clean', decided: false }, 'abusive')).toBe(true)
+    })
+
+    it('staying abusive raises nothing more', () => {
+      expect(becameAbusive({ classification: 'abusive', decided: false }, 'abusive')).toBe(false)
+    })
+
+    it('a person marking a visitor safe silences it, however high it scores', () => {
+      expect(becameAbusive({ classification: 'safe-allowlist', decided: true }, 'abusive')).toBe(
+        false
+      )
+    })
+
+    it('any decided classification stands, as the detector never changes it', () => {
+      expect(becameAbusive({ classification: 'abusive', decided: true }, 'abusive')).toBe(false)
+      expect(becameAbusive({ classification: 'clean', decided: true }, 'abusive')).toBe(false)
     })
   })
 })

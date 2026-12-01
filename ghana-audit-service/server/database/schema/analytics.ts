@@ -182,7 +182,10 @@ export const botSignatures = mysqlTable(
  *
  * kind values: 'rate_limit_api' | 'rate_limit_download' | 'rate_limit_form'
  *            | 'failed_login' | 'probing_path' | 'header_anomaly'
- *            | 'download_burst' | 'crawl_burst' | 'fuzz_attempt'
+ *            | 'download_burst' | 'fuzz_attempt'
+ *            | 'signature_abusive' (the detector: a visitor became abusive)
+ *            | 'crawl_burst' (older rows: the detector's hourly "still
+ *              abusive" incident, replaced by signature_abusive)
  */
 export const abuseIncidents = mysqlTable(
   'abuse_incidents',
