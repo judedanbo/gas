@@ -4,6 +4,7 @@ import { officeEmails, officePhones, type OfficeLocale, type StoredOffice } from
 
 export interface OfficeWithType extends StoredOffice {
   typeName?: string
+  typeSlug?: string
 }
 
 /**
@@ -44,6 +45,7 @@ export function transformOffice(office: OfficeWithType, locale: OfficeLocale = '
     id: String(office.id),
     name: text.name,
     type: office.typeName || '',
+    typeSlug: office.typeSlug || '',
     region: office.region,
     address: joinLines(text.address),
     addressLines: splitLines(text.address),

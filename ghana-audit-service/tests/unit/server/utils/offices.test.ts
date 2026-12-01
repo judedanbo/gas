@@ -165,6 +165,7 @@ describe('transformOffice', () => {
       id: '1',
       name: 'Head Office',
       type: 'Head Office',
+      typeSlug: '',
       region: 'Greater Accra',
       address: 'No. 12 Starlets 91 Road, Opposite African Union, Accra, Ghana',
       addressLines: ['No. 12 Starlets 91 Road', 'Opposite African Union', 'Accra, Ghana'],

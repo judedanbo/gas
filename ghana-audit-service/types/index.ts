@@ -324,6 +324,8 @@ export interface Office {
   id: string
   name: string
   type: string
+  /** `office_types.slug` ("regional-office"). Tell types apart by this; `type` is the name shown. */
+  typeSlug: string
   region: string
   /** Physical address on one line (`addressLines` joined with commas). */
   address: string

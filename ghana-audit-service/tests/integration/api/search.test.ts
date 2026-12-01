@@ -24,6 +24,8 @@ interface NewsRow extends ReportRow {
 
 const tableResults = new Map<unknown, unknown[]>()
 const queryLog: { table: unknown; from: string }[] = []
+/** The condition each query was filtered by, keyed like `queryLog`. */
+const whereLog: { from: string; condition: unknown }[] = []
 
 const SCHEMA_TABLE_NAMES = [
   'auditReports',
@@ -45,6 +47,7 @@ const SCHEMA_TABLE_NAMES = [
   'managementTeam',
   'managementTeamTranslations',
   'offices',
+  'officeTypes',
   'officeTranslations'
 ] as const
 
@@ -83,7 +86,10 @@ vi.mock('../../../server/database', () => {
       },
       innerJoin: () => builder,
       leftJoin: () => builder,
-      where: () => builder,
+      where(condition: unknown) {
+        whereLog.push({ from: tableKey(state.table), condition })
+        return builder
+      },
       orderBy: () => builder,
       limit: () => builder,
       offset: () => builder,
@@ -193,6 +199,7 @@ describe('Search API', () => {
     mockGetHeader.mockReturnValue('')
     tableResults.clear()
     queryLog.length = 0
+    whereLog.length = 0
   })
 
   describe('Query validation', () => {
@@ -702,6 +709,23 @@ describe('Search API', () => {
       expect(result.data).toHaveLength(1)
       expect(result.data[0].url).toBe('/contact')
       expect(result.data[0].publishedAt).toBeUndefined()
+    })
+
+    it('searches only the office types the Contact page shows', async () => {
+      mockGetQuery.mockReturnValue({ query: 'sector', type: 'office' })
+      const handler = await importHandler()
+
+      await handler(createMockEvent())
+
+      // Every office result links to /contact, which lists no sector, branch or unit.
+      const condition = JSON.stringify(whereLog.find((q) => q.from === 'offices')?.condition)
+      expect(condition).toContain('officeTypes.slug')
+      for (const slug of ['head-office', 'regional-office', 'district-office']) {
+        expect(condition).toContain(`"${slug}"`)
+      }
+      for (const slug of ['sector', 'branch', 'unit']) {
+        expect(condition).not.toContain(`"${slug}"`)
+      }
     })
 
     it('searches static pages without touching the database', async () => {

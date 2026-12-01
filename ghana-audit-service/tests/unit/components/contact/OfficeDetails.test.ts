@@ -11,6 +11,7 @@ function office(overrides: Partial<Office> = {}): Office {
     id: '3',
     name: 'Bechem District',
     type: 'District Office',
+    typeSlug: 'district-office',
     region: 'Ahafo',
     address: 'Bechem, Ahafo Region',
     addressLines: ['Bechem, Ahafo Region'],
