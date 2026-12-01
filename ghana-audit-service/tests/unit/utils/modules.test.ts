@@ -19,6 +19,10 @@ beforeAll(() => {
 })
 
 describe('moduleForPath', () => {
+  it('gates the seasonal theme on the content module', () => {
+    expect(moduleForPath('/api/admin/seasonal-theme')).toBe('content')
+  })
+
   it('maps first segment under /api/admin to a module', () => {
     expect(moduleForPath('/api/admin/reports')).toBe('reports')
     expect(moduleForPath('/api/admin/news')).toBe('content')
