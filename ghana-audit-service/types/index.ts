@@ -1,4 +1,5 @@
 import type { AppContent } from '../utils/serviceApps'
+import type { SiteStatSection } from '../utils/siteStats'
 
 /**
  * Ghana Audit Service - TypeScript Type Definitions
@@ -253,7 +254,7 @@ export interface ServiceApp extends ServiceAppSummary {
 // Site Statistics Types
 // ============================================
 
-export type SiteStatSection = 'home' | 'about_service' | 'about_legacy'
+export type { SiteStatSection }
 
 /** Public shape consumed by HomeStatsCounter and UiStatGrid. */
 export interface SiteStat {

@@ -109,7 +109,19 @@
                   />
                 </template>
 
+                <AdminFormAdminSelect
+                  v-if="form.source === 'linked'"
+                  v-model="form.linkedStatKey"
+                  label="Figure to follow"
+                  required
+                  placeholder="Choose a figure"
+                  :options="linkOptions"
+                  help-text="This figure always shows the same number as the one chosen here. Its label, suffix and order stay its own."
+                  :error="errors.linkedStatKey"
+                />
+
                 <AdminFormAdminInput
+                  v-if="form.source !== 'linked'"
                   v-model="form.manualValue"
                   :label="manualValueLabel"
                   type="number"
@@ -125,6 +137,21 @@
                   <span class="text-xl font-bold text-primary dark:text-accent tabular-nums">
                     {{ previewValue }}{{ form.suffix || '' }}
                   </span>
+                </div>
+
+                <div
+                  v-if="followers.length > 0"
+                  class="rounded-lg bg-gray-50 dark:bg-gray-700/40 px-4 py-3 text-sm text-gray-600 dark:text-gray-300"
+                >
+                  <p class="font-medium text-gray-900 dark:text-white mb-1">
+                    This number is also shown as
+                  </p>
+                  <ul class="list-disc pl-5 space-y-0.5">
+                    <li v-for="follower in followers" :key="follower.statKey">
+                      {{ describeStat(follower) }}
+                    </li>
+                  </ul>
+                  <p class="mt-1">Changing it here changes it there too.</p>
                 </div>
               </div>
             </div>
@@ -156,7 +183,13 @@
 </template>
 
 <script setup lang="ts">
-  import type { AdminSiteStat, SiteStatSection, SiteStatUpdateInput } from '~/types/admin'
+  import type { AdminSiteStat, SiteStatUpdateInput } from '~/types/admin'
+  import {
+    SITE_STAT_SECTION_META,
+    linkProblem,
+    resolveStatValue,
+    statsByKey
+  } from '~/utils/siteStats'
   definePageMeta({ layout: 'admin' })
 
   const route = useRoute()
@@ -165,7 +198,12 @@
 
   const { currentItem, loading, saving, error, fieldErrors, fetchOne, update } =
     useAdminCrud<AdminSiteStat>('site-stats')
+  const { getList } = useAdminApi()
   const { errors, validate, setErrors, rules } = useFormValidation()
+
+  // Every figure, for the "Figure to follow" list and for showing which other
+  // figures follow this one.
+  const allStats = ref<AdminSiteStat[]>([])
 
   const form = reactive<SiteStatUpdateInput>({
     label: '',
@@ -173,6 +211,7 @@
     icon: '',
     source: 'manual',
     hrMetricKey: '',
+    linkedStatKey: '',
     manualValue: 0,
     overrideEnabled: false,
     displayOrder: 0,
@@ -186,16 +225,35 @@
 
   const sourceOptions = [
     { value: 'manual', label: 'Manual (entered here)' },
-    { value: 'hr_api', label: 'HR application (pulled via API)' }
+    { value: 'hr_api', label: 'HR application (pulled via API)' },
+    { value: 'linked', label: 'Same as another figure' }
   ]
 
-  const SECTION_LABELS: Record<SiteStatSection, string> = {
-    home: 'Home Page',
-    about_service: 'About — The Service',
-    about_legacy: 'About — Past Auditors-General'
-  }
   const sectionLabel = computed(() =>
-    currentItem.value ? SECTION_LABELS[currentItem.value.section] : ''
+    currentItem.value ? SITE_STAT_SECTION_META[currentItem.value.section].title : ''
+  )
+
+  const byKey = computed(() => statsByKey(allStats.value))
+
+  function describeStat(stat: AdminSiteStat): string {
+    return `${SITE_STAT_SECTION_META[stat.section].title} — ${stat.label}`
+  }
+
+  // A figure can follow any other that has a value of its own.
+  const linkOptions = computed(() =>
+    allStats.value
+      .filter((stat) => stat.id !== id && stat.source !== 'linked')
+      .map((stat) => ({
+        value: stat.statKey,
+        label: `${describeStat(stat)} (${resolveStatValue(stat, byKey.value)}${stat.suffix || ''})`
+      }))
+  )
+
+  // The figures that show this one's number.
+  const followers = computed(() =>
+    allStats.value.filter(
+      (stat) => stat.source === 'linked' && stat.linkedStatKey === currentItem.value?.statKey
+    )
   )
 
   const manualValueLabel = computed(() =>
@@ -207,10 +265,21 @@
       : 'The figure to display.'
   )
 
+  // What the form would display if saved — the public rule, applied to the
+  // form's values rather than the stored ones.
   const previewValue = computed(() => {
-    const useApi =
-      form.source === 'hr_api' && !form.overrideEnabled && currentItem.value?.apiValue != null
-    return useApi ? currentItem.value?.apiValue : Number(form.manualValue) || 0
+    if (!currentItem.value) return 0
+    return resolveStatValue(
+      {
+        statKey: currentItem.value.statKey,
+        source: form.source,
+        manualValue: Number(form.manualValue) || 0,
+        apiValue: currentItem.value.apiValue,
+        overrideEnabled: form.overrideEnabled,
+        linkedStatKey: form.linkedStatKey || null
+      },
+      byKey.value
+    )
   })
 
   const lastSyncedLabel = computed(() => {
@@ -220,13 +289,20 @@
   })
 
   onMounted(async () => {
-    const item = await fetchOne(id)
+    const [item, list] = await Promise.all([
+      fetchOne(id),
+      // Without the list the form still works; only "Same as another figure"
+      // has nothing to offer.
+      getList<AdminSiteStat>('site-stats').catch(() => null)
+    ])
+    allStats.value = list?.data ?? []
     if (item) {
       form.label = item.label
       form.suffix = item.suffix || ''
       form.icon = item.icon || ''
       form.source = item.source
       form.hrMetricKey = item.hrMetricKey || ''
+      form.linkedStatKey = item.linkedStatKey || ''
       form.manualValue = item.manualValue
       form.overrideEnabled = item.overrideEnabled
       form.displayOrder = item.displayOrder
@@ -237,12 +313,22 @@
   async function handleSubmit() {
     if (!validate(form, validationRules)) return
 
+    // The server enforces this too; checking here explains it before the save.
+    if (form.source === 'linked' && currentItem.value && allStats.value.length > 0) {
+      const problem = linkProblem(currentItem.value, form.linkedStatKey, allStats.value)
+      if (problem) {
+        setErrors({ linkedStatKey: problem })
+        return
+      }
+    }
+
     const result = await update(id, {
       label: form.label,
       suffix: form.suffix || null,
       icon: form.icon || null,
       source: form.source,
       hrMetricKey: form.hrMetricKey || null,
+      linkedStatKey: form.source === 'linked' ? form.linkedStatKey || null : null,
       manualValue: Number(form.manualValue) || 0,
       overrideEnabled: form.overrideEnabled,
       displayOrder: Number(form.displayOrder) || 0,

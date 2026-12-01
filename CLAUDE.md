@@ -97,6 +97,10 @@ The Service's other apps and websites are admin-managed at `/admin/apps` (tables
 
 The text of `/about/the-service` is admin-managed at `/admin/the-service` (table `page_content`, one JSON document per language; shape and built-in text in `ghana-audit-service/utils/theServicePage.ts`). Nothing is stored until the first save — the page shows its built-in text until then. Details in the inner CLAUDE.md, "The Service page".
 
+### Site statistics
+
+Every figure in a stat display on the public site — the home page counters, "Who We Are" on `/about`, and the grids on `/about/the-service`, `/about/past-auditors-general`, `/about/departmental-profile` and `/about/management-team` — is admin-managed at `/admin/site-stats` (table `site_stats`). No page hard-codes a figure, and a unit test keeps it that way. A figure can be entered manually, pulled from the HR application, or set to follow another figure so a shared number (staff, districts, years of service) is changed once. The set of figures is fixed (`ghana-audit-service/utils/siteStats.ts`); adding one takes a migration. Details in the inner CLAUDE.md, "Site statistics".
+
 ### Content crawlers
 
 `ghana-audit-service/scripts/crawlers/` contains `cheerio`-based scrapers (`crawl-news.ts`, `crawl-events.ts`, `crawl-gallery.ts`, `crawl-videos.ts`, `crawl-publications.ts`, `crawl-report-covers.ts`) for bootstrapping the DB from the existing live site. Run individual crawlers or `npm run crawl:all`.

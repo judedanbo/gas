@@ -1,4 +1,6 @@
 import type { SiteStat, SiteStatSection } from '~/types'
+import type { SiteStatSource } from '../../utils/siteStats'
+import { resolveStatValue, statsByKey } from '../../utils/siteStats'
 
 interface DbSiteStat {
   id: number
@@ -8,8 +10,9 @@ interface DbSiteStat {
   suffix: string | null
   icon: string | null
   displayOrder: number
-  source: 'manual' | 'hr_api'
+  source: SiteStatSource
   hrMetricKey: string | null
+  linkedStatKey: string | null
   manualValue: number
   apiValue: number | null
   overrideEnabled: boolean
@@ -20,37 +23,33 @@ interface DbSiteStat {
 }
 
 /**
- * Resolve the value a stat should display.
- *
- * HR-backed figures use the live API value, unless the admin has enabled a
- * manual override or the API hasn't populated a value yet. Manual figures
- * always use their manual value. This is the single source of truth for the
- * "manual override for every figure" requirement.
+ * Transform a database site stat row to public API format. `byKey` holds every
+ * row, so a linked figure can take its value from the one it follows; the rule
+ * itself is resolveStatValue() in utils/siteStats.ts.
  */
-export function resolveStatValue(stat: {
-  source: 'manual' | 'hr_api'
-  overrideEnabled: boolean
-  apiValue: number | null
-  manualValue: number
-}): number {
-  const useApi = stat.source === 'hr_api' && !stat.overrideEnabled && stat.apiValue != null
-  return useApi ? (stat.apiValue as number) : stat.manualValue
-}
-
-/** Transform a database site stat row to public API format. */
-export function transformSiteStat(stat: DbSiteStat): SiteStat {
+export function transformSiteStat(
+  stat: DbSiteStat,
+  byKey?: ReadonlyMap<string, DbSiteStat>
+): SiteStat {
   return {
     section: stat.section,
     statKey: stat.statKey,
     icon: stat.icon || undefined,
-    value: resolveStatValue(stat),
+    value: resolveStatValue(stat, byKey),
     label: stat.label,
     // HomeStatsCounter requires a string suffix; coerce null to ''.
     suffix: stat.suffix || ''
   }
 }
 
-/** Transform an array of database site stats to public API format. */
+/**
+ * Transform every site stat row to the public list: the figures an admin has
+ * left switched on, in the order given.
+ *
+ * Pass all rows, hidden ones included — a figure that is hidden in its own
+ * display can still be the one others follow.
+ */
 export function transformSiteStats(stats: DbSiteStat[]): SiteStat[] {
-  return stats.map((stat) => transformSiteStat(stat))
+  const byKey = statsByKey(stats)
+  return stats.filter((stat) => stat.isActive).map((stat) => transformSiteStat(stat, byKey))
 }

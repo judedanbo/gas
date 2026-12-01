@@ -3,12 +3,18 @@ import { eq } from 'drizzle-orm'
 import { getDatabase, schema } from '../../../database'
 import { requirePermission, getCurrentUser } from '../../../utils/adminHelpers'
 import { logAuditAction, createChangesObject, sanitizeForAudit } from '../../../utils/auditLogger'
-import { siteStatUpdateSchema, validateBody } from '../../../utils/validation'
+import {
+  createValidationError,
+  siteStatUpdateSchema,
+  validateBody
+} from '../../../utils/validation'
+import { linkProblem } from '../../../../utils/siteStats'
 import { safeError } from '../../../utils/errors'
 
 /**
  * Edit-only resource: GET a single stat and PUT updates. No create/delete —
- * the set of stats is fixed and seeded. statKey and section are immutable.
+ * the set of stats is fixed (utils/siteStats.ts). statKey and section are
+ * immutable.
  */
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -64,6 +70,22 @@ async function handleUpdate(event: H3Event, id: number) {
 
   const input = validateBody(siteStatUpdateSchema, body)
 
+  // A linked figure shows another figure's value. Links are one step only, so
+  // the figure it names must have a value of its own, and a figure that others
+  // follow cannot become linked itself.
+  const linkedStatKey = input.source === 'linked' ? input.linkedStatKey || null : null
+  if (input.source === 'linked') {
+    const all = await db
+      .select({
+        statKey: schema.siteStats.statKey,
+        source: schema.siteStats.source,
+        linkedStatKey: schema.siteStats.linkedStatKey
+      })
+      .from(schema.siteStats)
+    const problem = linkProblem(existing, linkedStatKey, all)
+    if (problem) throw createValidationError({ linkedStatKey: problem })
+  }
+
   try {
     await db
       .update(schema.siteStats)
@@ -73,6 +95,7 @@ async function handleUpdate(event: H3Event, id: number) {
         icon: input.icon || null,
         source: input.source,
         hrMetricKey: input.hrMetricKey || null,
+        linkedStatKey,
         manualValue: input.manualValue,
         overrideEnabled: input.overrideEnabled,
         displayOrder: input.displayOrder,

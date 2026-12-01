@@ -25,8 +25,8 @@
             </h2>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
               The Ghana Audit Service (GAS) is Ghana's Supreme Audit Institution (SAI), established
-              under Article 187 of the 1992 Constitution. For over 115 years, we have been the
-              guardians of the public purse, ensuring that public funds are used efficiently,
+              under Article 187 of the 1992 Constitution. For over {{ serviceSpan }}, we have been
+              the guardians of the public purse, ensuring that public funds are used efficiently,
               effectively, and in accordance with the law.
             </p>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
@@ -34,7 +34,11 @@
               including Ministries, Departments, Agencies, Metropolitan, Municipal and District
               Assemblies, public boards, corporations, and other public institutions.
             </p>
-            <div class="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700">
+            <!-- The home page figures (/admin/site-stats) -->
+            <div
+              v-if="overviewStats.length > 0"
+              class="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700"
+            >
               <UiStatGrid :stats="overviewStats" :columns="4" />
             </div>
           </div>
@@ -165,6 +169,22 @@
 </template>
 
 <script setup lang="ts">
+  import { YEARS_OF_SERVICE_STAT_KEY } from '~/utils/siteStats'
+
+  // Overview statistics: the same four figures as the home page, set at
+  // /admin/site-stats ("Home Page and About Us").
+  const { stats: overviewStats } = useSiteStats('home')
+
+  // The page's text names the years of service too, so it takes the number from
+  // the same figure: "115 years". If an admin has hidden that figure the text
+  // says "a century" rather than a number nobody maintains.
+  const serviceSpan = computed(() => {
+    const years = overviewStats.value.find(
+      (stat) => stat.statKey === YEARS_OF_SERVICE_STAT_KEY
+    )?.value
+    return years ? `${years} years` : 'a century'
+  })
+
   // Page meta
   useHead({
     title: 'About Us'
@@ -172,8 +192,8 @@
 
   useSeoMeta({
     title: 'About Ghana Audit Service',
-    description:
-      "Learn about the Ghana Audit Service - Ghana's Supreme Audit Institution with over 115 years of service, ensuring accountability and transparency in public financial management.",
+    description: () =>
+      `Learn about the Ghana Audit Service - Ghana's Supreme Audit Institution with over ${serviceSpan.value} of service, ensuring accountability and transparency in public financial management.`,
     ogTitle: 'About Ghana Audit Service',
     ogDescription:
       "Ghana's Supreme Audit Institution ensuring accountability and transparency in public financial management."
@@ -181,14 +201,6 @@
 
   // Breadcrumbs
   const breadcrumbs = [{ label: 'About Us', path: '/about' }]
-
-  // Overview statistics
-  const overviewStats = [
-    { value: 115, label: 'Years of Service', suffix: '+' },
-    { value: 2295, label: 'Staff Members' },
-    { value: 16, label: 'Regions' },
-    { value: 95, label: 'Districts' }
-  ]
 
   // Core values
   const coreValues = ['Independence', 'Integrity', 'Professionalism', 'Excellence', 'Innovation']
@@ -212,11 +224,11 @@
   ]
 
   // About navigation
-  const aboutNavigation = [
+  const aboutNavigation = computed(() => [
     {
       icon: 'heroicons:book-open',
       title: 'The Service',
-      description: 'Our history, evolution, and key milestones over 115 years',
+      description: `Our history, evolution, and key milestones over ${serviceSpan.value}`,
       to: '/about/the-service'
     },
     {
@@ -243,7 +255,7 @@
       description: 'Our departments, functions, and areas of specialization',
       to: '/about/departmental-profile'
     }
-  ]
+  ])
 
   // International affiliations
   const affiliations = [

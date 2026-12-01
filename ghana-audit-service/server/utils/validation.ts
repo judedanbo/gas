@@ -13,6 +13,7 @@ import {
   THE_SERVICE_TEXT_LIMITS,
   isEmptyTheServiceContent
 } from '../../utils/theServicePage'
+import { SITE_STAT_SOURCES } from '../../utils/siteStats'
 import { POPUP_IMAGE_SIZE_LABEL } from '~/utils/popupImage'
 import { isTenureYear, tenureRangeProblem } from '~/utils/auditorGeneralTenure'
 
@@ -432,13 +433,16 @@ export const boardMemberSchema = z.object({
   isActive: z.boolean().default(true)
 })
 
-// Site Statistics (edit-only — statKey/section are fixed and not editable)
+// Site Statistics (edit-only — statKey/section are fixed and not editable).
+// Whether a linked figure may follow the one it names depends on the other
+// rows, so the handler checks that (linkProblem in utils/siteStats.ts).
 export const siteStatUpdateSchema = z.object({
   label: z.string().min(1).max(255),
   suffix: z.string().max(16).optional().nullable(),
   icon: z.string().max(255).optional().nullable(),
-  source: z.enum(['manual', 'hr_api']).default('manual'),
+  source: z.enum(SITE_STAT_SOURCES).default('manual'),
   hrMetricKey: z.string().max(100).optional().nullable(),
+  linkedStatKey: z.string().max(100).optional().nullable(),
   manualValue: z.coerce.number().int().min(0),
   overrideEnabled: z.boolean().default(false),
   displayOrder: z.coerce.number().int().default(0),

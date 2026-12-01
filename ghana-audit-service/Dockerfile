@@ -66,6 +66,10 @@ COPY server/database/reset.ts ./server/database/reset.ts
 COPY server/database/seed.ts ./server/database/seed.ts
 COPY server/database/seeds ./server/database/seeds
 COPY server/database/schema ./server/database/schema
+# seeds/site-stats.ts takes the fixed set of figures from utils/siteStats.ts,
+# which the app shares with it. It is dependency-free, so this one file is all
+# of utils/ the migrator image needs.
+COPY utils/siteStats.ts ./utils/siteStats.ts
 
 # DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME come from the Job's envFrom.
 CMD ["npm", "run", "db:apply"]
