@@ -172,6 +172,8 @@
   "contact": {
     "title": "Contact Us",
     "subtitle": "Get in touch with the Ghana Audit Service",
+    "viewOnMap": "View on map",
+    "opensInNewTab": "(opens in a new tab)",
     "form": {
       "name": "Full Name",
       "email": "Email Address",

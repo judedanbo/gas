@@ -218,6 +218,12 @@ describe('transformOffice', () => {
     expect(plain.workingHoursNote).toBeUndefined()
   })
 
+  it('places an office on the prime meridian, but not one with half a location', () => {
+    const tema = office({ latitude: '5.66980000', longitude: '0.00000000' })
+    expect(transformOffice(tema).coordinates).toEqual({ lat: 5.6698, lng: 0 })
+    expect(transformOffice(office({ latitude: '5.66980000' })).coordinates).toBeUndefined()
+  })
+
   it('shows English for whatever Akan leaves empty', () => {
     const translated = office({
       translations: {
@@ -251,6 +257,15 @@ describe('transformOffice', () => {
 describe('transformSiteContact', () => {
   it('is the head office as the contact page and footer show it', () => {
     expect(transformSiteContact(office())).toEqual(defaultSiteContact())
+    expect(transformSiteContact(office()).coordinates).toBeUndefined()
+  })
+
+  it('carries the head office location for the "View on map" link', () => {
+    const contact = transformSiteContact(
+      office({ latitude: '5.56000000', longitude: '-0.19690000' })
+    )
+    expect(contact.coordinates).toEqual({ lat: 5.56, lng: -0.1969 })
+    expect(transformSiteContact(office({ latitude: '5.56000000' })).coordinates).toBeUndefined()
   })
 
   it('leaves out what the head office has not been given', () => {
@@ -334,6 +349,22 @@ describe('officeSchema', () => {
     expect(paths).toContain('emails.2')
     expect(paths).not.toContain('phones.0')
     expect(paths).not.toContain('emails.0')
+  })
+
+  it('keeps 0, which is a real coordinate, and reads an emptied field as none', () => {
+    const parsed = officeSchema.parse({ ...minimal, latitude: '5.6698', longitude: 0 })
+    expect(parsed.latitude).toBe(5.6698)
+    expect(parsed.longitude).toBe(0)
+    const emptied = officeSchema.parse({ ...minimal, latitude: '', longitude: null })
+    expect(emptied.latitude).toBeNull()
+    expect(emptied.longitude).toBeNull()
+    expect(officeSchema.parse(minimal).latitude).toBeUndefined()
+  })
+
+  it('refuses coordinates out of range', () => {
+    expect(officeSchema.safeParse({ ...minimal, latitude: 91 }).success).toBe(false)
+    expect(officeSchema.safeParse({ ...minimal, longitude: -181 }).success).toBe(false)
+    expect(officeSchema.safeParse({ ...minimal, latitude: 'north' }).success).toBe(false)
   })
 
   it('limits how many entries an office can have', () => {

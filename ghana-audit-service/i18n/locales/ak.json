@@ -172,6 +172,8 @@
   "contact": {
     "title": "Ka Yɛn",
     "subtitle": "Bɔ yɛn amaneɛ wɔ Ghana Nsɛm Hwɛfo",
+    "viewOnMap": "Hwɛ wɔ map so",
+    "opensInNewTab": "(ɛbue wɔ tab foforɔ mu)",
     "form": {
       "name": "Wo Din Nyinaa",
       "email": "Wo Email",

@@ -1,5 +1,6 @@
 import type { AppContent } from '../utils/serviceApps'
 import type { SiteStatSection } from '../utils/siteStats'
+import type { Coordinates } from '../utils/officeLocation'
 
 /**
  * Ghana Audit Service - TypeScript Type Definitions
@@ -343,10 +344,8 @@ export interface Office {
   /** The first phone number / email address. Prefer `phones` and `emails`. */
   phone?: string
   email?: string
-  coordinates?: {
-    lat: number
-    lng: number
-  }
+  /** Where the office is, for the "View on map" link; absent when it has no complete location. */
+  coordinates?: Coordinates
 }
 
 /** @deprecated Use Office instead */

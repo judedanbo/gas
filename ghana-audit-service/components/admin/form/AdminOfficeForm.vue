@@ -211,22 +211,29 @@
               :error="errors.digitalAddress"
               @update:model-value="clearFieldError('digitalAddress')"
             />
+            <!-- Text fields, not type="number": a number field reports a
+                 half-typed "-" as empty, which would wipe the minus sign. -->
             <AdminFormAdminInput
               id="office-latitude"
-              v-model.number="form.latitude"
+              v-model="form.latitude"
               label="Latitude"
-              type="number"
-              step="any"
               placeholder="e.g., 5.5600"
-              help-text="Optional GPS coordinates for map display."
+              help-text="Optional. In Google Maps, right-click the office and click the numbers at the top of the menu to copy both, then paste them here."
+              :error="errors.latitude"
+              @update:model-value="clearFieldError('latitude')"
             />
             <AdminFormAdminInput
               id="office-longitude"
-              v-model.number="form.longitude"
+              v-model="form.longitude"
               label="Longitude"
-              type="number"
-              step="any"
               placeholder="e.g., -0.1969"
+              help-text="Negative west of Greenwich, as for most of Ghana (Accra is about -0.20)."
+              :error="errors.longitude"
+              @update:model-value="clearFieldError('longitude')"
+            />
+            <AdminFormAdminOfficeLocationPreview
+              :latitude="form.latitude"
+              :longitude="form.longitude"
             />
           </div>
         </div>
@@ -252,6 +259,12 @@
     cleanEntries,
     phoneProblem
   } from '~/utils/officeContact'
+  import {
+    coordinateProblem,
+    parseCoordinate,
+    splitCoordinatePair,
+    type CoordinateAxis
+  } from '~/utils/officeLocation'
 
   interface Props {
     /** Existing office to edit; omit to start empty. */
@@ -305,8 +318,9 @@
     phones: [...(props.initial?.phones ?? [])],
     emails: [...(props.initial?.emails ?? [])],
     digitalAddress: props.initial?.digitalAddress ?? '',
-    latitude: (props.initial?.latitude || undefined) as number | undefined,
-    longitude: (props.initial?.longitude || undefined) as number | undefined,
+    // Held as typed; parsed on submit. 0 is a real coordinate, so only null is "none".
+    latitude: props.initial?.latitude == null ? '' : String(props.initial.latitude),
+    longitude: props.initial?.longitude == null ? '' : String(props.initial.longitude),
     displayOrder: props.initial?.displayOrder ?? 0,
     translations: { en: initialText('en'), ak: initialText('ak') } as OfficeInput['translations']
   })
@@ -558,7 +572,9 @@
       slug: [rules.required],
       typeId: [(value) => Number(value) > 0 || 'This field is required'],
       region: [rules.required],
-      digitalAddress: [rules.maxLength(limits.digitalAddress)]
+      digitalAddress: [rules.maxLength(limits.digitalAddress)],
+      latitude: [coordinateRule('latitude')],
+      longitude: [coordinateRule('longitude')]
     }
     for (const locale of ['en', 'ak']) {
       for (const key of ['address', 'postalAddress', 'workingHours']) {
@@ -573,6 +589,34 @@
       (_, index) => (fieldRules[`emails.${index}`] = [rules.email, rules.maxLength(limits.email)])
     )
     return fieldRules
+  }
+
+  // ── Location ─────────────────────────────────────────────────────────────
+
+  // Google Maps copies "5.560014, -0.205744": pasted into either field, it
+  // fills both, latitude first.
+  watch(
+    () => [form.latitude, form.longitude],
+    ([latitude, longitude]) => {
+      const pair = splitCoordinatePair(latitude) ?? splitCoordinatePair(longitude)
+      if (!pair) return
+      ;[form.latitude, form.longitude] = pair
+      clearFieldError('latitude')
+      clearFieldError('longitude')
+    }
+  )
+
+  /** A coordinate's rule: a number in range, and not one without the other. */
+  function coordinateRule(axis: CoordinateAxis) {
+    const other: CoordinateAxis = axis === 'latitude' ? 'longitude' : 'latitude'
+    return (value: unknown): true | string => {
+      const problem = coordinateProblem(value, axis)
+      if (problem) return problem
+      if (!String(value ?? '').trim() && String(form[other]).trim()) {
+        return `Enter the ${axis} as well, or clear the ${other}`
+      }
+      return true
+    }
   }
 
   // Errors the API returns after a submit (e.g. a rule the client does not check)
@@ -625,8 +669,8 @@
       phones: form.phones,
       emails: form.emails,
       digitalAddress: form.digitalAddress.trim() || null,
-      latitude: form.latitude,
-      longitude: form.longitude,
+      latitude: parseCoordinate(form.latitude),
+      longitude: parseCoordinate(form.longitude),
       displayOrder: form.displayOrder,
       translations: { en: textOf('en'), ak: textOf('ak') }
     })

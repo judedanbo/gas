@@ -1,5 +1,6 @@
 import type { Office } from '~/types'
 import { joinLines, splitLines, toSiteContact, type SiteContact } from '../../utils/officeContact'
+import { toCoordinates, type Coordinates } from '../../utils/officeLocation'
 import { officeEmails, officePhones, type OfficeLocale, type StoredOffice } from './offices'
 
 export interface OfficeWithType extends StoredOffice {
@@ -27,19 +28,15 @@ function officeText(office: StoredOffice, locale: OfficeLocale) {
   }
 }
 
+/** Where the office is on the map; left out when it has no complete location. */
+function officeCoordinates(office: StoredOffice): Coordinates | undefined {
+  return toCoordinates(office.latitude, office.longitude) ?? undefined
+}
+
 export function transformOffice(office: OfficeWithType, locale: OfficeLocale = 'en'): Office {
   const text = officeText(office, locale)
   const phones = officePhones(office)
   const emails = officeEmails(office)
-
-  let coordinates: { lat: number; lng: number } | undefined
-  if (office.latitude && office.longitude) {
-    const lat = parseFloat(office.latitude)
-    const lng = parseFloat(office.longitude)
-    if (!isNaN(lat) && !isNaN(lng)) {
-      coordinates = { lat, lng }
-    }
-  }
 
   return {
     id: String(office.id),
@@ -57,7 +54,7 @@ export function transformOffice(office: OfficeWithType, locale: OfficeLocale = '
     emails,
     phone: phones[0],
     email: emails[0],
-    coordinates
+    coordinates: officeCoordinates(office)
   }
 }
 
@@ -67,20 +64,23 @@ export function transformOffices(offices: OfficeWithType[], locale: OfficeLocale
 
 /**
  * The head office as the organisation's public contact details — the "Get In
- * Touch" section of /contact and the footer.
+ * Touch" section of /contact (with its "View on map" link) and the footer.
  */
 export function transformSiteContact(
   office: StoredOffice,
   locale: OfficeLocale = 'en'
 ): SiteContact {
   const text = officeText(office, locale)
-  return toSiteContact({
-    phones: officePhones(office),
-    emails: officeEmails(office),
-    digitalAddress: office.digitalAddress ?? '',
-    address: text.address,
-    postalAddress: text.postalAddress,
-    workingHours: text.workingHours,
-    workingHoursNote: text.workingHoursNote
-  })
+  return {
+    ...toSiteContact({
+      phones: officePhones(office),
+      emails: officeEmails(office),
+      digitalAddress: office.digitalAddress ?? '',
+      address: text.address,
+      postalAddress: text.postalAddress,
+      workingHours: text.workingHours,
+      workingHoursNote: text.workingHoursNote
+    }),
+    coordinates: officeCoordinates(office)
+  }
 }

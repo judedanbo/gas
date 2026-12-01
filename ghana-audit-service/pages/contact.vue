@@ -75,7 +75,7 @@
 
               <!-- Physical Address -->
               <div
-                v-if="contact.addressLines.length || contact.digitalAddress"
+                v-if="contact.addressLines.length || contact.digitalAddress || headOfficeMapUrl"
                 class="flex items-start gap-4"
               >
                 <div
@@ -98,6 +98,18 @@
                   </p>
                   <p v-if="contact.digitalAddress" class="text-gray-500 dark:text-gray-400 text-sm">
                     Digital Address: {{ contact.digitalAddress }}
+                  </p>
+                  <p v-if="headOfficeMapUrl" class="mt-2 text-sm">
+                    <a
+                      :href="headOfficeMapUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1.5 font-medium text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-white"
+                    >
+                      <Icon name="heroicons:map" class="w-4 h-4" aria-hidden="true" />
+                      {{ $t('contact.viewOnMap') }}
+                      <span class="sr-only">{{ $t('contact.opensInNewTab') }}</span>
+                    </a>
                   </p>
                 </div>
               </div>
@@ -483,6 +495,7 @@
   import type { Office, ContactFormData } from '~/types'
   import { contactFaqs } from '~/utils/contactFaqs'
   import { groupOfficesByRegion } from '~/utils/officeDirectory'
+  import { mapLinkUrl } from '~/utils/officeLocation'
 
   // SEO
   useSeoMeta({
@@ -492,6 +505,11 @@
   })
 
   const { contact } = useSiteContact()
+
+  // The head office's location, entered at /admin/offices; no link without one.
+  const headOfficeMapUrl = computed(() =>
+    contact.value.coordinates ? mapLinkUrl(contact.value.coordinates) : null
+  )
 
   // Form state
   const form = reactive<ContactFormData>({
