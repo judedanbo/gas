@@ -27,33 +27,31 @@
       <section v-if="chairperson" class="section">
         <div class="container">
           <div class="max-w-[900px] mx-auto">
-            <NuxtLink
+            <!-- `to` makes the card the profile link; wrapping it in a NuxtLink would
+                 nest the email link inside that link -->
+            <UiProfileCard
+              :name="chairperson.name"
+              :title="chairperson.title"
+              :bio="getIntro(chairperson.bio)"
+              :image="chairperson.photo"
               :to="`/about/board-members/${chairperson.slug}`"
-              class="block no-underline text-inherit hover:no-underline"
+              size="lg"
+              featured
             >
-              <UiProfileCard
-                :name="chairperson.name"
-                :title="chairperson.title"
-                :bio="getIntro(chairperson.bio)"
-                :image="chairperson.photo"
-                size="lg"
-                featured
-              >
-                <template #default>
-                  <UiBadge variant="accent" size="lg" class="mb-4">Chairperson</UiBadge>
-                </template>
-                <template v-if="chairperson.email" #actions>
-                  <a
-                    :href="`mailto:${chairperson.email}`"
-                    class="no-underline hover:text-primary transition-colors"
-                  >
-                    <UiIconText icon="heroicons:envelope" color="default">{{
-                      chairperson.email
-                    }}</UiIconText>
-                  </a>
-                </template>
-              </UiProfileCard>
-            </NuxtLink>
+              <template #default>
+                <UiBadge variant="accent" size="lg" class="mb-4">Chairperson</UiBadge>
+              </template>
+              <template v-if="chairperson.email" #actions>
+                <a
+                  :href="`mailto:${chairperson.email}`"
+                  class="no-underline hover:text-primary transition-colors"
+                >
+                  <UiIconText icon="heroicons:envelope" color="default">{{
+                    chairperson.email
+                  }}</UiIconText>
+                </a>
+              </template>
+            </UiProfileCard>
           </div>
         </div>
       </section>
@@ -72,23 +70,19 @@
               :key="member.id"
               class="bg-gray-100 dark:bg-gray-800 rounded-lg p-6"
             >
-              <NuxtLink
+              <UiProfileCard
+                :name="member.name"
+                :title="member.title"
+                :bio="getIntro(member.bio)"
+                :image="member.photo"
                 :to="`/about/board-members/${member.slug}`"
-                class="block no-underline text-inherit hover:no-underline"
+                size="sm"
+                layout="horizontal"
               >
-                <UiProfileCard
-                  :name="member.name"
-                  :title="member.title"
-                  :bio="getIntro(member.bio)"
-                  :image="member.photo"
-                  size="sm"
-                  layout="horizontal"
-                >
-                  <template #default>
-                    <UiBadge variant="primary" size="sm" class="mb-2">Board Member</UiBadge>
-                  </template>
-                </UiProfileCard>
-              </NuxtLink>
+                <template #default>
+                  <UiBadge variant="primary" size="sm" class="mb-2">Board Member</UiBadge>
+                </template>
+              </UiProfileCard>
             </div>
           </div>
         </div>

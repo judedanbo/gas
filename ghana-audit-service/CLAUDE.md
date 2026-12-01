@@ -133,6 +133,7 @@ If you add a new admin endpoint, **don't bypass the server middleware** — it's
 - Props/emits are typed with `defineProps<T>()` / `defineEmits<T>()`.
 - Data fetching lives in composables that return reactive state (`{ items, loading, error, fetch* }`). Page components should call composables, not `$fetch` directly, so caching/error UX stays consistent.
 - `useAdminCrud` is the generic CRUD hook for admin list/detail/edit pages — prefer extending it over hand-rolling per-entity hooks.
+- **No link inside a link.** To make a whole card clickable, link its title and stretch that link over the card (`UiProfileCard`'s `to` prop, `ReportsReportCard`) — don't wrap the card in a `<NuxtLink>`: a link in one of its slots (an email, a download) would end up inside the wrapper, which is invalid HTML, breaks hydration and gives keyboard and screen-reader users two targets in one. `tests/unit/components/nestedLinks.test.ts` fails on a link nested in a link within one template.
 
 ### Styling
 
