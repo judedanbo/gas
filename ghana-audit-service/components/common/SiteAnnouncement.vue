@@ -21,7 +21,7 @@
           tabindex="-1"
           :aria-label="popup.title"
           :aria-describedby="hintId"
-          class="relative flex max-h-full w-full max-w-[min(48rem,150vh)] flex-col overflow-hidden rounded-lg bg-white shadow-2xl focus:outline-none dark:bg-gray-800"
+          class="announcement-dialog relative flex max-h-full w-full flex-col overflow-hidden rounded-lg bg-white shadow-2xl focus:outline-none dark:bg-gray-800"
         >
           <button
             v-if="popup.isDismissible"
@@ -101,10 +101,11 @@
   const dialogRef = ref<HTMLElement | null>(null)
 
   // Pop-up images are always 1600 × 800, so the width/height attributes let
-  // the dialog open at its final size before the image arrives. The dialog is
-  // at most 150vh wide, which keeps a 2:1 image within 75vh of height; the cap
-  // and object-contain only matter for images uploaded before the size rule.
-  const imageClasses = 'block h-auto w-full max-h-[75vh] object-contain'
+  // the dialog open at its final size before the image arrives. The dialog's
+  // width (see .announcement-dialog) is what keeps a 2:1 image within the
+  // screen's height; the image's own height cap and object-contain only matter
+  // for images uploaded before the size rule.
+  const imageClasses = 'announcement-image block h-auto w-full object-contain'
 
   const progress = computed(() => {
     const total = popup.value?.displaySeconds || 1
@@ -125,6 +126,28 @@
 </script>
 
 <style scoped>
+  /*
+   * Size. The image is 2:1, so the dialog's width decides its height: half the
+   * width for the image, plus the countdown strip underneath it.
+   *
+   * - Large screens: 80% of the screen's width, unless that would make the
+   *   dialog taller than 80% of the screen's height, in which case the height
+   *   decides.
+   * - Small screens: the full width inside the page padding, up to 48rem, with
+   *   the image within 75vh. That is the lower bound everywhere, so the 80%
+   *   rule never shrinks the dialog on a phone or tablet.
+   */
+  .announcement-dialog {
+    /* Countdown line (2.25rem) + progress bar (0.25rem) */
+    --announcement-strip: 2.5rem;
+
+    max-width: max(min(48rem, 150vh), min(80vw, 2 * (80vh - var(--announcement-strip))));
+  }
+
+  .announcement-image {
+    max-height: max(75vh, 80vh - var(--announcement-strip));
+  }
+
   .announcement-enter-active,
   .announcement-leave-active {
     transition: opacity 0.2s ease;
