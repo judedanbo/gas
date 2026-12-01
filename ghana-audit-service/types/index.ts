@@ -124,6 +124,8 @@ export interface Department {
   /** The "Department Head" chosen in the admin, when one is set. */
   head?: Pick<TeamMember, 'id' | 'name' | 'position'>
   functions: string[]
+  /** "Entities Audited", in the admin's order. Empty when none are listed. */
+  auditedEntities: string[]
   order: number
 }
 

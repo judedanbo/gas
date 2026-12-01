@@ -157,6 +157,24 @@
                 </div>
               </div>
             </div>
+
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+              <AdminFormAdminTranslatedList
+                v-model="auditedEntities"
+                label="Entities Audited"
+                item-label="Entity"
+                add-label="Add entity"
+                id-prefix="audited-entity"
+                placeholder="e.g. Ministries"
+                empty-text='No entities listed yet. Click "Add entity" to list the entities this department audits.'
+                help-text='Listed under "Entities Audited" on this department&apos;s card on the Departmental Profile page, in this order. Where the Akan name is left empty, the English one is shown.'
+                :max="AUDITED_ENTITIES_MAX"
+                :max-length="AUDITED_ENTITY_NAME_MAX_LENGTH"
+                :error="errors.auditedEntities"
+                :errors="auditedEntityErrors(errors)"
+                @change="clearAuditedEntityErrors"
+              />
+            </div>
           </div>
 
           <div class="space-y-6">
@@ -253,6 +271,14 @@
 
 <script setup lang="ts">
   import type { AdminDepartment, DepartmentInput, AdminTeamMember } from '~/types/admin'
+  import {
+    AUDITED_ENTITIES_MAX,
+    AUDITED_ENTITY_NAME_MAX_LENGTH,
+    auditedEntitiesFromForm,
+    auditedEntitiesToForm,
+    auditedEntityErrors,
+    type AuditedEntityFormItem
+  } from '~/utils/departmentAuditedEntities'
   definePageMeta({ layout: 'admin' })
 
   const route = useRoute()
@@ -310,6 +336,17 @@
     }
     return result
   })
+
+  // "Entities Audited": its own list of rows (English + Akan) in the form,
+  // turned into the API's shape on save.
+  const auditedEntities = ref<AuditedEntityFormItem[]>([])
+
+  /** Rows moved or were removed, so the server's errors for them are stale. */
+  function clearAuditedEntityErrors() {
+    for (const key of Object.keys(errors)) {
+      if (key === 'auditedEntities' || key.startsWith('auditedEntities.')) clearFieldError(key)
+    }
+  }
 
   const teamMemberOptions = computed(() => [
     { value: '', label: 'No head assigned' },
@@ -409,6 +446,7 @@
             ak: { description: f.translations?.ak?.description || '' }
           }
         })) || []
+      auditedEntities.value = auditedEntitiesToForm(item.auditedEntities)
     }
   })
 
@@ -417,7 +455,8 @@
 
     const result = await update(id, {
       ...form,
-      headId: form.headId ? Number(form.headId) : undefined
+      headId: form.headId ? Number(form.headId) : undefined,
+      auditedEntities: auditedEntitiesFromForm(auditedEntities.value)
     })
     if (result) {
       router.push('/admin/departments')

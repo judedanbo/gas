@@ -87,6 +87,41 @@ export const departmentFunctionTranslations = mysqlTable(
 )
 
 /**
+ * Entities audited by a department — the "Entities Audited" list on its card
+ * on /about/departmental-profile, edited at /admin/departments.
+ */
+export const departmentAuditedEntities = mysqlTable('department_audited_entities', {
+  id: int('id').primaryKey().autoincrement(),
+  departmentId: int('department_id')
+    .notNull()
+    .references(() => departments.id, { onDelete: 'cascade' }),
+  displayOrder: int('display_order').notNull().default(0)
+})
+
+/**
+ * Audited entity names. English is required; Akan is optional and falls back
+ * to English on the public page.
+ */
+export const departmentAuditedEntityTranslations = mysqlTable(
+  'department_audited_entity_translations',
+  {
+    id: int('id').primaryKey().autoincrement(),
+    entityId: int('entity_id').notNull(),
+    locale: mysqlEnum('locale', ['en', 'ak']).notNull(),
+    name: varchar('name', { length: 255 }).notNull()
+  },
+  (table) => [
+    uniqueIndex('idx_audited_entity_locale').on(table.entityId, table.locale),
+    // Named here: the generated name would pass MySQL's 64-character limit.
+    foreignKey({
+      name: 'dept_entity_trans_entity_id_fk',
+      columns: [table.entityId],
+      foreignColumns: [departmentAuditedEntities.id]
+    }).onDelete('cascade')
+  ]
+)
+
+/**
  * Team members table - Staff directory
  */
 export const teamMembers = mysqlTable(
@@ -346,6 +381,8 @@ export type DepartmentTranslation = typeof departmentTranslations.$inferSelect
 export type NewDepartmentTranslation = typeof departmentTranslations.$inferInsert
 export type DepartmentFunction = typeof departmentFunctions.$inferSelect
 export type NewDepartmentFunction = typeof departmentFunctions.$inferInsert
+export type DepartmentAuditedEntity = typeof departmentAuditedEntities.$inferSelect
+export type NewDepartmentAuditedEntity = typeof departmentAuditedEntities.$inferInsert
 export type TeamMember = typeof teamMembers.$inferSelect
 export type NewTeamMember = typeof teamMembers.$inferInsert
 export type TeamMemberTranslation = typeof teamMemberTranslations.$inferSelect

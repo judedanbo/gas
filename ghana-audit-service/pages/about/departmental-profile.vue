@@ -63,7 +63,7 @@
             />
             <!-- eslint-enable vue/no-v-html -->
             <div
-              v-if="dept.functions.length > 0 || dept.entities.length > 0"
+              v-if="dept.functions.length > 0 || dept.auditedEntities.length > 0"
               class="grid grid-cols-1 md:grid-cols-2 gap-6"
               :class="{ 'mt-6': dept.descriptionHtml }"
             >
@@ -73,14 +73,15 @@
                 </h4>
                 <UiCheckList :items="dept.functions" icon="bullet" spacing="sm" />
               </div>
-              <div v-if="dept.entities.length > 0">
+              <!-- Entities Audited — edited at /admin/departments -->
+              <div v-if="dept.auditedEntities.length > 0">
                 <h4 class="text-sm text-primary dark:text-primary-200 font-semibold mb-2">
                   Entities Audited
                 </h4>
                 <div class="flex flex-wrap gap-2">
                   <UiBadge
-                    v-for="entity in dept.entities"
-                    :key="entity"
+                    v-for="(entity, index) in dept.auditedEntities"
+                    :key="`${index}-${entity}`"
                     variant="gray"
                     size="sm"
                     :uppercase="false"
@@ -92,7 +93,9 @@
             </div>
             <p
               v-if="
-                !dept.descriptionHtml && dept.functions.length === 0 && dept.entities.length === 0
+                !dept.descriptionHtml &&
+                dept.functions.length === 0 &&
+                dept.auditedEntities.length === 0
               "
               class="text-gray-600 dark:text-gray-400 m-0"
             >
@@ -245,94 +248,46 @@
   ]
 
   // Departments come from the admin panel (/admin/departments): name,
-  // description, functions, head and order.
+  // description, functions, entities audited, head and order.
   const { data: departments } = await useDepartments()
 
-  // What the admin form does not hold yet, matched to a department by its
-  // slug: the card icon and the "Entities Audited" list. A department without
-  // an entry gets the default icon and no list. The lists follow the Strategic
-  // Plan 2026-2030 (section 7, "The Six Pillars"), which has a Local Government
-  // and an Educational Institutions Audit Department where the two EIDA zones
-  // were: both sets are listed, so the page is right whichever the admin has.
+  // The card icon is not in the admin form yet; it is matched to a department
+  // by its slug, with or without "-department" on the end. A department
+  // without an entry gets the default icon. The Strategic Plan 2026-2030 has a
+  // Local Government and an Educational Institutions Audit Department where
+  // the two EIDA zones were: both sets are listed, so the page is right
+  // whichever the admin has.
   const DEFAULT_DEPARTMENT_ICON = 'heroicons:building-office'
-  const DEPARTMENT_EXTRAS: Record<string, { icon: string; entities?: string[] }> = {
-    'central-government-audit': {
-      icon: 'heroicons:building-library',
-      entities: ['Ministries', 'Departments', 'Agencies', 'Ghana Missions Abroad']
-    },
-    'commercial-audit': {
-      icon: 'heroicons:briefcase',
-      entities: [
-        'Statutory Boards',
-        'Public Corporations',
-        'State Enterprises',
-        'Petroleum Revenue'
-      ]
-    },
-    'local-government-audit': {
-      icon: 'heroicons:map',
-      entities: [
-        'Metropolitan Assemblies',
-        'Municipal Assemblies',
-        'District Assemblies',
-        'Traditional Councils'
-      ]
-    },
-    'educational-institutions-audit': {
-      icon: 'heroicons:academic-cap',
-      entities: [
-        'Pre-Tertiary Institutions',
-        'Colleges of Education',
-        'Public Universities',
-        'Technical Universities'
-      ]
-    },
-    'eida-southern-zone': {
-      icon: 'heroicons:academic-cap',
-      entities: [
-        'Pre-Tertiary Institutions',
-        'Tertiary Institutions',
-        'MMDAs (Southern Zone)',
-        'Traditional Councils'
-      ]
-    },
-    'eida-northern-zone': {
-      icon: 'heroicons:academic-cap',
-      entities: [
-        'Pre-Tertiary Institutions',
-        'Tertiary Institutions',
-        'MMDAs (Northern Zone)',
-        'Traditional Councils'
-      ]
-    },
-    'performance-special-audit': {
-      icon: 'heroicons:chart-bar',
-      entities: [
-        'Government Programmes',
-        'Infrastructure Projects',
-        'Information Systems',
-        'Environmental Management'
-      ]
-    },
-    'finance-admin-hr': { icon: 'heroicons:building-office-2' }
+  const DEPARTMENT_ICONS: Record<string, string> = {
+    'central-government-audit': 'heroicons:building-library',
+    'commercial-audit': 'heroicons:briefcase',
+    'local-government-audit': 'heroicons:map',
+    'educational-institutions-audit': 'heroicons:academic-cap',
+    'eida-southern-zone': 'heroicons:academic-cap',
+    'eida-northern-zone': 'heroicons:academic-cap',
+    'performance-special-audit': 'heroicons:chart-bar',
+    'finance-admin-hr': 'heroicons:building-office-2'
   }
 
-  /** A slug entered with or without "-department" on the end finds the same entry. */
-  function departmentExtras(slug: string) {
-    return DEPARTMENT_EXTRAS[slug] ?? DEPARTMENT_EXTRAS[slug.replace(/-department$/, '')]
+  function departmentIcon(slug: string): string {
+    return (
+      DEPARTMENT_ICONS[slug] ??
+      DEPARTMENT_ICONS[slug.replace(/-department$/, '')] ??
+      DEFAULT_DEPARTMENT_ICON
+    )
   }
 
   const departmentCards = computed(() =>
     departments.value.map((dept) => {
-      const extras = departmentExtras(dept.slug)
       const head = dept.head
         ? [dept.head.name, dept.head.position].filter(Boolean).join(', ')
         : 'Deputy Auditor-General'
       return {
         ...dept,
         descriptionHtml: sanitizeHtml(dept.description),
-        icon: extras?.icon ?? DEFAULT_DEPARTMENT_ICON,
-        entities: extras?.entities ?? [],
+        icon: departmentIcon(dept.slug),
+        // A response from before the field existed has none.
+        auditedEntities: dept.auditedEntities ?? [],
         subtitle: `Under: ${head}`
       }
     })

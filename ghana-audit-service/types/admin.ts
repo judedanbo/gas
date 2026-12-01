@@ -2,6 +2,7 @@ import type { HeroSlide } from './index'
 import type { AppTranslation } from '../utils/serviceApps'
 import type { TheServiceContent } from '../utils/theServicePage'
 import type { SiteStatSection, SiteStatSource } from '../utils/siteStats'
+import type { AuditedEntityInput } from '../utils/departmentAuditedEntities'
 
 // Admin Dashboard Types
 
@@ -420,6 +421,14 @@ export interface AdminDepartment {
       description: string
     }>
   }>
+  /** "Entities Audited" on the Departmental Profile page. Detail endpoint only. */
+  auditedEntities?: Array<{
+    id?: number
+    displayOrder: number
+    translations: Translations<{
+      name: string
+    }>
+  }>
 }
 
 export interface AdminTeamMember {
@@ -782,6 +791,8 @@ export interface DepartmentInput {
       description: string
     }>
   }>
+  /** Left out, the stored list is kept; an empty list clears it. */
+  auditedEntities?: AuditedEntityInput[]
 }
 
 export interface TeamMemberInput {

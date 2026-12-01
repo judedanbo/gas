@@ -7,6 +7,7 @@ import {
   type DepartmentWithData
 } from '../utils/transformDepartment'
 import { safeError } from '../utils/errors'
+import { loadAuditedEntities } from '../utils/departmentAuditedEntityStore'
 
 /**
  * The departments managed at /admin/departments, in display order — the
@@ -33,7 +34,7 @@ export default defineEventHandler(async (event): Promise<Department[]> => {
     const departmentIds = departments.map((d) => d.id)
     const headIds = [...new Set(departments.flatMap((d) => (d.headId ? [d.headId] : [])))]
 
-    const [translations, functions, heads] = await Promise.all([
+    const [translations, functions, heads, auditedEntitiesByDepartment] = await Promise.all([
       db
         .select()
         .from(schema.departmentTranslations)
@@ -49,7 +50,8 @@ export default defineEventHandler(async (event): Promise<Department[]> => {
             .where(
               and(inArray(schema.teamMembers.id, headIds), isNull(schema.teamMembers.deletedAt))
             )
-        : []
+        : [],
+      loadAuditedEntities(departmentIds)
     ])
 
     const functionIds = functions.map((f) => f.id)
@@ -110,6 +112,7 @@ export default defineEventHandler(async (event): Promise<Department[]> => {
         displayOrder: d.displayOrder,
         translations: translationsByDepartment.get(d.id) ?? {},
         functions: functionsByDepartment.get(d.id) ?? [],
+        auditedEntities: auditedEntitiesByDepartment.get(d.id) ?? [],
         head:
           d.headId && headTranslation ? { id: d.headId, translations: headTranslation } : undefined
       }
