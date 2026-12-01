@@ -32,11 +32,14 @@ interface ListResponse {
     id: number
     slug: string
     region: string
+    phones: string[]
+    emails: string[]
     phone: string | null
     email: string | null
     latitude: number | null
     typeName: string
     typeSlug: string
+    isSiteContact: boolean
     translations: Record<string, { name: string; address: string | null }>
   }>
   meta: { total: number; page: number; perPage: number; lastPage: number }
@@ -63,6 +66,8 @@ interface OfficeFixture {
   name: string
   region: string
   phone: string | null
+  /** Every phone number; omit for an office saved before the lists existed. */
+  phones?: string[]
 }
 
 interface Fixture {
@@ -70,25 +75,36 @@ interface Fixture {
   total: number
   /** The page of offices the database returns. */
   offices: OfficeFixture[]
+  /** The office the public site takes its contact details from, if any. */
+  headOfficeId?: number
 }
 
 const REGIONAL_OFFICE_TYPE_ID = 2
 
+// Which office is the head office — the one the public site's contact details
+// come from — is looked up separately from the list.
+const HEAD_OFFICE_LOOKUP = 'from `offices` inner join `office_types`'
+
 /** Plays MySQL: rows come back as arrays in the order of the selected columns. */
-function database({ total, offices }: Fixture) {
+function database({ total, offices, headOfficeId }: Fixture) {
   mocks.respond = (sql) => {
     // The first FROM is the table being read; later ones are subqueries.
     const table = /from `(\w+)`/.exec(sql)?.[1]
     if (table === 'offices') {
       if (sql.startsWith('select count(*)')) return [[total]]
-      return offices.map(({ id, region, phone }, index) => [
+      if (sql.includes(HEAD_OFFICE_LOOKUP)) return headOfficeId ? [[headOfficeId]] : []
+      return offices.map(({ id, region, phone, phones }, index) => [
         id,
         `office-${id}`,
         REGIONAL_OFFICE_TYPE_ID,
         null,
         region,
+        // mysql2 hands JSON columns over already parsed
+        phones ?? null,
+        phones ? ['info@audit.gov.gh'] : null,
         phone,
         'info@audit.gov.gh',
+        null,
         '5.55602000',
         null,
         index,
@@ -98,7 +114,16 @@ function database({ total, offices }: Fixture) {
       ])
     }
     if (table === 'office_translations') {
-      return offices.map(({ id, name, region }) => [id * 10, id, 'en', name, `${region} Region`])
+      return offices.map(({ id, name, region }) => [
+        id * 10,
+        id,
+        'en',
+        name,
+        `${region} Region`,
+        null,
+        null,
+        null
+      ])
     }
     if (table === 'office_types') {
       // `?typeSlug=` looks the type up by slug first
@@ -124,7 +149,9 @@ function queriesOn(table: string) {
 
 /** The statements that decide which offices are listed: the count and the page. */
 function listQueries() {
-  const [countQuery, pageQuery, ...rest] = queriesOn('offices')
+  const [countQuery, pageQuery, ...rest] = queriesOn('offices').filter(
+    ({ sql }) => !sql.includes(HEAD_OFFICE_LOOKUP)
+  )
   expect(rest).toEqual([])
   expect(countQuery.sql).toMatch(/^select count\(\*\) from `offices`/)
   // Drizzle leaves the OFFSET out when it is 0
@@ -137,29 +164,46 @@ function whereOf(sql: string) {
   return sql.split(' where ').slice(1).join(' where ').split(' order by ')[0]
 }
 
-// English name or address (subquery on the translations), region, slug, phone, email
+// English name or address (subquery on the translations), region, slug, the
+// first phone and email, then every phone and email (the JSON lists, as text)
 const TEXT_MATCH =
   '`offices`.`id` in (select `office_id` from `office_translations` ' +
   'where (`office_translations`.`locale` = ? ' +
   'and (`office_translations`.`name` like ? or `office_translations`.`address` like ?))) ' +
   'or `offices`.`region` like ? or `offices`.`slug` like ? ' +
-  'or `offices`.`phone` like ? or `offices`.`email` like ?'
+  'or `offices`.`phone` like ? or `offices`.`email` like ? ' +
+  'or LOWER(CAST(`offices`.`phones` AS CHAR)) LIKE ? ' +
+  'or LOWER(CAST(`offices`.`emails` AS CHAR)) LIKE ?'
 // … and, for a search that reads as a phone number, the digits alone
-const PHONE_DIGITS_MATCH = "REGEXP_REPLACE(`offices`.`phone`, '[^0-9]', '') LIKE ?"
+const PHONE_DIGITS_MATCH =
+  "REGEXP_REPLACE(`offices`.`phone`, '[^0-9]', '') LIKE ? " +
+  "or REGEXP_REPLACE(CAST(`offices`.`phones` AS CHAR), '[^0-9,]', '') LIKE ?"
 const NOT_DELETED = '`offices`.`deleted_at` is null'
 
-/** The parameters of TEXT_MATCH: the locale, then the pattern once per column. */
+/**
+ * The parameters of TEXT_MATCH: the locale, the pattern once per column, and
+ * the pattern in lower case for each of the two lists.
+ */
 function textParams(pattern: string) {
-  return ['en', pattern, pattern, pattern, pattern, pattern, pattern]
+  const lower = pattern.toLowerCase()
+  return ['en', pattern, pattern, pattern, pattern, pattern, pattern, lower, lower]
 }
 
 const THREE_OFFICES: Fixture = {
   total: 3,
   offices: [
-    { id: 1, name: 'Ahafo Regional Office', region: 'Ahafo', phone: '0277435555' },
+    {
+      id: 1,
+      name: 'Ahafo Regional Office',
+      region: 'Ahafo',
+      phone: '0277435555',
+      phones: ['0277435555', '0244 998 681']
+    },
+    // saved before an office could have more than one phone number
     { id: 2, name: 'Bechem District', region: 'Ahafo', phone: '0277 435 555' },
     { id: 3, name: 'Upper West Regional Office', region: 'Upper West', phone: null }
-  ]
+  ],
+  headOfficeId: 1
 }
 
 describe('GET /api/admin/offices', () => {
@@ -176,6 +220,8 @@ describe('GET /api/admin/offices', () => {
     expect(res.data[0]).toMatchObject({
       slug: 'office-1',
       region: 'Ahafo',
+      phones: ['0277435555', '0244 998 681'],
+      emails: ['info@audit.gov.gh'],
       phone: '0277435555',
       latitude: 5.55602,
       typeName: 'Regional Office',
@@ -184,8 +230,24 @@ describe('GET /api/admin/offices', () => {
     })
   })
 
+  it('lists the one phone and email of an office that has no lists yet', async () => {
+    const res = await list()
+
+    expect(res.data[1]).toMatchObject({ phones: ['0277 435 555'], emails: ['info@audit.gov.gh'] })
+    expect(res.data[2]).toMatchObject({ phones: [], emails: ['info@audit.gov.gh'] })
+  })
+
+  it('marks the office the public site takes its contact details from', async () => {
+    const res = await list()
+
+    expect(res.data.map((o) => o.isSiteContact)).toEqual([true, false, false])
+    expect(queriesOn('offices').filter(({ sql }) => sql.includes(HEAD_OFFICE_LOOKUP))).toHaveLength(
+      1
+    )
+  })
+
   describe('search', () => {
-    it('filters the page and its count by English name or address, region, slug, phone and email', async () => {
+    it('filters the page and its count by English name or address, region, slug, phones and emails', async () => {
       database({
         total: 1,
         offices: [{ id: 3, name: 'Upper West Regional Office', region: 'Upper West', phone: null }]
@@ -224,7 +286,21 @@ describe('GET /api/admin/offices', () => {
 
       const { countQuery, pageQuery } = listQueries()
       expect(countQuery.params).toEqual(textParams('%100\\%\\_\\\\%'))
-      expect(pageQuery.params.slice(0, 7)).toEqual(textParams('%100\\%\\_\\\\%'))
+      expect(pageQuery.params.slice(0, 9)).toEqual(textParams('%100\\%\\_\\\\%'))
+    })
+
+    // The lists are JSON, which compares byte for byte; the other columns
+    // ignore case, so the lists are matched in lower case on both sides.
+    it('finds a second email address whatever its case', async () => {
+      await list({ search: 'PR@Audit.gov.gh' })
+
+      const { countQuery } = listQueries()
+      expect(countQuery.params).toEqual([
+        'en',
+        ...Array(6).fill('%PR@Audit.gov.gh%'),
+        '%pr@audit.gov.gh%',
+        '%pr@audit.gov.gh%'
+      ])
     })
 
     it.each([
@@ -240,8 +316,9 @@ describe('GET /api/admin/offices', () => {
 
         const { countQuery, pageQuery } = listQueries()
         const where = `(${NOT_DELETED} and (${TEXT_MATCH} or ${PHONE_DIGITS_MATCH}))`
-        // the text as typed still goes to every column; the digits only to the phone
-        const params = [...textParams(`%${search}%`), digitsPattern]
+        // the text as typed still goes to every column; the digits only to the
+        // first phone and the list of phones
+        const params = [...textParams(`%${search}%`), digitsPattern, digitsPattern]
         expect(whereOf(countQuery.sql)).toBe(where)
         expect(whereOf(pageQuery.sql)).toBe(where)
         expect(countQuery.params).toEqual(params)
@@ -294,7 +371,7 @@ describe('GET /api/admin/offices', () => {
       const res = await list({ search: 'no such office' })
 
       expect(res).toEqual({ data: [], meta: { total: 0, page: 1, perPage: 20, lastPage: 0 } })
-      // count + page only: nothing to load translations or types for
+      // count + page only: nothing to load translations, types or the head office for
       expect(mocks.queries).toHaveLength(2)
     })
   })

@@ -53,12 +53,17 @@ async function handleList(event: H3Event) {
     conditions.push(eq(schema.offices.parentId, Number(query.parentId)))
   }
 
-  // Search by English name or address, region, slug, phone or email. It is
-  // part of the WHERE clause, so the count below follows the same filter.
+  // Search by English name or address, region, slug, or any of the office's
+  // phone numbers and email addresses. It is part of the WHERE clause, so the
+  // count below follows the same filter.
   const search = typeof query.search === 'string' ? query.search.trim() : ''
   if (search) {
     // Escape LIKE wildcards (\, %, _) so they match literally
     const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`
+    // `phones` / `emails` are JSON lists; as text they read
+    // ["0302 664929", "0302 664928"]. JSON text compares byte for byte, so
+    // both sides are lower-cased to match the way the other columns do.
+    const listPattern = pattern.toLowerCase()
     const matches = [
       // A subquery rather than a join: one row per office, nothing to group.
       inArray(
@@ -78,15 +83,24 @@ async function handleList(event: H3Event) {
       ),
       like(schema.offices.region, pattern),
       like(schema.offices.slug, pattern),
+      // The single columns hold the first entry of each list, and are all an
+      // office has until it is saved with the lists.
       like(schema.offices.phone, pattern),
-      like(schema.offices.email, pattern)
+      like(schema.offices.email, pattern),
+      sql`LOWER(CAST(${schema.offices.phones} AS CHAR)) LIKE ${listPattern}`,
+      sql`LOWER(CAST(${schema.offices.emails} AS CHAR)) LIKE ${listPattern}`
     ]
     // Phone numbers are stored as they were typed ("0277 435 555" next to
     // "0277435555"), so a search that reads as one is also compared digits to
-    // digits, whatever the spacing and punctuation on either side.
+    // digits, whatever the spacing and punctuation on either side. The list
+    // keeps its commas so the digits of two numbers never run together.
     const digits = /^[\d\s+().-]+$/.test(search) ? search.replace(/\D/g, '') : ''
     if (digits) {
-      matches.push(sql`REGEXP_REPLACE(${schema.offices.phone}, '[^0-9]', '') LIKE ${`%${digits}%`}`)
+      const digitsPattern = `%${digits}%`
+      matches.push(
+        sql`REGEXP_REPLACE(${schema.offices.phone}, '[^0-9]', '') LIKE ${digitsPattern}`,
+        sql`REGEXP_REPLACE(CAST(${schema.offices.phones} AS CHAR), '[^0-9,]', '') LIKE ${digitsPattern}`
+      )
     }
     conditions.push(or(...matches))
   }
@@ -131,8 +145,8 @@ async function handleList(event: H3Event) {
   const typeSlugMap = Object.fromEntries(types.map((t) => [t.id, t.slug]))
 
   const translationsByOffice = groupOfficeTranslations(translations)
-  // The office the public Contact page and footer take their details from.
-  const headOfficeId = await findHeadOfficeId()
+  // The office the public site takes its contact details from.
+  const headOfficeId = offices.length > 0 ? await findHeadOfficeId() : null
 
   const data = offices.map((o) => ({
     ...toAdminOffice(o, translationsByOffice.get(o.id) ?? {}),
