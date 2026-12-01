@@ -1,15 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
-  MAP_TILE_SIZE,
+  OSM_EMBED_ORIGIN,
   coordinateProblem,
   formatCoordinate,
   isInGhana,
   mapLinkUrl,
   parseCoordinate,
+  osmEmbedUrl,
   splitCoordinatePair,
-  tilesAround,
-  toCoordinates,
-  worldPixel
+  toCoordinates
 } from '~/utils/officeLocation'
 
 const ACCRA = { lat: 5.56, lng: -0.1969 }
@@ -121,35 +120,27 @@ describe('mapLinkUrl', () => {
   })
 })
 
-describe('map tiles', () => {
-  it('puts the point where Web Mercator does', () => {
-    expect(worldPixel({ lat: 0, lng: 0 }, 0)).toEqual({ x: 128, y: 128 })
-    const { x, y } = worldPixel(ACCRA, 16)
-    expect(Math.floor(x / MAP_TILE_SIZE)).toBe(32732)
-    expect(Math.floor(y / MAP_TILE_SIZE)).toBe(31754)
+describe('osmEmbedUrl', () => {
+  it("centres OpenStreetMap's embed on the point, with a marker on it", () => {
+    const url = new URL(osmEmbedUrl(ACCRA))
+    expect(`${url.origin}${url.pathname}`).toBe(`${OSM_EMBED_ORIGIN}/export/embed.html`)
+    expect(url.searchParams.get('layer')).toBe('mapnik')
+    expect(url.searchParams.get('marker')).toBe('5.56,-0.1969')
+    expect(url.searchParams.get('bbox')).toBe('-0.2029,5.556,-0.1909,5.564')
+    // OSM's own embed code encodes the commas.
+    expect(url.search).toContain('marker=5.56%2C-0.1969')
   })
 
-  it('covers the area around the point with the point at the centre', () => {
-    const tiles = tilesAround(ACCRA, 16, 300, 100)
-    expect(tiles.length).toBeGreaterThanOrEqual(3)
-    for (const tile of tiles) {
-      expect(tile.url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/16\/\d+\/\d+\.png$/)
-    }
-    // Together the tiles reach past every edge of the area.
-    expect(Math.min(...tiles.map((t) => t.left))).toBeLessThanOrEqual(-300)
-    expect(Math.max(...tiles.map((t) => t.left + MAP_TILE_SIZE))).toBeGreaterThanOrEqual(300)
-    expect(Math.min(...tiles.map((t) => t.top))).toBeLessThanOrEqual(-100)
-    expect(Math.max(...tiles.map((t) => t.top + MAP_TILE_SIZE))).toBeGreaterThanOrEqual(100)
-    // The point's own tile contains it.
-    const own = tiles.find((t) => t.url.endsWith('/16/32732/31754.png'))
-    expect(own).toBeDefined()
-    expect(own!.left).toBeLessThanOrEqual(0)
-    expect(own!.left + MAP_TILE_SIZE).toBeGreaterThan(0)
-  })
-
-  it('wraps round east-west and stops at the poles', () => {
-    const tiles = tilesAround({ lat: 85, lng: 179.99 }, 1, 300, 300)
-    expect(tiles.every((t) => /\/1\/[01]\/[01]\.png$/.test(t.url))).toBe(true)
-    expect(new Set(tiles.map((t) => t.key)).size).toBe(tiles.length)
+  it('opens on a few streets either side of the point', () => {
+    const [west, south, east, north] = new URL(osmEmbedUrl(ACCRA)).searchParams
+      .get('bbox')!
+      .split(',')
+      .map(Number)
+    expect(west).toBeLessThan(ACCRA.lng)
+    expect(east).toBeGreaterThan(ACCRA.lng)
+    expect(south).toBeLessThan(ACCRA.lat)
+    expect(north).toBeGreaterThan(ACCRA.lat)
+    expect(east - west).toBeCloseTo(0.012)
+    expect(north - south).toBeCloseTo(0.008)
   })
 })
