@@ -3,9 +3,11 @@ import { getDatabase, schema } from '../database'
 import type { PaginatedResponse, SearchResult } from '~/types'
 import type { SupportedLocale } from './locale'
 import { STATIC_SEARCHABLE_PAGES } from './staticSearchablePages'
+import { CONTACT_PAGE_OFFICE_TYPES } from '../../utils/officeDirectory'
 import { getPublishedServiceApps } from './serviceAppStore'
 import { resolveAppTranslation } from './transformServiceApp'
 import { appPath } from '../../utils/serviceApps'
+import { joinLines } from '../../utils/officeContact'
 import { logError } from './logger'
 
 export const MIN_QUERY_LENGTH = 2
@@ -616,8 +618,11 @@ async function searchTeam(db: Db, opts: SearchOptions, pattern: string): Promise
 
 async function searchOffices(db: Db, opts: SearchOptions, pattern: string): Promise<RawHit[]> {
   // Offices have no isPublished column and no publishedAt; match name, address, and region.
+  // Every hit links to /contact, so only the types that page shows are searched:
+  // a sector, branch or unit would be a result that leads nowhere.
   const conditions: SQL[] = [
     isNull(schema.offices.deletedAt),
+    inArray(schema.officeTypes.slug, [...CONTACT_PAGE_OFFICE_TYPES]),
     inArray(schema.officeTranslations.locale, [opts.locale, 'en']),
     or(
       like(schema.officeTranslations.name, pattern),
@@ -635,18 +640,23 @@ async function searchOffices(db: Db, opts: SearchOptions, pattern: string): Prom
       address: schema.officeTranslations.address
     })
     .from(schema.offices)
+    .innerJoin(schema.officeTypes, eq(schema.officeTypes.id, schema.offices.typeId))
     .innerJoin(schema.officeTranslations, eq(schema.officeTranslations.officeId, schema.offices.id))
     .where(and(...conditions))
     .limit(MAX_PER_DOMAIN)
 
   const termLower = opts.query.toLowerCase()
-  const translationRows: TranslationRow[] = rows.map((r) => ({
-    baseId: r.baseId,
-    publishedAt: null,
-    locale: r.locale,
-    title: r.name,
-    body: [r.region, r.address].filter(Boolean).join(' — ')
-  }))
+  const translationRows: TranslationRow[] = rows
+    // An Akan version may hold only an address; the English row names the office.
+    .filter((r) => r.name.trim())
+    .map((r) => ({
+      baseId: r.baseId,
+      publishedAt: null,
+      locale: r.locale,
+      title: r.name,
+      // The address is multi-line text; show it on one line.
+      body: [r.region, joinLines(r.address)].filter(Boolean).join(' — ')
+    }))
   const preferred = preferLocale(translationRows, opts.locale)
   const hits: RawHit[] = []
   for (const row of preferred) {

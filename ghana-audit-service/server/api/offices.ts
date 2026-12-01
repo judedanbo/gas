@@ -2,6 +2,7 @@ import type { Office } from '~/types'
 import { isNull, sql, asc } from 'drizzle-orm'
 import { getDatabase, schema } from '../database'
 import { transformOffices } from '../utils/transformOffice'
+import { groupOfficeTranslations } from '../utils/offices'
 import { getLocaleFromRequest } from '../utils/locale'
 
 export default defineEventHandler(async (event): Promise<Office[]> => {
@@ -33,25 +34,15 @@ export default defineEventHandler(async (event): Promise<Office[]> => {
           .where(sql`${schema.officeTypes.id} IN (${sql.join(typeIds, sql`, `)})`)
       : []
   const typeMap = Object.fromEntries(types.map((t) => [t.id, t.name]))
+  const typeSlugMap = Object.fromEntries(types.map((t) => [t.id, t.slug]))
 
-  const translationsByOffice = translations.reduce(
-    (acc, t) => {
-      if (!acc[t.officeId]) {
-        acc[t.officeId] = {}
-      }
-      acc[t.officeId][t.locale] = {
-        name: t.name,
-        address: t.address
-      }
-      return acc
-    },
-    {} as Record<number, Record<string, { name: string; address: string }>>
-  )
+  const translationsByOffice = groupOfficeTranslations(translations)
 
   let officesWithTranslations = offices.map((office) => ({
     ...office,
+    typeSlug: typeSlugMap[office.typeId] || '',
     typeName: typeMap[office.typeId] || '',
-    translations: translationsByOffice[office.id] || {}
+    translations: translationsByOffice.get(office.id) ?? {}
   }))
 
   if (query.region && typeof query.region === 'string') {

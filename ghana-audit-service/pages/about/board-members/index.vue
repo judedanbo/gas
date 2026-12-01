@@ -147,7 +147,9 @@
             For official inquiries to the Board, please contact our Public Relations Unit.
           </p>
           <div class="flex gap-4 justify-center flex-wrap">
-            <a href="mailto:info@audit.gov.gh" class="btn-accent btn-lg">Send Email</a>
+            <a v-if="primaryEmail" :href="primaryEmail.href" class="btn-accent btn-lg"
+              >Send Email</a
+            >
             <NuxtLink
               to="/contact"
               class="btn border-2 border-white text-white hover:bg-white hover:text-primary"
@@ -164,6 +166,9 @@
   import type { BoardMember } from '~/types'
   import { parseBioSections } from '~/utils/parseBioSections'
   import { htmlToExcerpt } from '~/utils/htmlToPlainText'
+
+  // "Send Email" writes to the head office's first email address (/admin/offices).
+  const { primaryEmail } = useSiteContact()
 
   // Flattened to text: ProfileCard interpolates this, and admin-authored bios are HTML.
   function getIntro(bio?: string): string | undefined {

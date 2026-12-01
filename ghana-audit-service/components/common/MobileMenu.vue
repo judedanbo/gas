@@ -127,16 +127,17 @@
 
       <!-- Contact Info -->
       <div class="p-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-        <div class="flex flex-col gap-3 mb-4">
-          <a href="tel:+233302664929" class="no-underline hover:text-primary">
-            <UiIconText icon="heroicons:phone" size="sm" color="default"
-              >+233 (302) 664929</UiIconText
-            >
+        <!-- The head office's first phone number and email (/admin/offices) -->
+        <div v-if="primaryPhone || primaryEmail" class="flex flex-col gap-3 mb-4">
+          <a v-if="primaryPhone" :href="primaryPhone.href" class="no-underline hover:text-primary">
+            <UiIconText icon="heroicons:phone" size="sm" color="default">{{
+              primaryPhone.display
+            }}</UiIconText>
           </a>
-          <a href="mailto:info@audit.gov.gh" class="no-underline hover:text-primary">
-            <UiIconText icon="heroicons:envelope" size="sm" color="default"
-              >info@audit.gov.gh</UiIconText
-            >
+          <a v-if="primaryEmail" :href="primaryEmail.href" class="no-underline hover:text-primary">
+            <UiIconText icon="heroicons:envelope" size="sm" color="default">{{
+              primaryEmail.display
+            }}</UiIconText>
           </a>
         </div>
         <NuxtLink :to="localePath('/apps')" class="btn-accent w-full" @click="$emit('close')">
@@ -167,6 +168,7 @@
 
   const localePath = useLocalePath()
   const { t } = useI18n()
+  const { primaryPhone, primaryEmail } = useSiteContact()
 
   // Dialog behaviour: trap focus while open, restore it to the toggle on close,
   // and keep the page behind from scrolling.

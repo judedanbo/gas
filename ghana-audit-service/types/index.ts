@@ -319,12 +319,26 @@ export interface ContactFormData {
   message: string
 }
 
+/** An office as the public site lists it; managed at /admin/offices. */
 export interface Office {
   id: string
   name: string
   type: string
+  /** `office_types.slug` ("regional-office"). Tell types apart by this; `type` is the name shown. */
+  typeSlug: string
   region: string
+  /** Physical address on one line (`addressLines` joined with commas). */
   address: string
+  addressLines: string[]
+  /** GhanaPost GPS address. */
+  digitalAddress?: string
+  postalLines: string[]
+  /** Working hours, one entry per line. */
+  workingHours: string[]
+  workingHoursNote?: string
+  phones: string[]
+  emails: string[]
+  /** The first phone number / email address. Prefer `phones` and `emails`. */
   phone?: string
   email?: string
   coordinates?: {

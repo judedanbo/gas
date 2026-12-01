@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+import type { NuxtConfig } from 'nuxt/schema'
+import { PAGE_CACHE_NAME } from '~/server/utils/pageCache'
 import {
   DEFAULT_SITE_STATS,
   SITE_STAT_SECTIONS,
@@ -234,5 +236,56 @@ describe('public stat displays', () => {
   it('reads the figures for The Service page from useSiteStats', () => {
     const page = readFileSync(join(root, 'pages/about/the-service.vue'), 'utf8')
     expect(page).toMatch(/useSiteStats\('about_service'\)/)
+  })
+
+  /**
+   * A page that shows figures has to be rendered where the database is. Built
+   * with `nuxt build` (no MySQL) it would carry the built-in figures for good,
+   * so it is page-cached at runtime instead — and so is its `_payload.json`,
+   * which client-side navigation loads (see CACHED_PAGE_TTLS in nuxt.config.ts).
+   */
+  describe('pages that show them', () => {
+    /** The route a page file serves: pages/about/index.vue → /about. */
+    function pageRoute(file: string): string {
+      const route = file.replace(/^pages|\.vue$/g, '').replace(/\/index$/, '')
+      return route || '/'
+    }
+
+    // Components are covered by the page that mounts them (TheServiceContent →
+    // /about/the-service).
+    const routes = displays.filter((d) => d.file.startsWith('pages/')).map((d) => pageRoute(d.file))
+
+    let prerendered: (string | undefined)[]
+    let routeRules: NonNullable<NonNullable<NuxtConfig['nitro']>['routeRules']>
+
+    beforeAll(async () => {
+      // The production rules: cachedPage() leaves them empty in dev.
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubGlobal('defineNuxtConfig', (config: NuxtConfig) => config)
+      vi.resetModules()
+      const config: NuxtConfig = (await import('~/nuxt.config')).default
+      vi.unstubAllEnvs()
+      prerendered = config.nitro?.prerender?.routes ?? []
+      routeRules = config.nitro?.routeRules ?? {}
+    })
+
+    it('include /about', () => {
+      expect(routes).toContain('/about')
+    })
+
+    it.each(routes)('%s is not prerendered at build time', (route) => {
+      expect(prerendered).not.toContain(route)
+    })
+
+    it.each(routes)('%s and its payload are page-cached at runtime', (route) => {
+      const page = routeRules[route]?.cache
+      expect(page).toMatchObject({ name: PAGE_CACHE_NAME })
+
+      // An explicit rule, or a `/**` sibling that covers it with the same TTL.
+      const payload =
+        routeRules[`${route === '/' ? '' : route}/_payload.json`]?.cache ??
+        routeRules[`${route}/**`]?.cache
+      expect(payload).toEqual(page)
+    })
   })
 })

@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "71b8d0ad-ddf4-4b8c-9de2-07c11159e09c",
+  "id": "de31aa3c-78a2-4a2d-bc9c-d7504f7b1d5a",
   "prevId": "61481181-52df-445c-baeb-5202b72da016",
   "tables": {
     "audit_logs": {
@@ -5214,6 +5214,27 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "postal_address": {
+          "name": "postal_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "working_hours": {
+          "name": "working_hours",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "working_hours_note": {
+          "name": "working_hours_note",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -5366,6 +5387,20 @@
           "notNull": true,
           "autoincrement": false
         },
+        "phones": {
+          "name": "phones",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "emails": {
+          "name": "emails",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "phone": {
           "name": "phone",
           "type": "varchar(50)",
@@ -5376,6 +5411,13 @@
         "email": {
           "name": "email",
           "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "digital_address": {
+          "name": "digital_address",
+          "type": "varchar(50)",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -6231,51 +6273,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "analytics_task_runs": {
-      "name": "analytics_task_runs",
-      "columns": {
-        "task": {
-          "name": "task",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "last_run_at": {
-          "name": "last_run_at",
-          "type": "datetime(3)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "cursor_id": {
-          "name": "cursor_id",
-          "type": "bigint unsigned",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "result": {
-          "name": "result",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "analytics_task_runs_task": {
-          "name": "analytics_task_runs_task",
-          "columns": [
-            "task"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "bot_signatures": {
       "name": "bot_signatures",
       "columns": {
@@ -6375,13 +6372,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
-        },
-        "reasons": {
-          "name": "reasons",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         },
         "classification": {
           "name": "classification",

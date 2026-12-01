@@ -100,11 +100,7 @@
             We welcome your feedback on the accessibility of the Ghana Audit Service website. If you
             encounter accessibility barriers or have suggestions for improvement, please contact us:
           </p>
-          <ul>
-            <li>Email: <a href="mailto:info@audit.gov.gh">info@audit.gov.gh</a></li>
-            <li>Phone: +233 (302) 664928/9</li>
-            <li>Address: No. 12 Starlets 91 Road, Opposite African Union, Accra</li>
-          </ul>
+          <ContactSiteContactList />
           <p>We try to respond to accessibility feedback within 5 business days.</p>
 
           <h2>Enforcement Procedure</h2>

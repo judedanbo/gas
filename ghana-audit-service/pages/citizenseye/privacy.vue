@@ -226,14 +226,21 @@
             <div class="bg-gray-50 rounded-lg p-6 not-prose">
               <p class="font-semibold text-gray-900 mb-2">Ghana Audit Service</p>
               <p class="text-gray-600 mb-1">Data Protection Officer</p>
-              <p class="text-gray-600 mb-1">P.O. Box M96, Ministries Accra, Ghana</p>
-              <p class="text-gray-600 mb-1">
-                Email:
-                <a href="mailto:info@audit.gov.gh" class="text-primary hover:underline"
-                  >info@audit.gov.gh</a
-                >
+              <p v-if="contact.postalLines.length" class="text-gray-600 mb-1">
+                {{ contact.postalLines.join(', ') }}
               </p>
-              <p class="text-gray-600">Phone: +233 (302) 664929</p>
+              <p v-if="primaryEmail" class="text-gray-600 mb-1">
+                Email:
+                <a :href="primaryEmail.href" class="text-primary hover:underline">{{
+                  primaryEmail.display
+                }}</a>
+              </p>
+              <p v-if="primaryPhone" class="text-gray-600">
+                Phone:
+                <a :href="primaryPhone.href" class="text-primary hover:underline">{{
+                  primaryPhone.display
+                }}</a>
+              </p>
             </div>
           </div>
         </div>
@@ -258,6 +265,10 @@
     description:
       'Learn how the Ghana Audit Service collects, uses, and protects your information when you use the CitizensEye citizen engagement platform.'
   })
+
+  // Postal address, email and phone under "Contact Information" are the head
+  // office's (/admin/offices).
+  const { contact, primaryPhone, primaryEmail } = useSiteContact()
 </script>
 
 <style scoped>

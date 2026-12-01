@@ -39,7 +39,14 @@
             {{ row.translations?.en?.name || 'Unnamed' }}
           </p>
           <p class="text-xs text-gray-500 truncate">
-            {{ row.translations?.en?.address || 'No address' }}
+            {{ joinLines(row.translations?.en?.address) || 'No address' }}
+          </p>
+          <p v-if="row.isSiteContact" class="mt-1">
+            <span
+              class="badge badge-success"
+              title="The Contact page and the footer show this office's contact details"
+              >Shown on Contact page</span
+            >
           </p>
         </div>
       </template>
@@ -51,9 +58,9 @@
       </template>
       <template #cell-contact="{ row }">
         <div class="text-sm text-gray-600 dark:text-gray-400">
-          <p v-if="row.phone">{{ row.phone }}</p>
-          <p v-if="row.email" class="text-xs">{{ row.email }}</p>
-          <p v-if="!row.phone && !row.email">-</p>
+          <p v-for="phone in row.phones" :key="phone">{{ phone }}</p>
+          <p v-for="email in row.emails" :key="email" class="text-xs break-all">{{ email }}</p>
+          <p v-if="!row.phones?.length && !row.emails?.length">-</p>
         </div>
       </template>
       <template #cell-displayOrder="{ value }">
@@ -104,7 +111,7 @@
     <AdminUiAdminConfirmDialog
       v-model="showDeleteDialog"
       title="Delete Office"
-      :message="`Are you sure you want to delete '${itemToDelete?.translations?.en?.name}'?`"
+      :message="deleteMessage"
       confirm-text="Delete"
       :loading="deleting"
       @confirm="handleDelete"
@@ -114,6 +121,7 @@
 
 <script setup lang="ts">
   import type { AdminOffice } from '~/types/admin'
+  import { joinLines } from '~/utils/officeContact'
   definePageMeta({ layout: 'admin' })
 
   const { items, loading, deleting, meta, fetchAll, remove } = useAdminCrud<AdminOffice>('offices')
@@ -134,6 +142,14 @@
 
   const showDeleteDialog = ref(false)
   const itemToDelete = ref<AdminOffice | null>(null)
+
+  const deleteMessage = computed(() => {
+    const office = itemToDelete.value
+    const question = `Are you sure you want to delete '${office?.translations?.en?.name}'?`
+    return office?.isSiteContact
+      ? `${question} The Contact page and the footer show this office's contact details; without a Head Office they show the site's built-in details.`
+      : question
+  })
 
   function confirmDelete(item: AdminOffice) {
     itemToDelete.value = item
