@@ -17,8 +17,18 @@
 
     <!-- Content Section -->
     <div :class="contentClasses">
-      <!-- Name -->
-      <h3 :class="nameClasses">{{ name }}</h3>
+      <!-- Name. With `to` it is the card's link: the ::after covers the whole card
+           (the root is `relative`), so the card is clickable everywhere while the
+           link itself holds only the name and no other link is nested inside it. -->
+      <h3 :class="nameClasses">
+        <NuxtLink
+          v-if="to"
+          :to="to"
+          class="text-inherit no-underline hover:no-underline after:absolute after:inset-0"
+          >{{ name }}</NuxtLink
+        >
+        <template v-else>{{ name }}</template>
+      </h3>
 
       <!-- Title/Position -->
       <p v-if="title" class="text-primary dark:text-primary-200 font-semibold mb-1">
@@ -38,8 +48,10 @@
       <!-- Additional content slot -->
       <slot />
 
-      <!-- Actions slot -->
-      <div v-if="$slots.actions" class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+      <!-- Actions slot. In a linked card its links and buttons are raised above the
+           card link's overlay, so they stay reachable; the space around them still
+           belongs to the card link. -->
+      <div v-if="$slots.actions" :class="actionsClasses">
         <slot name="actions" />
       </div>
     </div>
@@ -59,6 +71,14 @@
     size?: 'sm' | 'md' | 'lg'
     featured?: boolean
     compact?: boolean
+    /**
+     * Where the card leads (the person's profile). Makes the whole card clickable
+     * through a link on the name. Use this instead of wrapping the card in a
+     * `<NuxtLink>`: a wrapper would nest the links in `#actions` inside it, which is
+     * invalid HTML and breaks hydration. Anything else a visitor can click or focus
+     * goes in `#actions` — elsewhere in the card it would sit under the card link.
+     */
+    to?: string
   }
 
   const props = withDefaults(defineProps<Props>(), {
@@ -71,14 +91,18 @@
     subtitle: undefined,
     bio: undefined,
     image: undefined,
-    badge: undefined
+    badge: undefined,
+    to: undefined
   })
 
   const containerClasses = computed(() => {
-    if (props.layout === 'vertical') {
-      return 'text-center'
-    }
-    return 'grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6 md:gap-10 items-start'
+    const layout =
+      props.layout === 'vertical'
+        ? 'text-center'
+        : 'grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6 md:gap-10 items-start'
+    // `relative` anchors the name link's overlay to the card; `isolate` keeps the
+    // raised actions from stacking against anything outside it.
+    return props.to ? `relative isolate ${layout}` : layout
   })
 
   const avatarContainerClasses = computed(() => {
@@ -109,6 +133,11 @@
       return ''
     }
     return ''
+  })
+
+  const actionsClasses = computed(() => {
+    const base = 'mt-4 pt-4 border-t border-gray-200 dark:border-gray-700'
+    return props.to ? `${base} *:relative *:z-10` : base
   })
 
   const nameClasses = computed(() => {
