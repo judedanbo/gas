@@ -152,7 +152,7 @@ async function handleCreate(event: H3Event) {
       if (trans) {
         await connection.execute(
           `INSERT INTO office_translations (office_id, locale, name, address) VALUES (?, ?, ?, ?)`,
-          [officeId, locale, trans.name, trans.address || null]
+          [officeId, locale, trans.name, trans.address ?? '']
         )
       }
     }

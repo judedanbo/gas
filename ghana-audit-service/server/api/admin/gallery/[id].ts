@@ -106,12 +106,12 @@ async function handleUpdate(event: H3Event, id: number) {
         if (existingTrans) {
           await connection.execute(
             `UPDATE gallery_image_translations SET alt = ?, caption = ? WHERE id = ?`,
-            [trans.alt || null, trans.caption || null, existingTrans.id]
+            [trans.alt ?? '', trans.caption || null, existingTrans.id]
           )
         } else {
           await connection.execute(
             `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
-            [id, locale, trans.alt || null, trans.caption || null]
+            [id, locale, trans.alt ?? '', trans.caption || null]
           )
         }
       }

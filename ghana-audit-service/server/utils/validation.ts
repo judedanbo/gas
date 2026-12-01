@@ -85,8 +85,20 @@ export const slugSchema = z
   .max(255)
   .regex(/^[a-z0-9-]+$/, 'Slug must contain only lowercase letters, numbers, and hyphens')
 
-// Translation schema helper
-function translationsSchema<T extends z.ZodRawShape>(fields: T) {
+const AKAN_FIELD_REQUIRED = 'Required when the Akan version is filled in'
+
+/**
+ * Translation schema helper. English is required; Akan is optional and an
+ * Akan tab left empty is dropped. Once anything is entered in Akan, the
+ * fields English requires are required there too: the Akan row is written on
+ * its own and shown in place of the English one, and those columns are
+ * NOT NULL. Pass `akanRequired: false` when the writer fills them in itself
+ * (past Auditors-General borrow the English name).
+ */
+function translationsSchema<T extends z.ZodRawShape>(
+  fields: T,
+  { akanRequired = true }: { akanRequired?: boolean } = {}
+) {
   const akFields = Object.fromEntries(
     Object.entries(fields).map(([key, schema]) => [
       key,
@@ -96,6 +108,11 @@ function translationsSchema<T extends z.ZodRawShape>(fields: T) {
       )
     ])
   )
+  const requiredKeys = akanRequired
+    ? Object.entries(fields)
+        .filter(([, schema]) => !(schema as z.ZodTypeAny).safeParse(undefined).success)
+        .map(([key]) => key)
+    : []
   return z.object({
     en: z.object(fields),
     ak: z
@@ -105,6 +122,14 @@ function translationsSchema<T extends z.ZodRawShape>(fields: T) {
         if (!ak) return undefined
         const hasValue = Object.values(ak).some((v) => v !== undefined)
         return hasValue ? ak : undefined
+      })
+      .superRefine((ak, ctx) => {
+        if (!ak) return
+        for (const key of requiredKeys) {
+          if (ak[key] === undefined) {
+            ctx.addIssue({ code: 'custom', message: AKAN_FIELD_REQUIRED, path: [key] })
+          }
+        }
       })
   })
 }
@@ -333,10 +358,13 @@ export const pastAGSchema = z
     tenureStart: tenureYearSchema,
     tenureEnd: tenureYearSchema,
     photo: z.string().max(500).optional().nullable().or(z.literal('')),
-    translations: translationsSchema({
-      name: z.string().trim().min(1).max(255),
-      description: z.string().max(2000).optional().nullable()
-    })
+    translations: translationsSchema(
+      {
+        name: z.string().trim().min(1).max(255),
+        description: z.string().max(2000).optional().nullable()
+      },
+      { akanRequired: false }
+    )
   })
   .superRefine(refineTenureRange)
 
