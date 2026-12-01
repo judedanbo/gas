@@ -8,8 +8,16 @@ import {
 } from '../../../utils/adminHelpers'
 import { logAuditAction, sanitizeForAudit } from '../../../utils/auditLogger'
 import { officeSchema, validateBody, createValidationError } from '../../../utils/validation'
-import { decimalToNumber } from '../../../utils/decimal'
 import { safeError } from '../../../utils/errors'
+import {
+  findHeadOfficeId,
+  groupOfficeTranslations,
+  invalidateHeadOfficeCache,
+  loadOffice,
+  officeContactValues,
+  toAdminOffice,
+  writeOfficeTranslations
+} from '../../../utils/offices'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -84,22 +92,15 @@ async function handleList(event: H3Event) {
   const typeMap = Object.fromEntries(types.map((t) => [t.id, t.name]))
   const typeSlugMap = Object.fromEntries(types.map((t) => [t.id, t.slug]))
 
-  const translationsByOffice = translations.reduce(
-    (acc, t) => {
-      if (!acc[t.officeId]) acc[t.officeId] = {}
-      acc[t.officeId][t.locale] = { name: t.name, address: t.address }
-      return acc
-    },
-    {} as Record<number, Record<string, { name: string; address: string | null }>>
-  )
+  const translationsByOffice = groupOfficeTranslations(translations)
+  // The office the public Contact page and footer take their details from.
+  const headOfficeId = await findHeadOfficeId()
 
   const data = offices.map((o) => ({
-    ...o,
-    latitude: decimalToNumber(o.latitude),
-    longitude: decimalToNumber(o.longitude),
+    ...toAdminOffice(o, translationsByOffice.get(o.id) ?? {}),
     typeName: typeMap[o.typeId] || '',
     typeSlug: typeSlugMap[o.typeId] || '',
-    translations: translationsByOffice[o.id] || {}
+    isSiteContact: o.id === headOfficeId
   }))
 
   return {
@@ -125,73 +126,34 @@ async function handleCreate(event: H3Event) {
 
   if (existing) throw createValidationError({ slug: 'Slug already exists' })
 
-  const pool = (await import('../../../database')).getPool()
-  const connection = await pool.getConnection()
-
   try {
-    await connection.beginTransaction()
+    const officeId = await db.transaction(async (tx) => {
+      const [result] = await tx.insert(schema.offices).values({
+        slug: input.slug,
+        typeId: input.typeId,
+        parentId: input.parentId || null,
+        region: input.region,
+        ...officeContactValues(input),
+        // An emptied number field arrives as 0, which is "no coordinate".
+        latitude: input.latitude ? String(input.latitude) : null,
+        longitude: input.longitude ? String(input.longitude) : null,
+        displayOrder: input.displayOrder
+      })
+      await writeOfficeTranslations(tx, result.insertId, input.translations)
+      return result.insertId
+    })
+    invalidateHeadOfficeCache()
 
-    const [result] = await connection.execute(
-      `INSERT INTO offices (slug, type_id, parent_id, region, phone, email, latitude, longitude, display_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.slug,
-        input.typeId,
-        input.parentId || null,
-        input.region,
-        input.phone || null,
-        input.email || null,
-        input.latitude || null,
-        input.longitude || null,
-        input.displayOrder
-      ]
-    )
-
-    const officeId = (result as { insertId: number }).insertId
-
-    for (const [locale, trans] of Object.entries(input.translations)) {
-      if (trans) {
-        await connection.execute(
-          `INSERT INTO office_translations (office_id, locale, name, address) VALUES (?, ?, ?, ?)`,
-          [officeId, locale, trans.name, trans.address || null]
-        )
-      }
-    }
-
-    await connection.commit()
-
-    const [office] = await db
-      .select()
-      .from(schema.offices)
-      .where(eq(schema.offices.id, officeId))
-      .limit(1)
-
-    const translations = await db
-      .select()
-      .from(schema.officeTranslations)
-      .where(eq(schema.officeTranslations.officeId, officeId))
-
-    const translationsMap = translations.reduce(
-      (acc, t) => {
-        acc[t.locale] = { name: t.name, address: t.address }
-        return acc
-      },
-      {} as Record<string, { name: string; address: string | null }>
-    )
+    const office = await loadOffice(officeId)
+    if (!office) throw new Error(`Office ${officeId} not found after insert`)
+    const created = toAdminOffice(office, office.translations)
 
     await logAuditAction(event, 'create', 'office', officeId, {
-      after: sanitizeForAudit({ ...office, translations: translationsMap })
+      after: sanitizeForAudit(created)
     })
 
-    return {
-      ...office,
-      latitude: decimalToNumber(office.latitude),
-      longitude: decimalToNumber(office.longitude),
-      translations: translationsMap
-    }
+    return { ...created, isSiteContact: officeId === (await findHeadOfficeId()) }
   } catch (error) {
-    await connection.rollback()
     throw safeError('admin:offices', error)
-  } finally {
-    connection.release()
   }
 }

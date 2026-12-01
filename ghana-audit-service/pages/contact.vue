@@ -24,9 +24,11 @@
               of the channels below.
             </p>
 
+            <!-- The head office's details, managed at /admin/offices. Anything
+                 the office leaves empty is left out. -->
             <div class="space-y-6">
               <!-- Phone -->
-              <div class="flex items-start gap-4">
+              <div v-if="contact.phones.length" class="flex items-start gap-4">
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -49,7 +51,7 @@
               </div>
 
               <!-- Email -->
-              <div class="flex items-start gap-4">
+              <div v-if="contact.emails.length" class="flex items-start gap-4">
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -61,16 +63,21 @@
                 </div>
                 <div>
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white mb-1">Email</h3>
-                  <a
-                    :href="contact.emailHref"
-                    class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-white"
-                    >{{ contact.email }}</a
-                  >
+                  <p v-for="email in contact.emails" :key="email.href">
+                    <a
+                      :href="email.href"
+                      class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-white break-all"
+                      >{{ email.display }}</a
+                    >
+                  </p>
                 </div>
               </div>
 
               <!-- Physical Address -->
-              <div class="flex items-start gap-4">
+              <div
+                v-if="contact.addressLines.length || contact.digitalAddress"
+                class="flex items-start gap-4"
+              >
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -84,19 +91,19 @@
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white mb-1">
                     Physical Address
                   </h3>
-                  <p class="text-gray-600 dark:text-gray-400">
-                    <template v-for="(line, i) in contact.addressLines" :key="line">
+                  <p v-if="contact.addressLines.length" class="text-gray-600 dark:text-gray-400">
+                    <template v-for="(line, i) in contact.addressLines" :key="i">
                       {{ line }}<br v-if="i < contact.addressLines.length - 1" />
                     </template>
                   </p>
-                  <p class="text-gray-500 dark:text-gray-400 text-sm">
+                  <p v-if="contact.digitalAddress" class="text-gray-500 dark:text-gray-400 text-sm">
                     Digital Address: {{ contact.digitalAddress }}
                   </p>
                 </div>
               </div>
 
               <!-- Postal Address -->
-              <div class="flex items-start gap-4">
+              <div v-if="contact.postalLines.length" class="flex items-start gap-4">
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -111,7 +118,7 @@
                     Postal Address
                   </h3>
                   <p class="text-gray-600 dark:text-gray-400">
-                    <template v-for="(line, i) in contact.postalLines" :key="line">
+                    <template v-for="(line, i) in contact.postalLines" :key="i">
                       {{ line }}<br v-if="i < contact.postalLines.length - 1" />
                     </template>
                   </p>
@@ -119,7 +126,10 @@
               </div>
 
               <!-- Working Hours -->
-              <div class="flex items-start gap-4">
+              <div
+                v-if="contact.workingHours.length || contact.workingHoursNote"
+                class="flex items-start gap-4"
+              >
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -133,9 +143,16 @@
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white mb-1">
                     Working Hours
                   </h3>
-                  <p class="text-gray-600 dark:text-gray-400">{{ contact.workingHours }}</p>
-                  <p class="text-gray-500 dark:text-gray-400 text-sm">
-                    Closed on weekends and public holidays
+                  <p v-if="contact.workingHours.length" class="text-gray-600 dark:text-gray-400">
+                    <template v-for="(line, i) in contact.workingHours" :key="i">
+                      {{ line }}<br v-if="i < contact.workingHours.length - 1" />
+                    </template>
+                  </p>
+                  <p
+                    v-if="contact.workingHoursNote"
+                    class="text-gray-500 dark:text-gray-400 text-sm"
+                  >
+                    {{ contact.workingHoursNote }}
                   </p>
                 </div>
               </div>
@@ -377,40 +394,7 @@
                       <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-3">
                         {{ group.regionalOffice.name }}
                       </h4>
-                      <div
-                        class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-gray-400"
-                      >
-                        <p class="flex items-start gap-2">
-                          <Icon
-                            name="heroicons:map-pin"
-                            class="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{{ group.regionalOffice.address }}</span>
-                        </p>
-                        <div class="space-y-2">
-                          <p v-if="group.regionalOffice.phone" class="flex items-center gap-2">
-                            <Icon
-                              name="heroicons:phone"
-                              class="w-4 h-4 text-gray-400 flex-shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{{ group.regionalOffice.phone }}</span>
-                          </p>
-                          <p v-if="group.regionalOffice.email" class="flex items-center gap-2">
-                            <Icon
-                              name="heroicons:envelope"
-                              class="w-4 h-4 text-gray-400 flex-shrink-0"
-                              aria-hidden="true"
-                            />
-                            <a
-                              :href="`mailto:${group.regionalOffice.email}`"
-                              class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-primary"
-                              >{{ group.regionalOffice.email }}</a
-                            >
-                          </p>
-                        </div>
-                      </div>
+                      <ContactOfficeDetails :office="group.regionalOffice" />
                     </div>
                   </div>
                 </div>
@@ -437,36 +421,7 @@
                   <h5 class="font-medium text-gray-900 dark:text-white text-sm mb-2">
                     {{ office.name }}
                   </h5>
-                  <div class="space-y-1.5 text-xs text-gray-600 dark:text-gray-400">
-                    <p class="flex items-start gap-1.5">
-                      <Icon
-                        name="heroicons:map-pin"
-                        class="w-3.5 h-3.5 text-gray-400 mt-0.5 flex-shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{{ office.address }}</span>
-                    </p>
-                    <p v-if="office.phone" class="flex items-center gap-1.5">
-                      <Icon
-                        name="heroicons:phone"
-                        class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{{ office.phone }}</span>
-                    </p>
-                    <p v-if="office.email" class="flex items-center gap-1.5">
-                      <Icon
-                        name="heroicons:envelope"
-                        class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"
-                        aria-hidden="true"
-                      />
-                      <a
-                        :href="`mailto:${office.email}`"
-                        class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-primary"
-                        >{{ office.email }}</a
-                      >
-                    </p>
-                  </div>
+                  <ContactOfficeDetails :office="office" compact />
                 </div>
               </div>
             </div>

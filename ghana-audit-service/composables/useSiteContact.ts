@@ -1,16 +1,25 @@
 /**
  * Single source of truth for the organisation's public contact details and
  * social-media links. The footer, the contact page and the Media Centre all
- * read from here so they can never disagree with each other again.
+ * read from here so they can never disagree with each other.
+ *
+ * The contact details are the **head office** managed at /admin/offices: its
+ * phone numbers, email addresses, physical / postal / digital address and
+ * working hours (GET /api/site-contact; Akan text where it has been entered).
+ * Whatever the office leaves empty is simply not shown. Only when there is no
+ * head office to read — none of that type, or the request failed — does the
+ * site show the built-in details it used to hard-code, so the contact block is
+ * never empty. Public pages are page-cached, so an edit shows up after about
+ * one cache lifetime (an hour on /contact).
  *
  * Social links come from runtime config (`NUXT_PUBLIC_SOCIAL_*_URL`) and are
  * only rendered when a URL is configured — no more `href="#"` placeholders.
  */
-
-export interface ContactPhone {
-  display: string
-  href: string
-}
+import {
+  defaultSiteContact,
+  type SiteContact,
+  type SiteContactResponse
+} from '~/utils/officeContact'
 
 export interface SocialLink {
   name: string
@@ -18,29 +27,26 @@ export interface SocialLink {
   url: string
 }
 
-// TODO(content): confirm with the Audit Service which HQ address is current.
-// The codebase previously showed two different addresses (contact page vs footer).
-const HEADQUARTERS_ADDRESS = ['No. 12 Starlets 91 Road', 'Opposite African Union', 'Accra, Ghana']
-const POSTAL_ADDRESS = ['P.O. Box MB 96', 'Accra, Ghana']
-const DIGITAL_ADDRESS = 'GA-110-8787'
-const PHONES: ContactPhone[] = [
-  { display: '+233 (302) 664929', href: 'tel:+233302664929' },
-  { display: '+233 (302) 664928', href: 'tel:+233302664928' }
-]
-const WORKING_HOURS = 'Monday - Friday: 8:00 AM - 5:00 PM'
-
 export function useSiteContact() {
   const config = useRuntimeConfig().public
+  const { locale } = useI18n()
 
-  const contact = {
-    email: config.contactEmail as string,
-    emailHref: `mailto:${config.contactEmail}`,
-    phones: PHONES,
-    addressLines: HEADQUARTERS_ADDRESS,
-    postalLines: POSTAL_ADDRESS,
-    digitalAddress: DIGITAL_ADDRESS,
-    workingHours: WORKING_HOURS
-  }
+  // One request per render however many components ask (the footer is on
+  // every page): same key, and a second caller waits for the first.
+  const { data } = useFetch<SiteContactResponse>('/api/site-contact', {
+    key: 'site-contact',
+    query: computed(() => (locale.value === 'ak' ? { locale: 'ak' } : {})),
+    default: () => ({ contact: null }),
+    dedupe: 'defer'
+  })
+
+  const contact = computed<SiteContact>(() => {
+    if (data.value?.contact) return data.value.contact
+    const fallback = defaultSiteContact()
+    // The built-in email follows NUXT_PUBLIC_CONTACT_EMAIL, as it always has.
+    const email = config.contactEmail as string
+    return email ? { ...fallback, emails: [{ display: email, href: `mailto:${email}` }] } : fallback
+  })
 
   const socialLinks = computed<SocialLink[]>(() =>
     [

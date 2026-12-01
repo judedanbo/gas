@@ -4,6 +4,7 @@ import {
   varchar,
   datetime,
   text,
+  json,
   decimal,
   mysqlEnum,
   index,
@@ -29,7 +30,11 @@ export const officeTypes = mysqlTable('office_types', {
 })
 
 /**
- * Offices table - All office locations across Ghana
+ * Offices table - All office locations across Ghana, managed at /admin/offices.
+ *
+ * The first office of type "head-office" (display order, then id) supplies the
+ * "Get In Touch" section of /contact and the footer's contact block — see
+ * server/utils/offices.ts and utils/officeContact.ts.
  */
 export const offices = mysqlTable(
   'offices',
@@ -43,8 +48,18 @@ export const offices = mysqlTable(
       onDelete: 'set null'
     }),
     region: varchar('region', { length: 100 }).notNull(),
+    // Every phone number and email address of the office, in display order.
+    // NULL means "never entered in this form": readers then fall back to the
+    // single-value columns below (officePhones() / officeEmails()).
+    phones: json('phones').$type<string[]>(),
+    emails: json('emails').$type<string[]>(),
+    // The first entry of the lists above. Written on every save so anything
+    // still reading one phone/email per office keeps working; read `phones`
+    // and `emails` instead.
     phone: varchar('phone', { length: 50 }),
     email: varchar('email', { length: 255 }),
+    // GhanaPost GPS address, e.g. GA-110-8787.
+    digitalAddress: varchar('digital_address', { length: 50 }),
     latitude: decimal('latitude', { precision: 10, scale: 8 }),
     longitude: decimal('longitude', { precision: 11, scale: 8 }),
     displayOrder: int('display_order').notNull().default(0),
@@ -65,7 +80,9 @@ export const offices = mysqlTable(
 )
 
 /**
- * Office translations table
+ * Office translations table. English is required; anything Akan leaves empty
+ * shows the English. `address` is the physical address; it, the postal
+ * address and the working hours are multi-line text, one entry per line.
  */
 export const officeTranslations = mysqlTable(
   'office_translations',
@@ -76,7 +93,11 @@ export const officeTranslations = mysqlTable(
       .references(() => offices.id, { onDelete: 'cascade' }),
     locale: mysqlEnum('locale', ['en', 'ak']).notNull(),
     name: varchar('name', { length: 255 }).notNull(),
-    address: text('address').notNull()
+    address: text('address').notNull(),
+    postalAddress: text('postal_address'),
+    workingHours: text('working_hours'),
+    // Shown under the hours in smaller text ("Closed on weekends …").
+    workingHoursNote: varchar('working_hours_note', { length: 255 })
   },
   (table) => [
     uniqueIndex('idx_office_locale').on(table.officeId, table.locale),
