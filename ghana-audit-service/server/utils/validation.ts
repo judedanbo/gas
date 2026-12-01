@@ -23,6 +23,11 @@ import {
   AUDITED_ENTITY_NAME_MAX_LENGTH
 } from '../../utils/departmentAuditedEntities'
 import { DEPARTMENT_FUNCTION_MAX_LENGTH } from '../../utils/departmentFunctions'
+import {
+  SEASONAL_GREETING_MAX_LENGTH,
+  SEASONAL_THEME_KEYS,
+  SNOW_PAGES
+} from '../../utils/seasonalTheme'
 
 /**
  * Collect all Zod issues into dot-path keyed errors, preserving nested paths.
@@ -522,6 +527,21 @@ const popupDateSchema = z.preprocess(
     .nullable()
 )
 
+/** An optional link: a path on this site ("/reports") or a full http(s) URL; empty means none. */
+const optionalLinkSchema = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
+  z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (val) => isSafeUrl(val, { allowHttp: true }),
+      'Must be a path on this site (e.g. /reports) or a full http(s) URL'
+    )
+    .optional()
+    .nullable()
+)
+
 export const popupSchema = z
   .object({
     title: z.string().trim().min(1).max(255),
@@ -538,19 +558,7 @@ export const popupSchema = z
         'Must be an uploaded image or an https URL'
       ),
     altText: z.string().trim().max(500).optional().nullable(),
-    linkUrl: z.preprocess(
-      (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
-      z
-        .string()
-        .trim()
-        .max(500)
-        .refine(
-          (val) => isSafeUrl(val, { allowHttp: true }),
-          'Must be a path on this site (e.g. /reports) or a full http(s) URL'
-        )
-        .optional()
-        .nullable()
-    ),
+    linkUrl: optionalLinkSchema,
     openInNewTab: z.boolean().default(false),
     startsAt: popupDateSchema,
     endsAt: popupDateSchema,
@@ -566,6 +574,49 @@ export const popupSchema = z
   .refine(
     (val) => !val.startsAt || !val.endsAt || Date.parse(val.endsAt) > Date.parse(val.startsAt),
     { path: ['endsAt'], message: 'End must be after the start' }
+  )
+
+// Seasonal theme (/admin/seasonal-theme)
+const seasonalGreetingSchema = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
+  z
+    .string()
+    .trim()
+    .max(SEASONAL_GREETING_MAX_LENGTH, `Use at most ${SEASONAL_GREETING_MAX_LENGTH} characters`)
+    .optional()
+    .nullable()
+)
+
+export const seasonalThemeSchema = z
+  .object({
+    isEnabled: z.boolean(),
+    theme: z.enum(SEASONAL_THEME_KEYS),
+    startsAt: popupDateSchema,
+    endsAt: popupDateSchema,
+    effects: z.object({
+      snow: z.object({ enabled: z.boolean(), pages: z.enum(SNOW_PAGES) }),
+      lights: z.object({ enabled: z.boolean() }),
+      greeting: z.object({ enabled: z.boolean() })
+    }),
+    greetingEn: seasonalGreetingSchema,
+    greetingAk: seasonalGreetingSchema,
+    greetingLinkUrl: optionalLinkSchema
+  })
+  .refine(
+    (val) => !val.startsAt || !val.endsAt || Date.parse(val.endsAt) > Date.parse(val.startsAt),
+    { path: ['endsAt'], message: 'End must be after the start' }
+  )
+  .refine((val) => !val.effects.greeting.enabled || Boolean(val.greetingEn), {
+    path: ['greetingEn'],
+    message: 'Enter the greeting, or switch the greeting off'
+  })
+  .refine(
+    (val) =>
+      !val.isEnabled ||
+      val.effects.snow.enabled ||
+      val.effects.lights.enabled ||
+      val.effects.greeting.enabled,
+    { path: ['effects'], message: 'Choose at least one effect, or switch the theme off' }
   )
 
 // Audit Service apps and websites (/admin/apps). Shape and limits live in
@@ -1139,6 +1190,7 @@ export type ManagementTeamInput = z.infer<typeof managementTeamSchema>
 export type BoardMemberInput = z.infer<typeof boardMemberSchema>
 export type SiteStatUpdateInput = z.infer<typeof siteStatUpdateSchema>
 export type PopupInput = z.infer<typeof popupSchema>
+export type SeasonalThemeInput = z.infer<typeof seasonalThemeSchema>
 export type ServiceAppInput = z.infer<typeof serviceAppSchema>
 export type TheServicePageInput = z.infer<typeof theServicePageSchema>
 export type AuditorGeneralMessageInput = z.infer<typeof auditorGeneralMessageSchema>
