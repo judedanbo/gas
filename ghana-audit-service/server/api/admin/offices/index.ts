@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { eq, and, isNull, sql, asc } from 'drizzle-orm'
+import { eq, and, or, isNull, sql, asc, like, inArray } from 'drizzle-orm'
 import { getDatabase, schema } from '../../../database'
 import {
   requirePermission,
@@ -43,6 +43,44 @@ async function handleList(event: H3Event) {
 
   if (query.parentId && typeof query.parentId === 'string') {
     conditions.push(eq(schema.offices.parentId, Number(query.parentId)))
+  }
+
+  // Search by English name or address, region, slug, phone or email. It is
+  // part of the WHERE clause, so the count below follows the same filter.
+  const search = typeof query.search === 'string' ? query.search.trim() : ''
+  if (search) {
+    // Escape LIKE wildcards (\, %, _) so they match literally
+    const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`
+    const matches = [
+      // A subquery rather than a join: one row per office, nothing to group.
+      inArray(
+        schema.offices.id,
+        db
+          .select({ officeId: schema.officeTranslations.officeId })
+          .from(schema.officeTranslations)
+          .where(
+            and(
+              eq(schema.officeTranslations.locale, 'en'),
+              or(
+                like(schema.officeTranslations.name, pattern),
+                like(schema.officeTranslations.address, pattern)
+              )
+            )
+          )
+      ),
+      like(schema.offices.region, pattern),
+      like(schema.offices.slug, pattern),
+      like(schema.offices.phone, pattern),
+      like(schema.offices.email, pattern)
+    ]
+    // Phone numbers are stored as they were typed ("0277 435 555" next to
+    // "0277435555"), so a search that reads as one is also compared digits to
+    // digits, whatever the spacing and punctuation on either side.
+    const digits = /^[\d\s+().-]+$/.test(search) ? search.replace(/\D/g, '') : ''
+    if (digits) {
+      matches.push(sql`REGEXP_REPLACE(${schema.offices.phone}, '[^0-9]', '') LIKE ${`%${digits}%`}`)
+    }
+    conditions.push(or(...matches))
   }
 
   const isDropdownMode = !!query.typeSlug || !!query.parentId
