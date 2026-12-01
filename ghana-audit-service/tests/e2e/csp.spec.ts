@@ -66,6 +66,8 @@ test.describe('Content Security Policy', () => {
       // Publications still hosted on the previous site are framed by the reader
       expect(directives['frame-src'], 'frame-src directive should be present').toBeTruthy()
       expect(directives['frame-src']).toContain('https://audit.gov.gh')
+      // Office maps on /contact and in the admin are OpenStreetMap's embed
+      expect(directives['frame-src']).toContain('https://www.openstreetmap.org')
       expect(directives['frame-src']).not.toContain('blob:')
     })
 

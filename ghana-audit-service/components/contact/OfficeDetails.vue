@@ -1,9 +1,11 @@
 <template>
   <!--
     An office's details in the "Our Offices Nationwide" list on /contact:
-    address lines (and a "View on map" link when the office has a location) on
-    the left, phone numbers and emails on the right (stacked in the compact
-    variant). Whatever the office has not been given is left out.
+    address lines on the left, phone numbers and emails on the right (stacked
+    in the compact variant). Whatever the office has not been given is left out.
+    An office with a location gets "Show map", which opens an embedded map
+    below its details (nothing is loaded from OpenStreetMap until then), and
+    "View on map" (Google Maps, new tab).
   -->
   <div
     :class="
@@ -26,7 +28,27 @@
             :class="compact ? 'w-3.5 h-3.5' : 'w-4 h-4'"
             aria-hidden="true"
           />
-          <span>
+          <span v-if="row.mapToggle" class="flex flex-wrap gap-x-3 gap-y-1">
+            <button
+              type="button"
+              class="font-medium text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-primary hover:underline"
+              :aria-expanded="mapOpen"
+              :aria-controls="mapId"
+              @click="mapOpen = !mapOpen"
+            >
+              {{ mapOpen ? hideMapLabel : showMapLabel
+              }}<span class="sr-only">, {{ office.name }}</span>
+            </button>
+            <a
+              :href="row.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-primary"
+              >{{ row.lines[0]
+              }}<span v-if="row.linkContext" class="sr-only">, {{ row.linkContext }}</span></a
+            >
+          </span>
+          <span v-else>
             <span v-if="row.label" class="sr-only">{{ row.label }}: </span>
             <a
               v-if="row.href"
@@ -45,6 +67,19 @@
         </p>
       </div>
     </template>
+    <div
+      v-if="office.coordinates"
+      :id="mapId"
+      :hidden="!mapOpen"
+      class="sm:col-span-2 mt-1 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700"
+    >
+      <UiLocationMap
+        v-if="mapOpen"
+        :point="office.coordinates"
+        :title="mapTitle"
+        :class="compact ? 'h-48' : 'h-64'"
+      />
+    </div>
   </div>
 </template>
 
@@ -57,6 +92,13 @@
   })
 
   const { t } = useI18n()
+
+  // The embedded map loads only once the visitor asks for it.
+  const mapOpen = ref(false)
+  const mapId = `office-map-${useId()}`
+  const showMapLabel = computed(() => t('contact.showMap'))
+  const hideMapLabel = computed(() => t('contact.hideMap'))
+  const mapTitle = computed(() => t('contact.mapTitle', { name: props.office.name }))
 
   interface Row {
     key: string
@@ -72,6 +114,8 @@
     external?: boolean
     /** Read out after the link text, so each office's link can be told apart. */
     linkContext?: string
+    /** The location row: "Show map" (embedded map) beside the "View on map" link. */
+    mapToggle?: boolean
   }
 
   const groups = computed<Row[][]>(() => {
@@ -100,7 +144,8 @@
         lines: [t('contact.viewOnMap')],
         href: mapLinkUrl(office.coordinates),
         external: true,
-        linkContext: `${office.name} ${t('contact.opensInNewTab')}`
+        linkContext: `${office.name} ${t('contact.opensInNewTab')}`,
+        mapToggle: true
       })
     }
     if (office.postalLines?.length) {

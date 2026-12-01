@@ -641,7 +641,14 @@ export default defineNuxtConfig({
         // audit.gov.gh: publications whose file still lives on the previous site are
         // framed by the reader (components/reports/PdfReader.vue) on browsers with a
         // desktop PDF viewer.
-        'frame-src': ["'self'", 'https://www.youtube.com', 'https://audit.gov.gh'],
+        // www.openstreetmap.org: office maps on /contact and in the admin office form
+        // (OSM_EMBED_ORIGIN in utils/officeLocation.ts, components/ui/LocationMap.vue).
+        'frame-src': [
+          "'self'",
+          'https://www.youtube.com',
+          'https://audit.gov.gh',
+          'https://www.openstreetmap.org'
+        ],
         'base-uri': ["'self'"],
         'object-src': ["'none'"]
       },

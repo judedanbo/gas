@@ -174,6 +174,10 @@
     "subtitle": "Bɔ yɛn amaneɛ wɔ Ghana Nsɛm Hwɛfo",
     "viewOnMap": "Hwɛ wɔ map so",
     "opensInNewTab": "(ɛbue wɔ tab foforɔ mu)",
+    "showMap": "Kyerɛ map no",
+    "hideMap": "Fa map no sie",
+    "mapTitle": "Map a ɛkyerɛ {name}",
+    "headOfficeMapTitle": "Map a ɛkyerɛ yɛn adwumayɛbea titire",
     "form": {
       "name": "Wo Din Nyinaa",
       "email": "Wo Email",
