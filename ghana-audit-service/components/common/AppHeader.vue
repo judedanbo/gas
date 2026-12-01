@@ -4,9 +4,9 @@
     :class="{ 'shadow-md': isScrolled }"
   >
     <!-- Top Bar -->
-    <div class="bg-primary text-white py-2 text-sm">
+    <div class="relative bg-primary text-white py-2 text-sm">
       <div class="container">
-        <div class="flex justify-between items-center">
+        <div class="flex justify-between items-center gap-3">
           <!-- Contact Info: the head office's first phone number and email
                (/admin/offices). The box stays when both are empty so the
                controls on the right keep their place. -->
@@ -31,6 +31,22 @@
             </a>
           </div>
 
+          <!-- Seasonal greeting + "Festive effects" button (admin: /admin/seasonal-theme).
+               Always rendered, empty until the theme loads in the browser, so nothing
+               else in the bar moves when they arrive. Below md it comes last, so the
+               controls keep their place at the left edge. -->
+          <div
+            class="order-last flex min-w-0 flex-1 items-center justify-end gap-2 md:order-none md:justify-center"
+          >
+            <SeasonalGreeting
+              v-if="seasonalGreeting"
+              class="min-w-0"
+              :text="seasonalGreeting.text"
+              :link-url="seasonalGreeting.linkUrl"
+            />
+            <SeasonalEffectsToggle v-if="hasDecorations" class="shrink-0" />
+          </div>
+
           <!-- Right: Accessibility + Language + Our Apps -->
           <div class="flex items-center gap-2 md:gap-3">
             <!-- Accessibility Controls (desktop; also available inside the mobile menu) -->
@@ -49,6 +65,9 @@
           </div>
         </div>
       </div>
+
+      <!-- Seasonal string lights along the bar's bottom edge -->
+      <SeasonalLights v-if="showLights" :animated="animateLights" />
     </div>
 
     <!-- Main Header -->
@@ -128,6 +147,13 @@
 <script setup lang="ts">
   const localePath = useLocalePath()
   const { primaryPhone, primaryEmail } = useSiteContact()
+  // Seasonal theme (admin: /admin/seasonal-theme) — filled in the browser after load.
+  const {
+    greeting: seasonalGreeting,
+    hasDecorations,
+    showLights,
+    animateLights
+  } = useSeasonalTheme()
   const isScrolled = ref(false)
   const isSearchPaletteOpen = useState('searchPalette', () => false)
   const isMobileMenuOpen = ref(false)

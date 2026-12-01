@@ -708,6 +708,11 @@
     "autoCloseHint": "This notice closes automatically after {seconds} seconds.",
     "opensInNewTab": "(opens in a new tab)"
   },
+  "seasonal": {
+    "effects": "Festive effects",
+    "turnOff": "Turn off festive effects",
+    "turnOn": "Turn on festive effects"
+  },
   "apps": {
     "navLabel": "Our Apps",
     "title": "Our Apps",

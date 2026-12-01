@@ -30,6 +30,13 @@ vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
 vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()))
 vi.stubGlobal('useRoute', () => ({ path: '/' }))
 vi.stubGlobal('useFocusTrap', vi.fn())
+// The header's seasonal theme: none live.
+vi.stubGlobal('useSeasonalTheme', () => ({
+  greeting: ref(null),
+  hasDecorations: ref(false),
+  showLights: ref(false),
+  animateLights: ref(false)
+}))
 
 const global = {
   mocks: { $t: (key: string) => key },
