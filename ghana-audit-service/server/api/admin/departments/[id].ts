@@ -5,6 +5,15 @@ import { requirePermission, isAdmin } from '../../../utils/adminHelpers'
 import { logAuditAction, createChangesObject, sanitizeForAudit } from '../../../utils/auditLogger'
 import { departmentSchema, validateBody, createValidationError } from '../../../utils/validation'
 import { safeError } from '../../../utils/errors'
+import {
+  loadAuditedEntities,
+  replaceAuditedEntities
+} from '../../../utils/departmentAuditedEntityStore'
+
+/** The names of a department's audited entities, as the audit log records them. */
+function auditedEntityNames<T>(entities: Array<{ translations: T }>): T[] {
+  return entities.map((entity) => entity.translations)
+}
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -81,7 +90,14 @@ async function handleGet(event: H3Event, id: number) {
     translations: funcTransByFunc[f.id] || {}
   }))
 
-  return { ...dept, translations: translationsMap, functions: functionsWithTrans }
+  const auditedEntities = (await loadAuditedEntities([id])).get(id) ?? []
+
+  return {
+    ...dept,
+    translations: translationsMap,
+    functions: functionsWithTrans,
+    auditedEntities
+  }
 }
 
 async function handleUpdate(event: H3Event, id: number) {
@@ -117,6 +133,10 @@ async function handleUpdate(event: H3Event, id: number) {
   )
 
   const input = validateBody(departmentSchema, body)
+
+  // Only read when the request replaces them, for the audit log.
+  const existingAuditedEntities =
+    input.auditedEntities !== undefined ? ((await loadAuditedEntities([id])).get(id) ?? []) : []
 
   if (input.slug !== existing.slug) {
     const [duplicate] = await db
@@ -177,6 +197,11 @@ async function handleUpdate(event: H3Event, id: number) {
       }
     }
 
+    // Left out of the request: keep the stored list (see departmentSchema).
+    if (input.auditedEntities !== undefined) {
+      await replaceAuditedEntities(connection, id, input.auditedEntities)
+    }
+
     await connection.commit()
 
     const [updated] = await db
@@ -198,8 +223,20 @@ async function handleUpdate(event: H3Event, id: number) {
       {} as Record<string, { name: string; description: string | null }>
     )
 
-    const before = sanitizeForAudit({ ...existing, translations: existingTransMap })
-    const after = sanitizeForAudit({ ...updated, translations: translationsMap })
+    const before = sanitizeForAudit({
+      ...existing,
+      translations: existingTransMap,
+      ...(input.auditedEntities !== undefined
+        ? { auditedEntities: auditedEntityNames(existingAuditedEntities) }
+        : {})
+    })
+    const after = sanitizeForAudit({
+      ...updated,
+      translations: translationsMap,
+      ...(input.auditedEntities !== undefined
+        ? { auditedEntities: auditedEntityNames(input.auditedEntities) }
+        : {})
+    })
     await logAuditAction(
       event,
       'update',

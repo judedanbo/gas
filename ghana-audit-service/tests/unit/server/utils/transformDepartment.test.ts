@@ -9,7 +9,8 @@ import {
 /**
  * The Departmental Profile page shows what /admin/departments stores, so the
  * public shape has to carry every field of that form: name, description,
- * functions (in the admin's order), head and display order.
+ * functions and entities audited (in the admin's order), head and display
+ * order.
  */
 function department(overrides: Partial<DepartmentWithData> = {}): DepartmentWithData {
   return {
@@ -20,6 +21,7 @@ function department(overrides: Partial<DepartmentWithData> = {}): DepartmentWith
       en: { name: 'Commercial Audit Department', description: '<p>Audits public boards.</p>' }
     },
     functions: [],
+    auditedEntities: [],
     ...overrides
   }
 }
@@ -46,6 +48,9 @@ describe('transformDepartment', () => {
               translations: { en: { description: 'Bank of Ghana audits' } }
             }
           ],
+          auditedEntities: [
+            { id: 21, displayOrder: 0, translations: { en: { name: 'Statutory Boards' } } }
+          ],
           head: { id: 7, translations: { en: { name: 'Ama Mensah', position: 'Director' } } }
         })
       )
@@ -56,6 +61,7 @@ describe('transformDepartment', () => {
       description: '<p>Audits public boards.</p>',
       head: { id: '7', name: 'Ama Mensah', position: 'Director' },
       functions: ['Bank of Ghana audits'],
+      auditedEntities: ['Statutory Boards'],
       order: 1
     })
   })
@@ -84,6 +90,72 @@ describe('transformDepartment', () => {
       })
     )
     expect(result.functions).toEqual(['Kept'])
+  })
+
+  it('lists entities audited in the order set in the admin, not the order stored', () => {
+    const result = transformDepartment(
+      department({
+        auditedEntities: [
+          { id: 3, displayOrder: 2, translations: { en: { name: 'State Enterprises' } } },
+          { id: 1, displayOrder: 0, translations: { en: { name: 'Statutory Boards' } } },
+          { id: 2, displayOrder: 1, translations: { en: { name: 'Public Corporations' } } }
+        ]
+      })
+    )
+    expect(result.auditedEntities).toEqual([
+      'Statutory Boards',
+      'Public Corporations',
+      'State Enterprises'
+    ])
+  })
+
+  it('leaves out an entity with no name', () => {
+    const result = transformDepartment(
+      department({
+        auditedEntities: [
+          { id: 1, displayOrder: 0, translations: {} },
+          { id: 2, displayOrder: 1, translations: { en: { name: '  ' } } },
+          { id: 3, displayOrder: 2, translations: { en: { name: ' Kept ' } } }
+        ]
+      })
+    )
+    expect(result.auditedEntities).toEqual(['Kept'])
+  })
+
+  it('names an entity in Akan where it was entered and in English otherwise', () => {
+    const result = transformDepartment(
+      department({
+        auditedEntities: [
+          {
+            id: 1,
+            displayOrder: 0,
+            translations: { en: { name: 'Ministries' }, ak: { name: 'Asoɛfie' } }
+          },
+          { id: 2, displayOrder: 1, translations: { en: { name: 'Agencies' } } },
+          {
+            id: 3,
+            displayOrder: 2,
+            translations: { en: { name: 'Departments' }, ak: { name: ' ' } }
+          }
+        ]
+      }),
+      'ak'
+    )
+    expect(result.auditedEntities).toEqual(['Asoɛfie', 'Agencies', 'Departments'])
+    // English visitors never see the Akan names.
+    expect(
+      transformDepartment(
+        department({
+          auditedEntities: [
+            {
+              id: 1,
+              displayOrder: 0,
+              translations: { en: { name: 'Ministries' }, ak: { name: 'Asoɛfie' } }
+            }
+          ]
+        })
+      ).auditedEntities
+    ).toEqual(['Ministries'])
   })
 
   it('uses Akan where it was entered and English for the rest', () => {

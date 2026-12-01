@@ -19,6 +19,11 @@ export interface DepartmentWithData {
     displayOrder: number
     translations: Record<string, { description: string }>
   }>
+  auditedEntities: Array<{
+    id: number
+    displayOrder: number
+    translations: Record<string, { name: string }>
+  }>
   head?: {
     id: number
     translations: Record<string, { name: string; position: string }>
@@ -51,6 +56,13 @@ export function transformDepartment(
     )
     .filter((description) => description.length > 0)
 
+  const auditedEntities = [...department.auditedEntities]
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id)
+    .map((entity) =>
+      (entity.translations[locale]?.name?.trim() || entity.translations.en?.name || '').trim()
+    )
+    .filter((name) => name.length > 0)
+
   const headEn = department.head?.translations.en
   const headLocalized = department.head?.translations[locale]
   const headName = headLocalized?.name || headEn?.name
@@ -69,6 +81,7 @@ export function transformDepartment(
           }
         : undefined,
     functions,
+    auditedEntities,
     order: department.displayOrder
   }
 }

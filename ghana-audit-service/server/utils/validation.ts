@@ -17,6 +17,11 @@ import { SITE_STAT_SOURCES } from '../../utils/siteStats'
 import { POPUP_IMAGE_SIZE_LABEL } from '~/utils/popupImage'
 import { isTenureYear, tenureRangeProblem } from '~/utils/auditorGeneralTenure'
 import { OFFICE_CONTACT_LIMITS, phoneProblem } from '../../utils/officeContact'
+import {
+  AUDITED_ENTITIES_MAX,
+  AUDITED_ENTITY_NAME_MAX_LENGTH
+} from '../../utils/departmentAuditedEntities'
+import { DEPARTMENT_FUNCTION_MAX_LENGTH } from '../../utils/departmentFunctions'
 
 /**
  * Collect all Zod issues into dot-path keyed errors, preserving nested paths.
@@ -314,12 +319,26 @@ export const departmentSchema = z.object({
       z.object({
         displayOrder: z.number().default(0),
         translations: translationsSchema({
-          description: z.string().min(1).max(500)
+          description: z.string().min(1).max(DEPARTMENT_FUNCTION_MAX_LENGTH)
         })
       })
     )
     .optional()
-    .default([])
+    .default([]),
+  // "Entities Audited" on the Departmental Profile page. Left out of a request
+  // (a form loaded before the field existed), the stored list is kept rather
+  // than cleared — the handlers only replace it when it is present.
+  auditedEntities: z
+    .array(
+      z.object({
+        displayOrder: z.number().int().min(0).default(0),
+        translations: translationsSchema({
+          name: z.string().trim().min(1).max(AUDITED_ENTITY_NAME_MAX_LENGTH)
+        })
+      })
+    )
+    .max(AUDITED_ENTITIES_MAX, `List at most ${AUDITED_ENTITIES_MAX} entities`)
+    .optional()
 })
 
 // Team Members

@@ -9,6 +9,7 @@ import {
 import { logAuditAction, sanitizeForAudit } from '../../../utils/auditLogger'
 import { departmentSchema, validateBody, createValidationError } from '../../../utils/validation'
 import { safeError } from '../../../utils/errors'
+import { replaceAuditedEntities } from '../../../utils/departmentAuditedEntityStore'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -170,6 +171,10 @@ async function handleCreate(event: H3Event) {
       }
     }
 
+    if (input.auditedEntities && input.auditedEntities.length > 0) {
+      await replaceAuditedEntities(connection, deptId, input.auditedEntities)
+    }
+
     await connection.commit()
 
     const [dept] = await db
@@ -192,7 +197,11 @@ async function handleCreate(event: H3Event) {
     )
 
     await logAuditAction(event, 'create', 'department', deptId, {
-      after: sanitizeForAudit({ ...dept, translations: translationsMap })
+      after: sanitizeForAudit({
+        ...dept,
+        translations: translationsMap,
+        auditedEntities: (input.auditedEntities ?? []).map((entity) => entity.translations)
+      })
     })
 
     return { ...dept, translations: translationsMap }

@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm'
 import mysql from 'mysql2/promise'
 import * as schema from '../schema/index'
 import { logError } from '../../utils/logger'
+import { auditedEntitiesForSlug } from './data/department-audited-entities'
 
 const force = process.argv.includes('--force')
 
@@ -25,6 +26,8 @@ const dbConfig = {
 
 // Key functions are English only here; Akan is entered at /admin/departments.
 // Migration 0015 adds the same lists to a database seeded before they existed.
+// The "Entities Audited" lists come from seeds/data/department-audited-entities.ts,
+// which migration 0022 copies into a database seeded before they existed.
 const departmentsData: Array<{
   slug: string
   displayOrder: number
@@ -180,6 +183,18 @@ async function seed() {
           functionId: fn.insertId,
           locale: 'en',
           description
+        })
+      }
+
+      for (const [index, name] of auditedEntitiesForSlug(dept.slug).entries()) {
+        const [entity] = await db.insert(schema.departmentAuditedEntities).values({
+          departmentId: deptId,
+          displayOrder: index
+        })
+        await db.insert(schema.departmentAuditedEntityTranslations).values({
+          entityId: entity.insertId,
+          locale: 'en',
+          name
         })
       }
 
