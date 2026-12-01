@@ -89,6 +89,10 @@ A server-side analytics subsystem captures per-request telemetry, rolls up route
 
 The serving Auditor-General (`/admin/auditor-general` — home page message, `/about/auditor-general`, and the current card on `/about/past-auditors-general`) and the list of past holders (`/admin/past-auditors-general`, tables `past_auditors_general` + `past_ag_translations`) are admin-managed. "Move to Past Auditors-General" hands the office over: it adds the past entry and switches the serving record off until the successor is entered. No holder is hard-coded anywhere in the app — keep it that way. Details in the inner CLAUDE.md, "Auditors-General, serving and past".
 
+### Offices and contact details
+
+Offices are admin-managed at `/admin/offices`; each can have several phone numbers and email addresses, a physical and a postal address, a digital address and working hours. The office of type **Head Office** is the organisation's public contact: its details are every phone number, email, address and working hours the public site shows — `/contact`, the footer, the header bar and mobile menu, the legal pages, the structured data, the error page (`/api/site-contact` → `useSiteContact()`); no page writes one out, and a unit test keeps it that way. The details the site used to hard-code were written into the head office by migration `0020` and remain only as the fallback for when no head office can be read. Details in the inner CLAUDE.md, "Offices and the public contact details".
+
 ### Audit Service apps (CitizensEye, Tracker, …)
 
 The Service's other apps and websites are admin-managed at `/admin/apps` (tables `service_apps` + `service_app_translations`). Each gets a landing page at a top-level address (`/citizenseye`, `/tracker`) via the catch-all `pages/[slug].vue`, and a card on the `/apps` hub, which the header, footer, mobile menu and home page link to. Adding a top-level page means reserving its name in `RESERVED_APP_SLUGS` (`utils/serviceApps.ts`). Details in the inner CLAUDE.md, "Audit Service apps".
@@ -100,6 +104,10 @@ The text of `/about/the-service` is admin-managed at `/admin/the-service` (table
 ### Site statistics
 
 Every figure in a stat display on the public site — the home page counters, "Who We Are" on `/about`, and the grids on `/about/the-service`, `/about/past-auditors-general`, `/about/departmental-profile` and `/about/management-team` — is admin-managed at `/admin/site-stats` (table `site_stats`). No page hard-codes a figure, and a unit test keeps it that way. A figure can be entered manually, pulled from the HR application, or set to follow another figure so a shared number (staff, districts, years of service) is changed once. The set of figures is fixed (`ghana-audit-service/utils/siteStats.ts`); adding one takes a migration. Details in the inner CLAUDE.md, "Site statistics".
+
+### Offices on the Contact page
+
+"Our Offices Nationwide" on `/contact` lists the regional and district offices by region. The Head Office is not repeated there (it is the page's "Get In Touch" section), and sectors, branches and units — organisational units the management-team admin uses — are not listed. Where each office type goes is one table in `ghana-audit-service/utils/officeDirectory.ts`; a new office type needs an entry there. Details in the inner CLAUDE.md, "Offices on the Contact page".
 
 ### Strategic Plan 2026-2030
 

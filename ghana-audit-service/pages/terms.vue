@@ -111,11 +111,7 @@
 
           <h2>11. Contact Information</h2>
           <p>If you have questions about these Terms of Use, please contact us:</p>
-          <ul>
-            <li>Email: <a href="mailto:info@audit.gov.gh">info@audit.gov.gh</a></li>
-            <li>Phone: +233 (302) 664928/9</li>
-            <li>Address: No. 12 Starlets 91 Road, Opposite African Union, Accra</li>
-          </ul>
+          <ContactSiteContactList />
         </div>
       </div>
     </section>

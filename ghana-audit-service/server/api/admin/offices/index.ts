@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { eq, and, isNull, sql, asc } from 'drizzle-orm'
+import { eq, and, or, isNull, sql, asc, like, inArray } from 'drizzle-orm'
 import { getDatabase, schema } from '../../../database'
 import {
   requirePermission,
@@ -8,8 +8,16 @@ import {
 } from '../../../utils/adminHelpers'
 import { logAuditAction, sanitizeForAudit } from '../../../utils/auditLogger'
 import { officeSchema, validateBody, createValidationError } from '../../../utils/validation'
-import { decimalToNumber } from '../../../utils/decimal'
 import { safeError } from '../../../utils/errors'
+import {
+  findHeadOfficeId,
+  groupOfficeTranslations,
+  invalidateHeadOfficeCache,
+  loadOffice,
+  officeContactValues,
+  toAdminOffice,
+  writeOfficeTranslations
+} from '../../../utils/offices'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -43,6 +51,58 @@ async function handleList(event: H3Event) {
 
   if (query.parentId && typeof query.parentId === 'string') {
     conditions.push(eq(schema.offices.parentId, Number(query.parentId)))
+  }
+
+  // Search by English name or address, region, slug, or any of the office's
+  // phone numbers and email addresses. It is part of the WHERE clause, so the
+  // count below follows the same filter.
+  const search = typeof query.search === 'string' ? query.search.trim() : ''
+  if (search) {
+    // Escape LIKE wildcards (\, %, _) so they match literally
+    const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`
+    // `phones` / `emails` are JSON lists; as text they read
+    // ["0302 664929", "0302 664928"]. JSON text compares byte for byte, so
+    // both sides are lower-cased to match the way the other columns do.
+    const listPattern = pattern.toLowerCase()
+    const matches = [
+      // A subquery rather than a join: one row per office, nothing to group.
+      inArray(
+        schema.offices.id,
+        db
+          .select({ officeId: schema.officeTranslations.officeId })
+          .from(schema.officeTranslations)
+          .where(
+            and(
+              eq(schema.officeTranslations.locale, 'en'),
+              or(
+                like(schema.officeTranslations.name, pattern),
+                like(schema.officeTranslations.address, pattern)
+              )
+            )
+          )
+      ),
+      like(schema.offices.region, pattern),
+      like(schema.offices.slug, pattern),
+      // The single columns hold the first entry of each list, and are all an
+      // office has until it is saved with the lists.
+      like(schema.offices.phone, pattern),
+      like(schema.offices.email, pattern),
+      sql`LOWER(CAST(${schema.offices.phones} AS CHAR)) LIKE ${listPattern}`,
+      sql`LOWER(CAST(${schema.offices.emails} AS CHAR)) LIKE ${listPattern}`
+    ]
+    // Phone numbers are stored as they were typed ("0277 435 555" next to
+    // "0277435555"), so a search that reads as one is also compared digits to
+    // digits, whatever the spacing and punctuation on either side. The list
+    // keeps its commas so the digits of two numbers never run together.
+    const digits = /^[\d\s+().-]+$/.test(search) ? search.replace(/\D/g, '') : ''
+    if (digits) {
+      const digitsPattern = `%${digits}%`
+      matches.push(
+        sql`REGEXP_REPLACE(${schema.offices.phone}, '[^0-9]', '') LIKE ${digitsPattern}`,
+        sql`REGEXP_REPLACE(CAST(${schema.offices.phones} AS CHAR), '[^0-9,]', '') LIKE ${digitsPattern}`
+      )
+    }
+    conditions.push(or(...matches))
   }
 
   const isDropdownMode = !!query.typeSlug || !!query.parentId
@@ -84,22 +144,15 @@ async function handleList(event: H3Event) {
   const typeMap = Object.fromEntries(types.map((t) => [t.id, t.name]))
   const typeSlugMap = Object.fromEntries(types.map((t) => [t.id, t.slug]))
 
-  const translationsByOffice = translations.reduce(
-    (acc, t) => {
-      if (!acc[t.officeId]) acc[t.officeId] = {}
-      acc[t.officeId][t.locale] = { name: t.name, address: t.address }
-      return acc
-    },
-    {} as Record<number, Record<string, { name: string; address: string | null }>>
-  )
+  const translationsByOffice = groupOfficeTranslations(translations)
+  // The office the public site takes its contact details from.
+  const headOfficeId = offices.length > 0 ? await findHeadOfficeId() : null
 
   const data = offices.map((o) => ({
-    ...o,
-    latitude: decimalToNumber(o.latitude),
-    longitude: decimalToNumber(o.longitude),
+    ...toAdminOffice(o, translationsByOffice.get(o.id) ?? {}),
     typeName: typeMap[o.typeId] || '',
     typeSlug: typeSlugMap[o.typeId] || '',
-    translations: translationsByOffice[o.id] || {}
+    isSiteContact: o.id === headOfficeId
   }))
 
   return {
@@ -125,73 +178,34 @@ async function handleCreate(event: H3Event) {
 
   if (existing) throw createValidationError({ slug: 'Slug already exists' })
 
-  const pool = (await import('../../../database')).getPool()
-  const connection = await pool.getConnection()
-
   try {
-    await connection.beginTransaction()
+    const officeId = await db.transaction(async (tx) => {
+      const [result] = await tx.insert(schema.offices).values({
+        slug: input.slug,
+        typeId: input.typeId,
+        parentId: input.parentId || null,
+        region: input.region,
+        ...officeContactValues(input),
+        // An emptied number field arrives as 0, which is "no coordinate".
+        latitude: input.latitude ? String(input.latitude) : null,
+        longitude: input.longitude ? String(input.longitude) : null,
+        displayOrder: input.displayOrder
+      })
+      await writeOfficeTranslations(tx, result.insertId, input.translations)
+      return result.insertId
+    })
+    invalidateHeadOfficeCache()
 
-    const [result] = await connection.execute(
-      `INSERT INTO offices (slug, type_id, parent_id, region, phone, email, latitude, longitude, display_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.slug,
-        input.typeId,
-        input.parentId || null,
-        input.region,
-        input.phone || null,
-        input.email || null,
-        input.latitude || null,
-        input.longitude || null,
-        input.displayOrder
-      ]
-    )
-
-    const officeId = (result as { insertId: number }).insertId
-
-    for (const [locale, trans] of Object.entries(input.translations)) {
-      if (trans) {
-        await connection.execute(
-          `INSERT INTO office_translations (office_id, locale, name, address) VALUES (?, ?, ?, ?)`,
-          [officeId, locale, trans.name, trans.address || null]
-        )
-      }
-    }
-
-    await connection.commit()
-
-    const [office] = await db
-      .select()
-      .from(schema.offices)
-      .where(eq(schema.offices.id, officeId))
-      .limit(1)
-
-    const translations = await db
-      .select()
-      .from(schema.officeTranslations)
-      .where(eq(schema.officeTranslations.officeId, officeId))
-
-    const translationsMap = translations.reduce(
-      (acc, t) => {
-        acc[t.locale] = { name: t.name, address: t.address }
-        return acc
-      },
-      {} as Record<string, { name: string; address: string | null }>
-    )
+    const office = await loadOffice(officeId)
+    if (!office) throw new Error(`Office ${officeId} not found after insert`)
+    const created = toAdminOffice(office, office.translations)
 
     await logAuditAction(event, 'create', 'office', officeId, {
-      after: sanitizeForAudit({ ...office, translations: translationsMap })
+      after: sanitizeForAudit(created)
     })
 
-    return {
-      ...office,
-      latitude: decimalToNumber(office.latitude),
-      longitude: decimalToNumber(office.longitude),
-      translations: translationsMap
-    }
+    return { ...created, isSiteContact: officeId === (await findHeadOfficeId()) }
   } catch (error) {
-    await connection.rollback()
     throw safeError('admin:offices', error)
-  } finally {
-    connection.release()
   }
 }

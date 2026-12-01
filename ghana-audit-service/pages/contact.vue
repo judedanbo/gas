@@ -24,9 +24,11 @@
               of the channels below.
             </p>
 
+            <!-- The head office's details, managed at /admin/offices. Anything
+                 the office leaves empty is left out. -->
             <div class="space-y-6">
               <!-- Phone -->
-              <div class="flex items-start gap-4">
+              <div v-if="contact.phones.length" class="flex items-start gap-4">
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -49,7 +51,7 @@
               </div>
 
               <!-- Email -->
-              <div class="flex items-start gap-4">
+              <div v-if="contact.emails.length" class="flex items-start gap-4">
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -61,16 +63,21 @@
                 </div>
                 <div>
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white mb-1">Email</h3>
-                  <a
-                    :href="contact.emailHref"
-                    class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-white"
-                    >{{ contact.email }}</a
-                  >
+                  <p v-for="email in contact.emails" :key="email.href">
+                    <a
+                      :href="email.href"
+                      class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-white break-all"
+                      >{{ email.display }}</a
+                    >
+                  </p>
                 </div>
               </div>
 
               <!-- Physical Address -->
-              <div class="flex items-start gap-4">
+              <div
+                v-if="contact.addressLines.length || contact.digitalAddress"
+                class="flex items-start gap-4"
+              >
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -84,19 +91,19 @@
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white mb-1">
                     Physical Address
                   </h3>
-                  <p class="text-gray-600 dark:text-gray-400">
-                    <template v-for="(line, i) in contact.addressLines" :key="line">
+                  <p v-if="contact.addressLines.length" class="text-gray-600 dark:text-gray-400">
+                    <template v-for="(line, i) in contact.addressLines" :key="i">
                       {{ line }}<br v-if="i < contact.addressLines.length - 1" />
                     </template>
                   </p>
-                  <p class="text-gray-500 dark:text-gray-400 text-sm">
+                  <p v-if="contact.digitalAddress" class="text-gray-500 dark:text-gray-400 text-sm">
                     Digital Address: {{ contact.digitalAddress }}
                   </p>
                 </div>
               </div>
 
               <!-- Postal Address -->
-              <div class="flex items-start gap-4">
+              <div v-if="contact.postalLines.length" class="flex items-start gap-4">
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -111,7 +118,7 @@
                     Postal Address
                   </h3>
                   <p class="text-gray-600 dark:text-gray-400">
-                    <template v-for="(line, i) in contact.postalLines" :key="line">
+                    <template v-for="(line, i) in contact.postalLines" :key="i">
                       {{ line }}<br v-if="i < contact.postalLines.length - 1" />
                     </template>
                   </p>
@@ -119,7 +126,10 @@
               </div>
 
               <!-- Working Hours -->
-              <div class="flex items-start gap-4">
+              <div
+                v-if="contact.workingHours.length || contact.workingHoursNote"
+                class="flex items-start gap-4"
+              >
                 <div
                   class="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0"
                 >
@@ -133,9 +143,16 @@
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white mb-1">
                     Working Hours
                   </h3>
-                  <p class="text-gray-600 dark:text-gray-400">{{ contact.workingHours }}</p>
-                  <p class="text-gray-500 dark:text-gray-400 text-sm">
-                    Closed on weekends and public holidays
+                  <p v-if="contact.workingHours.length" class="text-gray-600 dark:text-gray-400">
+                    <template v-for="(line, i) in contact.workingHours" :key="i">
+                      {{ line }}<br v-if="i < contact.workingHours.length - 1" />
+                    </template>
+                  </p>
+                  <p
+                    v-if="contact.workingHoursNote"
+                    class="text-gray-500 dark:text-gray-400 text-sm"
+                  >
+                    {{ contact.workingHoursNote }}
                   </p>
                 </div>
               </div>
@@ -335,12 +352,8 @@
                       {{ group.region }} Region
                     </h3>
                     <p class="text-sm text-gray-500 dark:text-gray-400">
-                      {{ group.districtOffices.length + (group.regionalOffice ? 1 : 0) }}
-                      {{
-                        group.districtOffices.length + (group.regionalOffice ? 1 : 0) === 1
-                          ? 'office'
-                          : 'offices'
-                      }}
+                      {{ group.officeCount }}
+                      {{ group.officeCount === 1 ? 'office' : 'offices' }}
                     </p>
                   </div>
                 </div>
@@ -361,8 +374,10 @@
               </button>
 
               <!-- Regional Office (always visible as the prominent card) -->
-              <div v-if="group.regionalOffice" class="px-5 pb-5">
+              <div v-if="group.regionalOffices.length > 0" class="px-5 pb-5 space-y-4">
                 <div
+                  v-for="regionalOffice in group.regionalOffices"
+                  :key="regionalOffice.id"
                   class="bg-white dark:bg-gray-900 rounded-lg border-2 border-primary/30 dark:border-primary/40 p-5 shadow-sm"
                 >
                   <div class="flex items-start justify-between gap-4">
@@ -375,42 +390,9 @@
                         </span>
                       </div>
                       <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-3">
-                        {{ group.regionalOffice.name }}
+                        {{ regionalOffice.name }}
                       </h4>
-                      <div
-                        class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-gray-400"
-                      >
-                        <p class="flex items-start gap-2">
-                          <Icon
-                            name="heroicons:map-pin"
-                            class="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{{ group.regionalOffice.address }}</span>
-                        </p>
-                        <div class="space-y-2">
-                          <p v-if="group.regionalOffice.phone" class="flex items-center gap-2">
-                            <Icon
-                              name="heroicons:phone"
-                              class="w-4 h-4 text-gray-400 flex-shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{{ group.regionalOffice.phone }}</span>
-                          </p>
-                          <p v-if="group.regionalOffice.email" class="flex items-center gap-2">
-                            <Icon
-                              name="heroicons:envelope"
-                              class="w-4 h-4 text-gray-400 flex-shrink-0"
-                              aria-hidden="true"
-                            />
-                            <a
-                              :href="`mailto:${group.regionalOffice.email}`"
-                              class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-primary"
-                              >{{ group.regionalOffice.email }}</a
-                            >
-                          </p>
-                        </div>
-                      </div>
+                      <ContactOfficeDetails :office="regionalOffice" />
                     </div>
                   </div>
                 </div>
@@ -437,36 +419,7 @@
                   <h5 class="font-medium text-gray-900 dark:text-white text-sm mb-2">
                     {{ office.name }}
                   </h5>
-                  <div class="space-y-1.5 text-xs text-gray-600 dark:text-gray-400">
-                    <p class="flex items-start gap-1.5">
-                      <Icon
-                        name="heroicons:map-pin"
-                        class="w-3.5 h-3.5 text-gray-400 mt-0.5 flex-shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{{ office.address }}</span>
-                    </p>
-                    <p v-if="office.phone" class="flex items-center gap-1.5">
-                      <Icon
-                        name="heroicons:phone"
-                        class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{{ office.phone }}</span>
-                    </p>
-                    <p v-if="office.email" class="flex items-center gap-1.5">
-                      <Icon
-                        name="heroicons:envelope"
-                        class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"
-                        aria-hidden="true"
-                      />
-                      <a
-                        :href="`mailto:${office.email}`"
-                        class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-primary"
-                        >{{ office.email }}</a
-                      >
-                    </p>
-                  </div>
+                  <ContactOfficeDetails :office="office" compact />
                 </div>
               </div>
             </div>
@@ -528,6 +481,8 @@
 
 <script setup lang="ts">
   import type { Office, ContactFormData } from '~/types'
+  import { contactFaqs } from '~/utils/contactFaqs'
+  import { groupOfficesByRegion } from '~/utils/officeDirectory'
 
   // SEO
   useSeoMeta({
@@ -577,37 +532,9 @@
   const { data: offices } = await useFetch<Office[]>('/api/offices')
   const expandedRegions = ref<Set<string>>(new Set())
 
-  interface RegionGroup {
-    region: string
-    regionalOffice: Office | undefined
-    districtOffices: Office[]
-  }
-
-  const groupedOffices = computed<RegionGroup[]>(() => {
-    if (!offices.value) return []
-
-    const map = new Map<string, { regional: Office | undefined; districts: Office[] }>()
-
-    for (const office of offices.value) {
-      if (!map.has(office.region)) {
-        map.set(office.region, { regional: undefined, districts: [] })
-      }
-      const group = map.get(office.region)!
-      if (office.type === 'Regional Office') {
-        group.regional = office
-      } else {
-        group.districts.push(office)
-      }
-    }
-
-    return Array.from(map.entries())
-      .map(([region, { regional, districts }]) => ({
-        region,
-        regionalOffice: regional,
-        districtOffices: districts
-      }))
-      .sort((a, b) => a.region.localeCompare(b.region))
-  })
+  // Regional and district offices only: the Head Office is the "Get In Touch"
+  // section above, and sectors, branches and units are not places to visit.
+  const groupedOffices = computed(() => groupOfficesByRegion(offices.value))
 
   function toggleRegion(region: string) {
     if (expandedRegions.value.has(region)) {
@@ -621,45 +548,9 @@
     return expandedRegions.value.has(region)
   }
 
-  // FAQ data
-  const faqs = [
-    {
-      icon: '?',
-      question: 'What does the Ghana Audit Service do?',
-      answer:
-        'The Ghana Audit Service is the Supreme Audit Institution of Ghana, responsible for auditing the public accounts of Ghana and all public offices including the courts, central and local government administrations, universities and public institutions of like nature, any public corporation or other body or organization established by an Act of Parliament.'
-    },
-    {
-      icon: '?',
-      question: 'How can I report financial irregularities or fraud?',
-      answer:
-        'You can report financial irregularities or suspected fraud by contacting us through this page, emailing info@audit.gov.gh, or visiting any of our regional offices. We treat all reports confidentially and investigate thoroughly.'
-    },
-    {
-      icon: '?',
-      question: 'Where can I find audit reports?',
-      answer:
-        'All published audit reports are available on our Reports page. You can browse by category, year, or search for specific reports. Reports include financial audits, performance audits, compliance audits, and special investigations.'
-    },
-    {
-      icon: '?',
-      question: 'How can I apply for a job at the Ghana Audit Service?',
-      answer:
-        'Current job vacancies are posted on our Careers page. You can view job requirements and application deadlines there. We also post procurement opportunities for those interested in providing services to the GAS.'
-    },
-    {
-      icon: '?',
-      question: 'How can I participate in GAS procurement processes?',
-      answer:
-        'Active tenders and procurement opportunities are listed on our Tenders page. Each listing includes submission deadlines, requirements, and tender documents that you can download to prepare your bid.'
-    },
-    {
-      icon: '?',
-      question: 'What are the working hours of the Ghana Audit Service?',
-      answer:
-        'Our offices are open Monday through Friday from 8:00 AM to 5:00 PM. We are closed on weekends and public holidays. For urgent matters outside working hours, please send an email and we will respond on the next business day.'
-    }
-  ]
+  // FAQ data. The email address and the working hours in the answers are the
+  // head office's too (utils/contactFaqs.ts).
+  const faqs = computed(() => contactFaqs(contact.value))
 
   // Form validation
   function validateForm(): boolean {

@@ -144,18 +144,23 @@
           <div>
             <h4 class="footer-heading">{{ $t('footer.contactUs') }}</h4>
             <div class="space-y-4">
-              <div class="flex gap-3">
+              <div
+                v-if="contact.addressLines.length || contact.postalLines.length"
+                class="flex gap-3"
+              >
                 <Icon
                   name="heroicons:map-pin"
                   class="w-5 h-5 flex-shrink-0 text-primary dark:text-accent"
                   aria-hidden="true"
                 />
                 <div class="flex flex-col gap-1 text-sm text-gray-600 dark:text-gray-400">
-                  <p v-for="line in contact.addressLines" :key="line" class="m-0">{{ line }}</p>
-                  <p class="m-0">{{ contact.postalLines.join(', ') }}</p>
+                  <p v-for="(line, i) in contact.addressLines" :key="i" class="m-0">{{ line }}</p>
+                  <p v-if="contact.postalLines.length" class="m-0">
+                    {{ contact.postalLines.join(', ') }}
+                  </p>
                 </div>
               </div>
-              <div class="flex gap-3">
+              <div v-if="contact.phones.length" class="flex gap-3">
                 <Icon
                   name="heroicons:phone"
                   class="w-5 h-5 flex-shrink-0 text-primary dark:text-accent"
@@ -171,7 +176,7 @@
                   >
                 </div>
               </div>
-              <div class="flex gap-3">
+              <div v-if="contact.emails.length" class="flex gap-3">
                 <Icon
                   name="heroicons:envelope"
                   class="w-5 h-5 flex-shrink-0 text-primary dark:text-accent"
@@ -179,13 +184,15 @@
                 />
                 <div class="flex flex-col gap-1 text-sm">
                   <a
-                    :href="contact.emailHref"
-                    class="text-gray-600 dark:text-gray-400 no-underline hover:text-primary dark:hover:text-accent"
-                    >{{ contact.email }}</a
+                    v-for="email in contact.emails"
+                    :key="email.href"
+                    :href="email.href"
+                    class="text-gray-600 dark:text-gray-400 no-underline hover:text-primary dark:hover:text-accent break-all"
+                    >{{ email.display }}</a
                   >
                 </div>
               </div>
-              <div class="flex gap-3">
+              <div v-if="contact.digitalAddress" class="flex gap-3">
                 <Icon
                   name="heroicons:globe-alt"
                   class="w-5 h-5 flex-shrink-0 text-primary dark:text-accent"

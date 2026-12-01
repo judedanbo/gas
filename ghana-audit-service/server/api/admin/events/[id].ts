@@ -121,12 +121,12 @@ async function handleUpdate(event: H3Event, id: number) {
         if (existingTrans) {
           await connection.execute(
             `UPDATE event_translations SET title = ?, description = ?, location = ? WHERE id = ?`,
-            [trans.title, trans.description || null, trans.location || null, existingTrans.id]
+            [trans.title, trans.description ?? '', trans.location || null, existingTrans.id]
           )
         } else {
           await connection.execute(
             `INSERT INTO event_translations (event_id, locale, title, description, location) VALUES (?, ?, ?, ?, ?)`,
-            [id, locale, trans.title, trans.description || null, trans.location || null]
+            [id, locale, trans.title, trans.description ?? '', trans.location || null]
           )
         }
       }

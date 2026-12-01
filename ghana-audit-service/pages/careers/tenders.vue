@@ -151,9 +151,11 @@
                   >procurement@audit.gov.gh</a
                 >
               </p>
-              <p class="flex items-center gap-2">
+              <p v-if="primaryPhone" class="flex items-center gap-2">
                 <span class="text-gray-400">Phone:</span>
-                <span class="text-gray-900 dark:text-white">+233 (302) 664929</span>
+                <a :href="primaryPhone.href" class="text-primary dark:text-primary-200">{{
+                  primaryPhone.display
+                }}</a>
               </p>
             </div>
           </div>
@@ -189,6 +191,9 @@
     description:
       'View current procurement opportunities and tender notices from the Ghana Audit Service.'
   })
+
+  // The phone under "Contact Procurement" is the head office's (/admin/offices).
+  const { primaryPhone } = useSiteContact()
 
   const tenders = ref<Tender[]>([])
   const loading = ref(true)

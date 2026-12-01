@@ -44,7 +44,9 @@ const windowMock = {
 }
 vi.stubGlobal('window', windowMock)
 
-// Simplified AppHeader component for testing
+// Simplified AppHeader component for testing. The phone number and email in
+// the bar above the header are the head office's; they are tested against the
+// real component in SiteContactLinks.test.ts.
 const AppHeader = {
   name: 'AppHeader',
   setup() {
@@ -119,10 +121,6 @@ const AppHeader = {
       <div class="bg-primary text-white py-2 text-sm">
         <div class="container">
           <div class="flex justify-between items-center">
-            <div class="hidden md:flex gap-6">
-              <a href="tel:+233302664929" class="phone-link">+233 (302) 664929</a>
-              <a href="mailto:info@audit.gov.gh" class="email-link">info@audit.gov.gh</a>
-            </div>
             <div>
               <a href="/apps" class="apps-link">Our Apps</a>
             </div>
@@ -238,13 +236,6 @@ describe('AppHeader', () => {
       const wrapper = mount(AppHeader)
 
       expect(wrapper.find('.site-name').text()).toBe('Ghana Audit Service')
-    })
-
-    it('should render contact links', () => {
-      const wrapper = mount(AppHeader)
-
-      expect(wrapper.find('.phone-link').exists()).toBe(true)
-      expect(wrapper.find('.email-link').exists()).toBe(true)
     })
 
     it('should render the Our Apps link', () => {

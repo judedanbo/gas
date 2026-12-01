@@ -227,7 +227,9 @@
             Relations Unit.
           </p>
           <div class="flex gap-4 justify-center flex-wrap">
-            <a href="mailto:info@audit.gov.gh" class="btn-accent btn-lg">Send Email</a>
+            <a v-if="primaryEmail" :href="primaryEmail.href" class="btn-accent btn-lg"
+              >Send Email</a
+            >
             <NuxtLink
               to="/contact"
               class="btn border-2 border-white text-white hover:bg-white hover:text-primary"
@@ -244,6 +246,9 @@
   import type { ManagementTeamMember } from '~/types'
   import { parseBioSections } from '~/utils/parseBioSections'
   import { htmlToExcerpt } from '~/utils/htmlToPlainText'
+
+  // "Send Email" writes to the head office's first email address (/admin/offices).
+  const { primaryEmail } = useSiteContact()
 
   // ProfileCard renders this as text, so it must be flattened — bios authored in the
   // admin editor are HTML and would otherwise show their tags. Those bios also carry

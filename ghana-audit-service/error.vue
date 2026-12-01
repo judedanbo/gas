@@ -76,22 +76,24 @@
           </div>
 
           <!-- Additional Help -->
-          <div class="mt-12 pt-8 border-t border-gray-200">
+          <div v-if="primaryEmail || primaryPhone" class="mt-12 pt-8 border-t border-gray-200">
             <p class="text-sm text-gray-500 mb-4">Need help? Contact us at</p>
             <div class="flex flex-col sm:flex-row gap-4 justify-center text-sm">
               <a
-                href="mailto:info@audit.gov.gh"
+                v-if="primaryEmail"
+                :href="primaryEmail.href"
                 class="text-primary hover:underline flex items-center justify-center gap-2"
               >
                 <Icon name="heroicons:envelope" class="w-4 h-4" aria-hidden="true" />
-                info@audit.gov.gh
+                {{ primaryEmail.display }}
               </a>
               <a
-                href="tel:+233302664929"
+                v-if="primaryPhone"
+                :href="primaryPhone.href"
                 class="text-primary hover:underline flex items-center justify-center gap-2"
               >
                 <Icon name="heroicons:phone" class="w-4 h-4" aria-hidden="true" />
-                +233 (302) 664929
+                {{ primaryPhone.display }}
               </a>
             </div>
           </div>
@@ -118,6 +120,12 @@
   }>()
 
   const { t } = useI18n()
+
+  // The head office's first email and phone (/admin/offices). This page can
+  // be what is shown when the database is down: the request then fails and
+  // useSiteContact() answers with the built-in details, so there is always
+  // someone to contact.
+  const { primaryPhone, primaryEmail } = useSiteContact()
 
   const currentYear = new Date().getFullYear()
 

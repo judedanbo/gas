@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm'
 import mysql from 'mysql2/promise'
 import * as schema from '../schema/index'
 import { logError } from '../../utils/logger'
+import { HEAD_OFFICE_CONTACT_DEFAULTS } from '../../../utils/officeContact'
 
 const force = process.argv.includes('--force')
 
@@ -42,26 +43,41 @@ interface OfficeData {
   region: string
   phone: string | null
   email: string
+  /** Every phone number / email address, when the office has more than one. */
+  phones?: string[]
+  emails?: string[]
+  digitalAddress?: string
   displayOrder: number
   translation: {
     name: string
+    /** Physical address; multi-line text holds one entry per line. */
     address: string
+    postalAddress?: string
+    workingHours?: string
+    workingHoursNote?: string
   }
 }
 
 const offices: OfficeData[] = [
   // ── Head Office ──
+  // The organisation's public contact details: the "Get In Touch" section of
+  // /contact and the footer read them from this office.
   {
     slug: 'head-office',
     type: 'head-office',
     region: 'Greater Accra',
-    phone: '+233 302 664929',
-    email: 'info@audit.gov.gh',
+    phone: HEAD_OFFICE_CONTACT_DEFAULTS.phones[0],
+    email: HEAD_OFFICE_CONTACT_DEFAULTS.emails[0],
+    phones: HEAD_OFFICE_CONTACT_DEFAULTS.phones,
+    emails: HEAD_OFFICE_CONTACT_DEFAULTS.emails,
+    digitalAddress: HEAD_OFFICE_CONTACT_DEFAULTS.digitalAddress,
     displayOrder: 0,
     translation: {
       name: 'Head Office',
-      address:
-        "Ministries Block 'O', 1 Old Race Course Drive, P.O. Box M96, Ministries Accra, GA-110-8787"
+      address: HEAD_OFFICE_CONTACT_DEFAULTS.address,
+      postalAddress: HEAD_OFFICE_CONTACT_DEFAULTS.postalAddress,
+      workingHours: HEAD_OFFICE_CONTACT_DEFAULTS.workingHours,
+      workingHoursNote: HEAD_OFFICE_CONTACT_DEFAULTS.workingHoursNote
     }
   },
 
@@ -1162,51 +1178,67 @@ async function seed() {
   const db = drizzle(pool, { schema, mode: 'default' })
 
   try {
-    // Seed office types (upsert — always ensure they exist)
+    // Seed office types — add whichever are missing (migration 0020 may
+    // already have created "head-office" on its own).
     const existingTypes = await db.select().from(schema.officeTypes)
-    if (existingTypes.length === 0) {
-      console.log('Seeding office types...')
-      for (const t of officeTypesSeed) {
-        await db.insert(schema.officeTypes).values(t)
-      }
-      console.log(`Seeded ${officeTypesSeed.length} office types.`)
-    } else {
-      console.log(`Found ${existingTypes.length} existing office types, skipping type seed.`)
+    const existingTypeSlugs = new Set(existingTypes.map((t) => t.slug))
+    const missingTypes = officeTypesSeed.filter((t) => !existingTypeSlugs.has(t.slug))
+    for (const t of missingTypes) {
+      await db.insert(schema.officeTypes).values(t)
     }
+    console.log(
+      missingTypes.length > 0
+        ? `Seeded ${missingTypes.length} office types.`
+        : `Found ${existingTypes.length} existing office types, skipping type seed.`
+    )
 
     // Build slug → id map for office types
     const allTypes = await db.select().from(schema.officeTypes)
     const typeMap = Object.fromEntries(allTypes.map((t) => [t.slug, t.id]))
 
-    // Seed offices
-    const existing = await db.select().from(schema.offices)
-    if (existing.length > 0) {
-      if (!force) {
-        console.log(`Found ${existing.length} existing offices.`)
-        console.log('Skipping seed to avoid duplicates. Use --force to clear and reseed.')
-        return
-      }
+    // Seed offices — only the ones whose slug is not there yet, so a head
+    // office created by migration 0020 (or edited by an admin) is left alone.
+    let existing = await db.select({ slug: schema.offices.slug }).from(schema.offices)
+    if (existing.length > 0 && force) {
       console.log(`Clearing ${existing.length} existing offices (--force)...`)
       await db.execute(sql`DELETE FROM ${schema.officeTranslations}`)
       await db.execute(sql`DELETE FROM ${schema.offices}`)
+      existing = []
+    }
+    const existingSlugs = new Set(existing.map((o) => o.slug))
+    const toSeed = offices.filter((o) => !existingSlugs.has(o.slug))
+
+    if (toSeed.length === 0) {
+      console.log(`Found ${existing.length} existing offices; nothing to add.`)
+      console.log('Use --force to clear and reseed.')
+      return
+    }
+    if (existing.length > 0) {
+      console.log(`Found ${existing.length} existing offices; adding the missing ones.`)
     }
 
-    console.log(`Seeding ${offices.length} offices...`)
+    console.log(`Seeding ${toSeed.length} offices...`)
 
     let inserted = 0
-    for (const office of offices) {
+    for (const office of toSeed) {
       const typeId = typeMap[office.type]
       if (!typeId) {
         console.warn(`Unknown office type '${office.type}' for ${office.slug}, skipping.`)
         continue
       }
 
+      const phones = office.phones ?? (office.phone ? [office.phone] : [])
+      const emails = office.emails ?? (office.email ? [office.email] : [])
+
       const [result] = await db.insert(schema.offices).values({
         slug: office.slug,
         typeId,
         region: office.region,
-        phone: office.phone,
-        email: office.email,
+        phones,
+        emails,
+        phone: phones[0] ?? null,
+        email: emails[0] ?? null,
+        digitalAddress: office.digitalAddress ?? null,
         displayOrder: office.displayOrder
       })
 
@@ -1214,7 +1246,10 @@ async function seed() {
         officeId: result.insertId,
         locale: 'en',
         name: office.translation.name,
-        address: office.translation.address
+        address: office.translation.address,
+        postalAddress: office.translation.postalAddress ?? null,
+        workingHours: office.translation.workingHours ?? null,
+        workingHoursNote: office.translation.workingHoursNote ?? null
       })
 
       inserted++

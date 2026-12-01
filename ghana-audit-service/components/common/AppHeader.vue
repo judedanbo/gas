@@ -7,16 +7,27 @@
     <div class="bg-primary text-white py-2 text-sm">
       <div class="container">
         <div class="flex justify-between items-center">
-          <!-- Contact Info -->
+          <!-- Contact Info: the head office's first phone number and email
+               (/admin/offices). The box stays when both are empty so the
+               controls on the right keep their place. -->
           <div class="hidden md:flex gap-6">
-            <a href="tel:+233302664929" class="no-underline hover:opacity-80 transition-opacity">
-              <UiIconText icon="heroicons:phone" color="white">+233 (302) 664929</UiIconText>
-            </a>
             <a
-              href="mailto:info@audit.gov.gh"
+              v-if="primaryPhone"
+              :href="primaryPhone.href"
               class="no-underline hover:opacity-80 transition-opacity"
             >
-              <UiIconText icon="heroicons:envelope" color="white">info@audit.gov.gh</UiIconText>
+              <UiIconText icon="heroicons:phone" color="white">{{
+                primaryPhone.display
+              }}</UiIconText>
+            </a>
+            <a
+              v-if="primaryEmail"
+              :href="primaryEmail.href"
+              class="no-underline hover:opacity-80 transition-opacity"
+            >
+              <UiIconText icon="heroicons:envelope" color="white">{{
+                primaryEmail.display
+              }}</UiIconText>
             </a>
           </div>
 
@@ -116,6 +127,7 @@
 
 <script setup lang="ts">
   const localePath = useLocalePath()
+  const { primaryPhone, primaryEmail } = useSiteContact()
   const isScrolled = ref(false)
   const isSearchPaletteOpen = useState('searchPalette', () => false)
   const isMobileMenuOpen = ref(false)

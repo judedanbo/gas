@@ -7,11 +7,24 @@ export function useSchemaOrg() {
   const siteUrl = config.public.siteUrl || 'https://audit.gov.gh'
   // Only the languages switched on at /admin/languages.
   const { languages } = useSiteLanguages()
+  // Address, phone and email: the head office managed at /admin/offices.
+  const { contact, primaryPhone, primaryEmail } = useSiteContact()
 
   /**
-   * Government Organization schema
+   * Government Organization schema.
+   *
+   * The address and the contact point are the head office's, so call this
+   * where the result stays reactive (a computed passed to useHead): the
+   * details are still loading when a page's setup runs. Each is left out
+   * when the office has nothing to put in it.
    */
   function getOrganizationSchema() {
+    const streetAddress = contact.value.addressLines.join(', ')
+    // The number as its `tel:` link has it, without the scheme: digits only,
+    // with the leading "+" and country code where the office entered them.
+    const telephone = primaryPhone.value?.href.replace(/^tel:/, '')
+    const email = primaryEmail.value?.display
+
     return {
       '@context': 'https://schema.org',
       '@type': 'GovernmentOrganization',
@@ -23,20 +36,20 @@ export function useSchemaOrg() {
       description:
         'The Ghana Audit Service has a constitutional mandate to audit all public accounts and report to Parliament, ensuring accountability in the use of public resources.',
       foundingDate: '1993',
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: "Ministries Block 'O', 1 Old Race Course Drive",
-        addressLocality: 'Accra',
-        postalCode: 'M96',
-        addressCountry: 'GH'
-      },
-      contactPoint: {
-        '@type': 'ContactPoint',
-        telephone: '+233-302-664929',
-        contactType: 'customer service',
-        email: 'info@audit.gov.gh',
-        availableLanguage: ['en', 'ak']
-      },
+      ...(streetAddress
+        ? { address: { '@type': 'PostalAddress', streetAddress, addressCountry: 'GH' } }
+        : {}),
+      ...(telephone || email
+        ? {
+            contactPoint: {
+              '@type': 'ContactPoint',
+              ...(telephone ? { telephone } : {}),
+              contactType: 'customer service',
+              ...(email ? { email } : {}),
+              availableLanguage: ['en', 'ak']
+            }
+          }
+        : {}),
       sameAs: ['https://www.facebook.com/ghanaauditservice', 'https://twitter.com/GhanaAudit']
     }
   }

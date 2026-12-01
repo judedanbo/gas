@@ -150,7 +150,7 @@ async function handleCreate(event: H3Event) {
         await connection.execute(
           `INSERT INTO management_team_translations (management_team_id, locale, name, title, bio)
            VALUES (?, ?, ?, ?, ?)`,
-          [memberId, locale, trans.name, trans.title, trans.bio || null]
+          [memberId, locale, trans.name, trans.title ?? '', trans.bio || null]
         )
       }
     }

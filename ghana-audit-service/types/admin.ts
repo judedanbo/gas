@@ -548,18 +548,37 @@ export interface AdminOffice {
   typeName?: string
   typeSlug?: string
   region: string
+  /** Every phone number / email address of the office, in display order. */
+  phones: string[]
+  emails: string[]
+  /** The first entry of `phones` / `emails`. */
   phone: string | null
   email: string | null
+  /** GhanaPost GPS address. */
+  digitalAddress: string | null
   latitude: number | null
   longitude: number | null
   displayOrder: number
+  /**
+   * True for the head office the public site takes its contact details from
+   * (the "Get In Touch" section of /contact and the footer).
+   */
+  isSiteContact?: boolean
   createdAt: string
   updatedAt: string
   deletedAt: string | null
-  translations: Translations<{
-    name: string
-    address?: string | null
-  }>
+  translations: Translations<OfficeTranslationText>
+}
+
+/** An office's text in one language. Multi-line fields hold one entry per line. */
+export interface OfficeTranslationText {
+  name: string
+  /** Physical address. */
+  address?: string | null
+  postalAddress?: string | null
+  workingHours?: string | null
+  /** Shown under the hours in smaller text. */
+  workingHoursNote?: string | null
 }
 
 /** @deprecated Use AdminOffice instead */
@@ -783,15 +802,13 @@ export interface OfficeInput {
   typeId: number
   parentId?: number | null
   region: string
-  phone?: string | null
-  email?: string | null
+  phones: string[]
+  emails: string[]
+  digitalAddress?: string | null
   latitude?: number | null
   longitude?: number | null
   displayOrder: number
-  translations: Translations<{
-    name: string
-    address?: string | null
-  }>
+  translations: Translations<OfficeTranslationText>
 }
 
 /** @deprecated Use OfficeInput instead */
