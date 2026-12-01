@@ -206,7 +206,9 @@
             The Ghana Audit Service employs qualified professionals across various disciplines to
             deliver high-quality audit services.
           </p>
+          <!-- Figures set at /admin/site-stats -->
           <UiStatGrid
+            v-if="workforceStats.length > 0"
             :stats="workforceStats"
             :columns="4"
             variant="transparent"
@@ -320,12 +322,6 @@
     return word ? `${word} (${count}) ${noun}` : `${count} ${noun}`
   })
 
-  const overviewStats = computed(() => [
-    { icon: 'heroicons:building-office', value: departmentCount.value, label: 'Departments' },
-    { icon: 'heroicons:user-group', value: 6, label: 'Deputy Auditors-General' },
-    { icon: 'heroicons:clipboard-document-list', value: 5, label: "AG's Office Units" }
-  ])
-
   const financeAdminUnits = [
     {
       name: 'Accounts',
@@ -403,6 +399,20 @@
     }
   ]
 
+  // The overview tiles. The first and last count what this page itself lists —
+  // the published departments and the units above — so they cannot disagree
+  // with it; the figures between them are set at /admin/site-stats.
+  const { stats: structureStats } = useSiteStats('about_departments')
+  const overviewStats = computed(() => [
+    { icon: 'heroicons:building-office', value: departmentCount.value, label: 'Departments' },
+    ...structureStats.value,
+    {
+      icon: 'heroicons:clipboard-document-list',
+      value: specializedUnits.length,
+      label: "AG's Office Units"
+    }
+  ])
+
   const methodologySteps = [
     { number: 1, title: 'Planning', description: 'Risk assessment and audit planning' },
     { number: 2, title: 'Execution', description: 'Fieldwork and evidence gathering' },
@@ -417,10 +427,6 @@
     { icon: 'heroicons:document-duplicate', name: 'IT Audit Manual' }
   ]
 
-  const workforceStats = [
-    { value: 2295, label: 'Total Staff' },
-    { value: 1800, label: 'Audit Staff', suffix: '+' },
-    { value: 400, label: 'Professional Accountants', suffix: '+' },
-    { value: 95, label: 'District Presence' }
-  ]
+  // "Our Workforce" figures, set at /admin/site-stats
+  const { stats: workforceStats } = useSiteStats('about_workforce')
 </script>

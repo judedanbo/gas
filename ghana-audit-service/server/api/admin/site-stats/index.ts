@@ -4,9 +4,9 @@ import { getDatabase, schema } from '../../../database'
 import { requirePermission } from '../../../utils/adminHelpers'
 
 /**
- * Site statistics are an edit-only fixed set (seeded, no create/delete), so
- * this endpoint only lists. Returns all rows sorted by section + display order;
- * the set is small (~11 rows) so no pagination is needed.
+ * Site statistics are an edit-only fixed set (no create/delete), so this
+ * endpoint only lists. Returns all rows sorted by section + display order; the
+ * set is small (about 20 rows) so no pagination is needed.
  */
 export default defineEventHandler(async (event) => {
   if (event.method === 'GET') return handleList(event)
