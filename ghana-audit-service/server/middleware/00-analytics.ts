@@ -17,6 +17,7 @@ import { isProbingPath } from '../utils/analytics/probingPaths'
 import { recordIncident } from '../utils/analytics/recordIncident'
 import { recordIncidentDeduped } from '../utils/analytics/recordIncidentDeduped'
 import { getGeoIp } from '../utils/analytics/geoip'
+import { rememberUaSample } from '../utils/analytics/uaSamples'
 import {
   analyseQueryString,
   highestSeverity,
@@ -88,7 +89,13 @@ export default defineEventHandler((event) => {
   // Raw IP for abuse attribution + geolocation — except on IP-anonymised routes
   // (CitizensEye), where we persist null and rely on ipHash only. country/asn are
   // still resolved above from the live IP (coarse, aggregate; not the IP itself).
-  const storedIp = isIpAnonymizedRoute(routePattern) ? null : ip
+  const anonymised = isIpAnonymizedRoute(routePattern)
+  const storedIp = anonymised ? null : ip
+
+  // Keep the UA string itself (by hash) so the Abuse tab can show it for a
+  // flagged visitor; request_events stores only the hash. Not on anonymised
+  // routes, which keep nothing but hashes.
+  if (!anonymised) rememberUaSample(uaHash, ua)
 
   // Stash on context so downstream handlers (download endpoints, future
   // detector hooks) can reuse the hashes + geo without recomputing.

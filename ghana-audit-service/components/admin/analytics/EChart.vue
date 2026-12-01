@@ -29,7 +29,8 @@
     LegendComponent,
     TitleComponent,
     DataZoomComponent,
-    VisualMapComponent
+    VisualMapComponent,
+    AriaComponent
   } from 'echarts/components'
   import type { EChartsOption } from 'echarts'
 
@@ -46,7 +47,10 @@
     LegendComponent,
     TitleComponent,
     DataZoomComponent,
-    VisualMapComponent
+    VisualMapComponent,
+    // `aria` in an option: a generated text description of the chart for
+    // screen readers, and decal patterns so series differ by more than colour.
+    AriaComponent
   ])
 
   defineProps<{

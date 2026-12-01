@@ -21,6 +21,11 @@ data:
   SESSION_WARNING_BEFORE: "2m"
   # 90 days: raw request_events now include the raw client IP (abuse attribution + geo).
   ANALYTICS_RETENTION_DAYS: "90"
+  # Who is emailed about critical abuse incidents (admin lockouts, SQL-injection
+  # and path-traversal payloads), comma-separated; needs the SMTP settings in
+  # gas-secrets. Empty sends nothing. Set it per environment in
+  # overlays/*/patches/configmap.yaml.
+  ANALYTICS_ALERT_EMAILS: ""
   # Trusted reverse-proxy sources (both environments share the `website` cluster,
   # Azure CNI overlay, pod CIDR 10.244.0.0/16).
   # Trusted reverse-proxy sources. The frontend only honours X-Forwarded-For /
