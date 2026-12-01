@@ -19,6 +19,10 @@ describe('moduleForAdminPage', () => {
     expect(moduleForAdminPage('/admin/past-auditors-general/4/edit')).toBe('organization')
   })
 
+  it('gates the seasonal theme page on the content module', () => {
+    expect(moduleForAdminPage('/admin/seasonal-theme')).toBe('content')
+  })
+
   it('leaves the dashboard, profile and users pages un-gated', () => {
     expect(moduleForAdminPage('/admin')).toBeNull()
     expect(moduleForAdminPage('/admin/profile')).toBeNull()
