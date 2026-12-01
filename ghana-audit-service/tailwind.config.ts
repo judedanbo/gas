@@ -174,6 +174,9 @@ export default {
       // Z-Index
       zIndex: {
         dropdown: '100',
+        // Seasonal snow (components/seasonal/Snowfall.vue): over page content, under
+        // the sticky header (200), the full-screen PDF reader (300) and dialogs (400+).
+        seasonal: '150',
         sticky: '200',
         fixed: '300',
         'modal-backdrop': '400',

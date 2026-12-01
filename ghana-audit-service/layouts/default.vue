@@ -15,6 +15,10 @@
 
     <!-- Scheduled pop-up (admin: /admin/popups); loads client-side -->
     <CommonSiteAnnouncement />
+
+    <!-- Seasonal theme (admin: /admin/seasonal-theme): loads client-side and shows
+         the snow. The lights, greeting and button are in the header's top bar. -->
+    <SeasonalEffects />
   </div>
 </template>
 
