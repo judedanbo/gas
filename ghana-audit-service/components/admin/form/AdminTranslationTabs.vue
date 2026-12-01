@@ -31,6 +31,7 @@
               :model-value="getFieldValue(locale.code, field.key)"
               :label="field.label"
               :placeholder="field.placeholder"
+              :help-text="field.helpText"
               :required="field.required && locale.required"
               :error="getFieldError(locale.code, field.key)"
               @update:model-value="setFieldValue(locale.code, field.key, String($event))"
@@ -43,6 +44,7 @@
               :model-value="getFieldValue(locale.code, field.key)"
               :label="field.label"
               :placeholder="field.placeholder"
+              :help-text="field.helpText"
               :rows="field.rows || 4"
               :required="field.required && locale.required"
               :error="getFieldError(locale.code, field.key)"
@@ -56,6 +58,7 @@
               :model-value="getFieldValue(locale.code, field.key)"
               :label="field.label"
               :placeholder="field.placeholder"
+              :help-text="field.helpText"
               :required="field.required && locale.required"
               :error="getFieldError(locale.code, field.key)"
               @update:model-value="setFieldValue(locale.code, field.key, String($event))"
@@ -75,6 +78,7 @@
     label: string
     type: 'input' | 'textarea' | 'richtext'
     placeholder?: string
+    helpText?: string
     required?: boolean
     rows?: number
   }

@@ -16,6 +16,7 @@ import {
 import { SITE_STAT_SOURCES } from '../../utils/siteStats'
 import { POPUP_IMAGE_SIZE_LABEL } from '~/utils/popupImage'
 import { isTenureYear, tenureRangeProblem } from '~/utils/auditorGeneralTenure'
+import { OFFICE_CONTACT_LIMITS, phoneProblem } from '../../utils/officeContact'
 
 /**
  * Collect all Zod issues into dot-path keyed errors, preserving nested paths.
@@ -819,20 +820,58 @@ export const auditorGeneralMessageSchema = z.object({
   })
 })
 
-// Offices
+// Offices. The contact details beyond the name — phone and email lists, the
+// digital address, postal address and working hours — are optional so that a
+// request which leaves one out (a form loaded before these fields existed)
+// keeps what is stored instead of clearing it; see the offices admin handlers.
+const officePhoneSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter a phone number or remove this row')
+  .superRefine((value, ctx) => {
+    const problem = value ? phoneProblem(value) : null
+    if (problem) ctx.addIssue({ code: 'custom', message: problem })
+  })
+
+const officeEmailSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter an email address or remove this row')
+  .max(OFFICE_CONTACT_LIMITS.email)
+  .email('Enter a valid email address')
+
+const officeTextSchema = z.string().max(OFFICE_CONTACT_LIMITS.text).optional().nullable()
+
 export const officeSchema = z.object({
   slug: slugSchema,
   typeId: z.number().min(1),
   parentId: z.number().optional().nullable(),
   region: z.string().min(1).max(100),
-  phone: z.string().max(50).optional().nullable(),
-  email: z.string().email().max(255).optional().nullable(),
+  phones: z
+    .array(officePhoneSchema)
+    .max(
+      OFFICE_CONTACT_LIMITS.entries,
+      `Add at most ${OFFICE_CONTACT_LIMITS.entries} phone numbers`
+    )
+    .optional(),
+  emails: z
+    .array(officeEmailSchema)
+    .max(
+      OFFICE_CONTACT_LIMITS.entries,
+      `Add at most ${OFFICE_CONTACT_LIMITS.entries} email addresses`
+    )
+    .optional(),
+  digitalAddress: z.string().trim().max(OFFICE_CONTACT_LIMITS.digitalAddress).optional().nullable(),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   displayOrder: z.number().default(0),
   translations: translationsSchema({
     name: z.string().min(1).max(255),
-    address: z.string().optional().nullable()
+    // Physical address, postal address and working hours: one entry per line.
+    address: officeTextSchema,
+    postalAddress: officeTextSchema,
+    workingHours: officeTextSchema,
+    workingHoursNote: z.string().max(OFFICE_CONTACT_LIMITS.workingHoursNote).optional().nullable()
   })
 })
 

@@ -89,6 +89,10 @@ A server-side analytics subsystem captures per-request telemetry, rolls up route
 
 The serving Auditor-General (`/admin/auditor-general` — home page message, `/about/auditor-general`, and the current card on `/about/past-auditors-general`) and the list of past holders (`/admin/past-auditors-general`, tables `past_auditors_general` + `past_ag_translations`) are admin-managed. "Move to Past Auditors-General" hands the office over: it adds the past entry and switches the serving record off until the successor is entered. No holder is hard-coded anywhere in the app — keep it that way. Details in the inner CLAUDE.md, "Auditors-General, serving and past".
 
+### Offices and contact details
+
+Offices are admin-managed at `/admin/offices`; each can have several phone numbers and email addresses, a physical and a postal address, a digital address and working hours. The office of type **Head Office** is the organisation's public contact: its details are the "Get In Touch" section of `/contact` and the footer's contact block (`/api/site-contact` → `useSiteContact()`). The details the site used to hard-code were written into the head office by migration `0020` and remain only as the fallback for when no head office can be read. Details in the inner CLAUDE.md, "Offices and the public contact details".
+
 ### Audit Service apps (CitizensEye, Tracker, …)
 
 The Service's other apps and websites are admin-managed at `/admin/apps` (tables `service_apps` + `service_app_translations`). Each gets a landing page at a top-level address (`/citizenseye`, `/tracker`) via the catch-all `pages/[slug].vue`, and a card on the `/apps` hub, which the header, footer, mobile menu and home page link to. Adding a top-level page means reserving its name in `RESERVED_APP_SLUGS` (`utils/serviceApps.ts`). Details in the inner CLAUDE.md, "Audit Service apps".

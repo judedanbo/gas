@@ -6,6 +6,7 @@ import { STATIC_SEARCHABLE_PAGES } from './staticSearchablePages'
 import { getPublishedServiceApps } from './serviceAppStore'
 import { resolveAppTranslation } from './transformServiceApp'
 import { appPath } from '../../utils/serviceApps'
+import { joinLines } from '../../utils/officeContact'
 import { logError } from './logger'
 
 export const MIN_QUERY_LENGTH = 2
@@ -640,13 +641,17 @@ async function searchOffices(db: Db, opts: SearchOptions, pattern: string): Prom
     .limit(MAX_PER_DOMAIN)
 
   const termLower = opts.query.toLowerCase()
-  const translationRows: TranslationRow[] = rows.map((r) => ({
-    baseId: r.baseId,
-    publishedAt: null,
-    locale: r.locale,
-    title: r.name,
-    body: [r.region, r.address].filter(Boolean).join(' — ')
-  }))
+  const translationRows: TranslationRow[] = rows
+    // An Akan version may hold only an address; the English row names the office.
+    .filter((r) => r.name.trim())
+    .map((r) => ({
+      baseId: r.baseId,
+      publishedAt: null,
+      locale: r.locale,
+      title: r.name,
+      // The address is multi-line text; show it on one line.
+      body: [r.region, joinLines(r.address)].filter(Boolean).join(' — ')
+    }))
   const preferred = preferLocale(translationRows, opts.locale)
   const hits: RawHit[] = []
   for (const row of preferred) {

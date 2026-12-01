@@ -1,37 +1,35 @@
 import type { Office } from '~/types'
+import { joinLines, splitLines, toSiteContact, type SiteContact } from '../../utils/officeContact'
+import { officeEmails, officePhones, type OfficeLocale, type StoredOffice } from './offices'
 
-type SupportedLocale = 'en' | 'ak'
-
-interface DbOffice {
-  id: number
-  slug: string
-  typeId: number
-  parentId?: number | null
-  region: string
-  phone: string | null
-  email: string | null
-  latitude: string | null
-  longitude: string | null
-  displayOrder: number
-  createdAt: Date | string
-  updatedAt: Date | string
-  deletedAt: Date | string | null
-}
-
-interface OfficeWithTranslations extends DbOffice {
+export interface OfficeWithType extends StoredOffice {
   typeName?: string
-  translations: Record<string, { name: string; address: string }>
 }
 
-export function transformOffice(
-  office: OfficeWithTranslations,
-  locale: SupportedLocale = 'en'
-): Office {
-  const translation = office.translations[locale] ||
-    office.translations.en || {
-      name: 'Unknown Office',
-      address: ''
-    }
+/**
+ * An office's text in `locale`. English is required; anything another
+ * language leaves empty shows the English.
+ */
+function officeText(office: StoredOffice, locale: OfficeLocale) {
+  const en = office.translations.en
+  const local = locale === 'en' ? undefined : office.translations[locale]
+  const pick = (
+    key: 'name' | 'address' | 'postalAddress' | 'workingHours' | 'workingHoursNote'
+  ): string => local?.[key]?.trim() || en?.[key]?.trim() || ''
+
+  return {
+    name: pick('name') || 'Unknown Office',
+    address: pick('address'),
+    postalAddress: pick('postalAddress'),
+    workingHours: pick('workingHours'),
+    workingHoursNote: pick('workingHoursNote')
+  }
+}
+
+export function transformOffice(office: OfficeWithType, locale: OfficeLocale = 'en'): Office {
+  const text = officeText(office, locale)
+  const phones = officePhones(office)
+  const emails = officeEmails(office)
 
   let coordinates: { lat: number; lng: number } | undefined
   if (office.latitude && office.longitude) {
@@ -44,19 +42,43 @@ export function transformOffice(
 
   return {
     id: String(office.id),
-    name: translation.name,
+    name: text.name,
     type: office.typeName || '',
     region: office.region,
-    address: translation.address,
-    phone: office.phone || undefined,
-    email: office.email || undefined,
+    address: joinLines(text.address),
+    addressLines: splitLines(text.address),
+    digitalAddress: office.digitalAddress?.trim() || undefined,
+    postalLines: splitLines(text.postalAddress),
+    workingHours: splitLines(text.workingHours),
+    workingHoursNote: text.workingHoursNote || undefined,
+    phones,
+    emails,
+    phone: phones[0],
+    email: emails[0],
     coordinates
   }
 }
 
-export function transformOffices(
-  offices: OfficeWithTranslations[],
-  locale: SupportedLocale = 'en'
-): Office[] {
+export function transformOffices(offices: OfficeWithType[], locale: OfficeLocale = 'en'): Office[] {
   return offices.map((office) => transformOffice(office, locale))
+}
+
+/**
+ * The head office as the organisation's public contact details — the "Get In
+ * Touch" section of /contact and the footer.
+ */
+export function transformSiteContact(
+  office: StoredOffice,
+  locale: OfficeLocale = 'en'
+): SiteContact {
+  const text = officeText(office, locale)
+  return toSiteContact({
+    phones: officePhones(office),
+    emails: officeEmails(office),
+    digitalAddress: office.digitalAddress ?? '',
+    address: text.address,
+    postalAddress: text.postalAddress,
+    workingHours: text.workingHours,
+    workingHoursNote: text.workingHoursNote
+  })
 }
