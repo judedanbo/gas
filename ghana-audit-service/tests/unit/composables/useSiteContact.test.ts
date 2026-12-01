@@ -82,6 +82,30 @@ describe('useSiteContact', () => {
     expect(contact.value.phones).toEqual(HEAD_OFFICE.phones)
   })
 
+  it('gives the first phone number and email address for places with room for one', () => {
+    response.value = { contact: HEAD_OFFICE }
+    const { primaryPhone, primaryEmail } = useSiteContact()
+    expect(primaryPhone.value).toEqual({ display: '0302 000 111', href: 'tel:0302000111' })
+    expect(primaryEmail.value).toEqual({
+      display: 'head@audit.gov.gh',
+      href: 'mailto:head@audit.gov.gh'
+    })
+  })
+
+  it('gives no phone number or email address when the head office has none', () => {
+    response.value = { contact: { ...HEAD_OFFICE, phones: [], emails: [] } }
+    const { primaryPhone, primaryEmail } = useSiteContact()
+    // Null, not the built-in details: the office is there, it just has none.
+    expect(primaryPhone.value).toBeNull()
+    expect(primaryEmail.value).toBeNull()
+  })
+
+  it('gives the built-in number and address when there is no head office', () => {
+    const { primaryPhone, primaryEmail } = useSiteContact()
+    expect(primaryPhone.value).toEqual(defaultSiteContact().phones[0])
+    expect(primaryEmail.value?.display).toBe('info@audit.gov.gh')
+  })
+
   it('asks once per render, in the language of the page', () => {
     useSiteContact()
     const [url, options] = useFetchMock.mock.calls.at(-1)!

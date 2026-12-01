@@ -87,17 +87,18 @@
   // Schema.org structured data
   const { getOrganizationSchema, getWebSiteSchema } = useSchemaOrg()
 
-  const schemas = [getOrganizationSchema(), getWebSiteSchema()]
-
-  // Page meta
-  useHead({
-    script: [
-      {
-        type: 'application/ld+json',
-        innerHTML: JSON.stringify(schemas)
-      }
-    ]
-  })
+  // Page meta. Computed, because the organisation's address, phone and email
+  // are the head office's (useSiteContact()) and arrive after setup has run.
+  useHead(
+    computed(() => ({
+      script: [
+        {
+          type: 'application/ld+json',
+          innerHTML: JSON.stringify([getOrganizationSchema(), getWebSiteSchema()])
+        }
+      ]
+    }))
+  )
 
   useSeoMeta({
     title: 'Protecting the Public Purse',

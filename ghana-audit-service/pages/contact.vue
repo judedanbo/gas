@@ -483,6 +483,7 @@
 
 <script setup lang="ts">
   import type { Office, ContactFormData } from '~/types'
+  import { contactFaqs } from '~/utils/contactFaqs'
 
   // SEO
   useSeoMeta({
@@ -576,45 +577,9 @@
     return expandedRegions.value.has(region)
   }
 
-  // FAQ data
-  const faqs = [
-    {
-      icon: '?',
-      question: 'What does the Ghana Audit Service do?',
-      answer:
-        'The Ghana Audit Service is the Supreme Audit Institution of Ghana, responsible for auditing the public accounts of Ghana and all public offices including the courts, central and local government administrations, universities and public institutions of like nature, any public corporation or other body or organization established by an Act of Parliament.'
-    },
-    {
-      icon: '?',
-      question: 'How can I report financial irregularities or fraud?',
-      answer:
-        'You can report financial irregularities or suspected fraud by contacting us through this page, emailing info@audit.gov.gh, or visiting any of our regional offices. We treat all reports confidentially and investigate thoroughly.'
-    },
-    {
-      icon: '?',
-      question: 'Where can I find audit reports?',
-      answer:
-        'All published audit reports are available on our Reports page. You can browse by category, year, or search for specific reports. Reports include financial audits, performance audits, compliance audits, and special investigations.'
-    },
-    {
-      icon: '?',
-      question: 'How can I apply for a job at the Ghana Audit Service?',
-      answer:
-        'Current job vacancies are posted on our Careers page. You can view job requirements and application deadlines there. We also post procurement opportunities for those interested in providing services to the GAS.'
-    },
-    {
-      icon: '?',
-      question: 'How can I participate in GAS procurement processes?',
-      answer:
-        'Active tenders and procurement opportunities are listed on our Tenders page. Each listing includes submission deadlines, requirements, and tender documents that you can download to prepare your bid.'
-    },
-    {
-      icon: '?',
-      question: 'What are the working hours of the Ghana Audit Service?',
-      answer:
-        'Our offices are open Monday through Friday from 8:00 AM to 5:00 PM. We are closed on weekends and public holidays. For urgent matters outside working hours, please send an email and we will respond on the next business day.'
-    }
-  ]
+  // FAQ data. The email address and the working hours in the answers are the
+  // head office's too (utils/contactFaqs.ts).
+  const faqs = computed(() => contactFaqs(contact.value))
 
   // Form validation
   function validateForm(): boolean {

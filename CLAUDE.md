@@ -91,7 +91,7 @@ The serving Auditor-General (`/admin/auditor-general` — home page message, `/a
 
 ### Offices and contact details
 
-Offices are admin-managed at `/admin/offices`; each can have several phone numbers and email addresses, a physical and a postal address, a digital address and working hours. The office of type **Head Office** is the organisation's public contact: its details are the "Get In Touch" section of `/contact` and the footer's contact block (`/api/site-contact` → `useSiteContact()`). The details the site used to hard-code were written into the head office by migration `0020` and remain only as the fallback for when no head office can be read. Details in the inner CLAUDE.md, "Offices and the public contact details".
+Offices are admin-managed at `/admin/offices`; each can have several phone numbers and email addresses, a physical and a postal address, a digital address and working hours. The office of type **Head Office** is the organisation's public contact: its details are every phone number, email, address and working hours the public site shows — `/contact`, the footer, the header bar and mobile menu, the legal pages, the structured data, the error page (`/api/site-contact` → `useSiteContact()`); no page writes one out, and a unit test keeps it that way. The details the site used to hard-code were written into the head office by migration `0020` and remain only as the fallback for when no head office can be read. Details in the inner CLAUDE.md, "Offices and the public contact details".
 
 ### Audit Service apps (CitizensEye, Tracker, …)
 
