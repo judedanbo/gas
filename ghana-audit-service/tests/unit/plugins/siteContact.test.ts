@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 /**
- * Pages prerendered at build time (/about, /search, the legal pages) carry
+ * Pages prerendered at build time (/search and the legal pages) carry
  * whatever contact details the build could read — normally the built-in ones,
  * since the build has no database. The plugin refreshes them in the browser;
  * pages rendered at runtime already hold the head office and are left alone.

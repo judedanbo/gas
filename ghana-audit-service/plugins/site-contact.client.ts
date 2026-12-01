@@ -2,8 +2,8 @@ import { SITE_CONTACT_KEY } from '~/composables/useSiteContact'
 
 /**
  * Keeps the contact details in the footer (and on any page showing them)
- * current on pages that were prerendered when the image was built — /about,
- * /search and the legal pages (nitro.prerender.routes).
+ * current on pages that were prerendered when the image was built — /search
+ * and the legal pages (nitro.prerender.routes).
  *
  * Their HTML and payload are static files, so the head office they carry is
  * whatever the build could read: normally nothing, since the build runs

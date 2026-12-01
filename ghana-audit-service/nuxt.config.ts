@@ -43,7 +43,9 @@ const CACHED_PAGE_TTLS: Record<string, number> = {
   '/careers/**': 600,
   '/contact': 3600,
   // DB-backed site statistics (useSiteStats) — render at runtime so admin
-  // edits appear; these are not in prerender.routes.
+  // edits appear; these are not in prerender.routes. /about shows the home
+  // page figures under "Who We Are" and names the years of service in its text.
+  '/about': 3600,
   '/about/the-service': 3600,
   '/about/auditor-general': 3600,
   '/about/past-auditors-general': 3600,
@@ -68,6 +70,7 @@ const CACHED_PAGE_TTLS: Record<string, number> = {
   '/_payload.json': 600,
   '/publications/_payload.json': 600, // page is 600; /publications/** would give 3600
   '/contact/_payload.json': 3600,
+  '/about/_payload.json': 3600,
   '/about/the-service/_payload.json': 3600,
   '/about/auditor-general/_payload.json': 3600,
   '/about/past-auditors-general/_payload.json': 3600,
@@ -467,12 +470,16 @@ export default defineNuxtConfig({
       // hydration — plugins/site-languages.ts, plugins/site-contact.client.ts.
       crawlLinks: false,
       routes: [
-        '/about',
-        // '/about/the-service' and '/about/past-auditors-general' are NOT
-        // prerendered: they now render DB-backed site statistics (useSiteStats),
-        // so they must render at runtime where MySQL exists. Neither is
-        // '/about/departmental-profile', which lists the departments managed
-        // at /admin/departments. See their cached page routeRules below.
+        // None of the About pages is prerendered. '/about', '/about/the-service',
+        // '/about/past-auditors-general' and '/about/departmental-profile' show
+        // DB-backed site statistics (useSiteStats; /about also names the years
+        // of service in its text), and the departmental profile lists the
+        // departments managed at /admin/departments. The build has no database,
+        // so a prerendered copy would freeze the built-in figures into the page
+        // (and log the failed /api/site-stats query); they render at runtime
+        // and are page-cached instead — see CACHED_PAGE_TTLS at the top.
+        // tests/unit/utils/siteStats.test.ts keeps every page with a stat
+        // display out of this list.
         '/privacy-policy',
         '/terms',
         '/accessibility',
