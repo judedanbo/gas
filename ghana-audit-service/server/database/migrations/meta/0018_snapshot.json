@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "4852a021-2f34-44a9-b2d2-864abbe29f31",
+  "id": "a6af3fc1-a7f5-47b8-9c34-041e15573cf2",
   "prevId": "f61adfed-06fb-4fc2-9d30-1efb936063dd",
   "tables": {
     "audit_logs": {
@@ -3528,7 +3528,7 @@
         },
         "section": {
           "name": "section",
-          "type": "enum('home','about_service','about_legacy')",
+          "type": "enum('home','about_service','about_legacy','about_departments','about_workforce','about_regional')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -3571,7 +3571,7 @@
         },
         "source": {
           "name": "source",
-          "type": "enum('manual','hr_api')",
+          "type": "enum('manual','hr_api','linked')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3579,6 +3579,13 @@
         },
         "hr_metric_key": {
           "name": "hr_metric_key",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "linked_stat_key": {
+          "name": "linked_stat_key",
           "type": "varchar(100)",
           "primaryKey": false,
           "notNull": false,

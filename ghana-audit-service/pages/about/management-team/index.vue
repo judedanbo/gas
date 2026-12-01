@@ -204,7 +204,13 @@
           title="Regional Presence"
           description="Our nationwide network of offices ensures comprehensive audit coverage"
         />
-        <UiStatGrid :stats="regionalStats" :columns="4" class="mb-10" />
+        <!-- Figures set at /admin/site-stats -->
+        <UiStatGrid
+          v-if="regionalStats.length > 0"
+          :stats="regionalStats"
+          :columns="4"
+          class="mb-10"
+        />
         <div class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3">
           <div
             v-for="region in regions"
@@ -290,12 +296,8 @@
     () => managementTeam.value?.filter((m) => m.role === 'regional-auditor') || []
   )
 
-  const regionalStats = [
-    { icon: 'heroicons:building-library', value: 1, label: 'Headquarters (Accra)' },
-    { icon: 'heroicons:building-office', value: 17, label: 'Accra Branches' },
-    { icon: 'heroicons:map-pin', value: 16, label: 'Regional Offices' },
-    { icon: 'heroicons:map-pin', value: 95, label: 'District Offices' }
-  ]
+  // "Regional Presence" figures, set at /admin/site-stats
+  const { stats: regionalStats } = useSiteStats('about_regional')
 
   const regions = [
     'Greater Accra',

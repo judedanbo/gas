@@ -27,8 +27,8 @@
               The Ghana Audit Service (GAS) is the Supreme Audit Institution (SAI) of the Republic
               of Ghana and one of the monitoring and accountability organs of the state. It is the
               Public Service institution through which the Auditor-General carries out the mandate
-              given by the 1992 Constitution. For over 115 years, we have been guardians of the
-              public purse, ensuring that public funds are used efficiently, effectively, and in
+              given by the 1992 Constitution. For over {{ serviceSpan }}, we have been guardians of
+              the public purse, ensuring that public funds are used efficiently, effectively, and in
               accordance with the law.
             </p>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
@@ -36,9 +36,9 @@
               central and local government administrations, public educational institutions, public
               corporations, and all entities created by the Constitution or an Act of Parliament.
             </p>
-            <!-- The same figures as the home page (/admin/site-stats) -->
+            <!-- The home page figures (/admin/site-stats) -->
             <div
-              v-if="overviewStats.length"
+              v-if="overviewStats.length > 0"
               class="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700"
             >
               <UiStatGrid :stats="overviewStats" :columns="4" />
@@ -269,6 +269,21 @@
     STRATEGIC_PLAN_TITLE,
     VISION_STATEMENT
   } from '~/utils/strategicPlan'
+  import { YEARS_OF_SERVICE_STAT_KEY } from '~/utils/siteStats'
+
+  // Overview statistics: the same four figures as the home page, set at
+  // /admin/site-stats ("Home Page and About Us").
+  const { stats: overviewStats } = useSiteStats('home')
+
+  // The page's text names the years of service too, so it takes the number from
+  // the same figure: "115 years". If an admin has hidden that figure the text
+  // says "a century" rather than a number nobody maintains.
+  const serviceSpan = computed(() => {
+    const years = overviewStats.value.find(
+      (stat) => stat.statKey === YEARS_OF_SERVICE_STAT_KEY
+    )?.value
+    return years ? `${years} years` : 'a century'
+  })
 
   // Page meta
   useHead({
@@ -277,8 +292,8 @@
 
   useSeoMeta({
     title: 'About Ghana Audit Service',
-    description:
-      "Learn about the Ghana Audit Service - Ghana's Supreme Audit Institution with over 115 years of service, ensuring accountability and transparency in public financial management.",
+    description: () =>
+      `Learn about the Ghana Audit Service - Ghana's Supreme Audit Institution with over ${serviceSpan.value} of service, ensuring accountability and transparency in public financial management.`,
     ogTitle: 'About Ghana Audit Service',
     ogDescription:
       "Ghana's Supreme Audit Institution ensuring accountability and transparency in public financial management."
@@ -286,10 +301,6 @@
 
   // Breadcrumbs
   const breadcrumbs = [{ label: 'About Us', path: '/about' }]
-
-  // Overview statistics: the home page's figures (admin-managed via
-  // /admin/site-stats), so the two pages cannot disagree.
-  const { stats: overviewStats } = useSiteStats('home')
 
   // Constitutional mandate (section 2 of the Strategic Plan 2026-2030)
   const mandateItems = [

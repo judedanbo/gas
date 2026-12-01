@@ -4,8 +4,9 @@
       <div>
         <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Site Statistics</h1>
         <p class="text-gray-600 dark:text-gray-400 mt-1">
-          Manage the figures shown on the home page and About pages. Figures can be entered manually
-          or pulled from the HR application, with a manual override on every figure.
+          Every figure shown on the home page and the About pages is set here. A figure can be
+          entered manually, pulled from the HR application (with a manual override), or set to
+          follow another figure, so a number that appears in several places is changed once.
         </p>
       </div>
       <button
@@ -75,6 +76,12 @@
                 </td>
                 <td class="px-6 py-4">
                   <span v-if="stat.source === 'hr_api'" class="badge badge-primary">HR API</span>
+                  <template v-else-if="stat.source === 'linked'">
+                    <span class="badge badge-primary">Linked</span>
+                    <span class="block mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {{ followsLabel(stat) }}
+                    </span>
+                  </template>
                   <span v-else class="badge badge-secondary">Manual</span>
                   <span
                     v-if="stat.source === 'hr_api' && stat.overrideEnabled"
@@ -115,7 +122,13 @@
 </template>
 
 <script setup lang="ts">
-  import type { AdminSiteStat, SiteStatSection } from '~/types/admin'
+  import type { AdminSiteStat } from '~/types/admin'
+  import {
+    SITE_STAT_SECTIONS,
+    SITE_STAT_SECTION_META,
+    resolveStatValue,
+    statsByKey
+  } from '~/utils/siteStats'
   definePageMeta({ layout: 'admin' })
 
   const { items, loading, fetchAll } = useAdminCrud<AdminSiteStat>('site-stats')
@@ -124,39 +137,29 @@
 
   const syncing = ref(false)
 
-  const SECTION_META: Record<SiteStatSection, { title: string; description: string }> = {
-    home: {
-      title: 'Home Page',
-      description: 'Animated counters in the hero statistics band on the home page.'
-    },
-    about_service: {
-      title: 'About — The Service',
-      description: 'The "Our Audit Universe" figures on /about/the-service.'
-    },
-    about_legacy: {
-      title: 'About — Past Auditors-General',
-      description: 'The "A Legacy of Excellence" figures on /about/past-auditors-general.'
-    }
-  }
-
-  const SECTION_ORDER: SiteStatSection[] = ['home', 'about_service', 'about_legacy']
-
   const groupedStats = computed(() =>
-    SECTION_ORDER.map((section) => ({
+    SITE_STAT_SECTIONS.map((section) => ({
       section,
-      title: SECTION_META[section].title,
-      description: SECTION_META[section].description,
+      title: SITE_STAT_SECTION_META[section].title,
+      description: SITE_STAT_SECTION_META[section].description,
       stats: items.value
         .filter((s) => s.section === section)
         .sort((a, b) => a.displayOrder - b.displayOrder)
     })).filter((g) => g.stats.length > 0)
   )
 
-  // Mirrors resolveStatValue on the server so the admin table shows what the
-  // public site will render.
+  const byKey = computed(() => statsByKey(items.value))
+
+  // The same rule the public API applies, so the table shows what the site will.
   function displayedValue(stat: AdminSiteStat): number {
-    const useApi = stat.source === 'hr_api' && !stat.overrideEnabled && stat.apiValue != null
-    return useApi ? (stat.apiValue as number) : stat.manualValue
+    return resolveStatValue(stat, byKey.value)
+  }
+
+  // "Follows Home Page and About Us — Staff Members" for a linked figure.
+  function followsLabel(stat: AdminSiteStat): string {
+    const target = stat.linkedStatKey ? byKey.value.get(stat.linkedStatKey) : undefined
+    if (!target) return 'The figure it followed is gone — showing its own value'
+    return `Follows ${SITE_STAT_SECTION_META[target.section].title} — ${target.label}`
   }
 
   async function syncFromHr() {

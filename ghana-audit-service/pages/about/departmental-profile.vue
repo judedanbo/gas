@@ -210,15 +210,14 @@
             deliver high-quality audit services. Our Strategic Plan 2026-2030 sets a target of at
             least 800 professional staff by 2030.
           </p>
+          <!-- Figures set at /admin/site-stats -->
           <UiStatGrid
+            v-if="workforceStats.length > 0"
             :stats="workforceStats"
             :columns="4"
             variant="transparent"
             class="max-w-[800px] mx-auto"
           />
-          <p class="text-white/80 text-sm mt-6 mb-0">
-            Staff figures as reported in the Strategic Plan 2026-2030.
-          </p>
         </div>
       </div>
     </section>
@@ -363,16 +362,6 @@
     return word ? `${word} (${count}) ${noun}` : `${count} ${noun}`
   })
 
-  const overviewStats = computed(() => [
-    { icon: 'heroicons:building-office', value: departmentCount.value, label: 'Departments' },
-    { icon: 'heroicons:user-group', value: 6, label: 'Deputy Auditors-General' },
-    {
-      icon: 'heroicons:clipboard-document-list',
-      value: supportUnits.length,
-      label: 'Support Units'
-    }
-  ])
-
   // The units of the Finance, Administration and Human Resource Department and
   // the support units, as in the Plan's organogram (Figure 4.0) and section 7.
   const financeAdminUnits = [
@@ -444,6 +433,20 @@
     }
   ]
 
+  // The overview tiles. The first and last count what this page itself lists —
+  // the published departments and the units above — so they cannot disagree
+  // with it; the figures between them are set at /admin/site-stats.
+  const { stats: structureStats } = useSiteStats('about_departments')
+  const overviewStats = computed(() => [
+    { icon: 'heroicons:building-office', value: departmentCount.value, label: 'Departments' },
+    ...structureStats.value,
+    {
+      icon: 'heroicons:clipboard-document-list',
+      value: supportUnits.length,
+      label: 'Support Units'
+    }
+  ])
+
   const methodologySteps = [
     { number: 1, title: 'Planning', description: 'Risk assessment and audit planning' },
     { number: 2, title: 'Execution', description: 'Fieldwork and evidence gathering' },
@@ -458,11 +461,6 @@
     { icon: 'heroicons:document-duplicate', name: 'IT Audit Manual' }
   ]
 
-  // Annex D of the Plan ("Manpower Resource & Capacity Building")
-  const workforceStats = [
-    { value: 2278, label: 'Total Staff' },
-    { value: 1729, label: 'Operational Staff' },
-    { value: 550, label: 'Qualified Accountants' },
-    { value: 644, label: 'Certified Professionals' }
-  ]
+  // "Our Workforce" figures, set at /admin/site-stats
+  const { stats: workforceStats } = useSiteStats('about_workforce')
 </script>

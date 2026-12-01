@@ -11,6 +11,7 @@ import {
   VISION_STATEMENT
 } from '~/utils/strategicPlan'
 import { defaultTheServiceContent } from '~/utils/theServicePage'
+import { DEFAULT_SITE_STATS } from '~/utils/siteStats'
 
 function source(path: string): string {
   return readFileSync(resolve(process.cwd(), path), 'utf8')
@@ -74,5 +75,51 @@ describe('Strategic Plan 2026-2030 statements', () => {
     const { strategy } = defaultTheServiceContent()
     expect(strategy.goals).toEqual([...STRATEGIC_GOALS])
     expect(strategy.linkUrl).toBe(STRATEGIC_PLAN_PATH)
+  })
+})
+
+/**
+ * The Plan's staff figures (Annex D) reach the site as an edit to the site
+ * statistics: migration 0019, which must leave alone anything an admin has
+ * changed since migration 0018 inserted the figures.
+ */
+describe('staff figures of the Strategic Plan 2026-2030 (migration 0019)', () => {
+  const updates = source('server/database/migrations/0019_strategic_plan_staff_figures.sql')
+    .split('--> statement-breakpoint')
+    .map((statement) => statement.replace(/^--.*$/gm, '').trim())
+    .filter(Boolean)
+
+  const keyOf = (statement: string) => /`stat_key` = '([a-z_]+)'/.exec(statement)?.[1]
+
+  it('revises a figure only while it still reads as it was inserted', () => {
+    expect(updates.map(keyOf)).toEqual([
+      'home_staff_members',
+      'workforce_total_staff',
+      'workforce_audit_staff',
+      'workforce_professional_accountants'
+    ])
+    for (const statement of updates) {
+      const inserted = DEFAULT_SITE_STATS.find((stat) => stat.statKey === keyOf(statement))
+      expect(inserted, statement).toBeDefined()
+      if (!inserted) continue
+
+      expect(statement).toMatch(/^UPDATE `site_stats` SET /)
+      const condition = statement.slice(statement.indexOf(' WHERE '))
+      expect(condition).toContain(`\`manual_value\` = ${inserted.value}`)
+      // A figure whose wording changes is matched on its wording as well.
+      if (statement.includes('SET `label`')) {
+        expect(condition).toContain(`\`label\` = '${inserted.label}'`)
+        expect(condition).toContain(`\`suffix\` = '${inserted.suffix}'`)
+      }
+    }
+  })
+
+  it('gives the staff total the same number wherever it is shown', () => {
+    const totals = updates
+      .filter((statement) =>
+        ['home_staff_members', 'workforce_total_staff'].includes(keyOf(statement) ?? '')
+      )
+      .map((statement) => /SET `manual_value` = (\d+)/.exec(statement)?.[1])
+    expect(totals).toEqual(['2278', '2278'])
   })
 })

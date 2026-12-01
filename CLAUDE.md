@@ -97,6 +97,10 @@ The Service's other apps and websites are admin-managed at `/admin/apps` (tables
 
 The text of `/about/the-service` is admin-managed at `/admin/the-service` (table `page_content`, one JSON document per language; shape and built-in text in `ghana-audit-service/utils/theServicePage.ts`). Nothing is stored until the first save — the page shows its built-in text until then. Details in the inner CLAUDE.md, "The Service page".
 
+### Site statistics
+
+Every figure in a stat display on the public site — the home page counters, "Who We Are" on `/about`, and the grids on `/about/the-service`, `/about/past-auditors-general`, `/about/departmental-profile` and `/about/management-team` — is admin-managed at `/admin/site-stats` (table `site_stats`). No page hard-codes a figure, and a unit test keeps it that way. A figure can be entered manually, pulled from the HR application, or set to follow another figure so a shared number (staff, districts, years of service) is changed once. The set of figures is fixed (`ghana-audit-service/utils/siteStats.ts`); adding one takes a migration. Details in the inner CLAUDE.md, "Site statistics".
+
 ### Strategic Plan 2026-2030
 
 The Plan is offered for download on `/publications/strategic-plan` (a site document: `ghana-audit-service/utils/siteDocuments.ts`, which also names its cover image). What it says about the Service — mission, vision, philosophy, strategic goals, core values, guiding principles — is quoted on the home page, `/about`, that page and "The Service" page from one place, `ghana-audit-service/utils/strategicPlan.ts`; don't retype those statements in a page. A revised PDF needs a new file name (the uploads share is only ever added to). Details in the inner CLAUDE.md, "Strategic Plan statements" and `utils/fileDownload.ts`.

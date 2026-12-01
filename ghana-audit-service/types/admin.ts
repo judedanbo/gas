@@ -1,6 +1,7 @@
 import type { HeroSlide } from './index'
 import type { AppTranslation } from '../utils/serviceApps'
 import type { TheServiceContent } from '../utils/theServicePage'
+import type { SiteStatSection, SiteStatSource } from '../utils/siteStats'
 
 // Admin Dashboard Types
 
@@ -1055,8 +1056,7 @@ export interface AdminCarouselAlbumImage {
   alt: string
 }
 
-export type SiteStatSection = 'home' | 'about_service' | 'about_legacy'
-export type SiteStatSource = 'manual' | 'hr_api'
+export type { SiteStatSection, SiteStatSource }
 
 export interface AdminSiteStat {
   id: number
@@ -1068,6 +1068,8 @@ export interface AdminSiteStat {
   displayOrder: number
   source: SiteStatSource
   hrMetricKey: string | null
+  /** statKey of the figure this one follows when source is 'linked'. */
+  linkedStatKey: string | null
   manualValue: number
   apiValue: number | null
   overrideEnabled: boolean
@@ -1083,6 +1085,7 @@ export interface SiteStatUpdateInput {
   icon?: string | null
   source: SiteStatSource
   hrMetricKey?: string | null
+  linkedStatKey?: string | null
   manualValue: number
   overrideEnabled: boolean
   displayOrder: number
