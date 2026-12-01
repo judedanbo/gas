@@ -460,6 +460,11 @@ export default defineNuxtConfig({
       // needs no MySQL and the crawler can't wander into data routes (e.g.
       // /publications/[slug]) and fail. crawlLinks is off to keep prerendering
       // to this explicit list.
+      //
+      // The site chrome on these pages is still live data: the languages on
+      // offer and the footer's contact details (the head office) are whatever
+      // the build could read, so both are refreshed in the browser after
+      // hydration — plugins/site-languages.ts, plugins/site-contact.client.ts.
       crawlLinks: false,
       routes: [
         '/about',

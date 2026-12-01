@@ -129,6 +129,11 @@ export function invalidateHeadOfficeCache() {
  * caller can tell "no head office" (null) from "couldn't find out".
  */
 export async function getHeadOffice(): Promise<StoredOffice | null> {
+  // `nuxt build` prerenders a few pages and has no database. They take the
+  // built-in details and are refreshed in the browser
+  // (plugins/site-contact.client.ts).
+  if (import.meta.prerender) return null
+
   const now = Date.now()
   if (headOfficeCache && headOfficeCache.expires > now) return headOfficeCache.value
   if (headOfficePending) return headOfficePending
