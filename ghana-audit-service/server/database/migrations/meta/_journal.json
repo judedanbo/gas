@@ -162,6 +162,13 @@
       "when": 1796150246189,
       "tag": "0022_department_audited_entities",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1796167826307,
+      "tag": "0023_seasonal_theme",
+      "breakpoints": true
     }
   ]
 }

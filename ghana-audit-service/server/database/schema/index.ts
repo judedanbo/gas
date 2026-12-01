@@ -41,6 +41,9 @@ export * from './service-apps'
 // Admin-edited text of fixed-layout pages (/about/the-service)
 export * from './page-content'
 
+// Seasonal theme (festive decorations on the public site; singleton)
+export * from './seasonal-theme'
+
 // Career & Procurement Tables
 export * from './careers'
 export * from './tenders'
