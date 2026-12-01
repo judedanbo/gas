@@ -33,6 +33,7 @@ export default defineEventHandler(async (event): Promise<Office[]> => {
           .where(sql`${schema.officeTypes.id} IN (${sql.join(typeIds, sql`, `)})`)
       : []
   const typeMap = Object.fromEntries(types.map((t) => [t.id, t.name]))
+  const typeSlugMap = Object.fromEntries(types.map((t) => [t.id, t.slug]))
 
   const translationsByOffice = translations.reduce(
     (acc, t) => {
@@ -50,6 +51,7 @@ export default defineEventHandler(async (event): Promise<Office[]> => {
 
   let officesWithTranslations = offices.map((office) => ({
     ...office,
+    typeSlug: typeSlugMap[office.typeId] || '',
     typeName: typeMap[office.typeId] || '',
     translations: translationsByOffice[office.id] || {}
   }))

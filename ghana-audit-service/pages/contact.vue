@@ -335,12 +335,8 @@
                       {{ group.region }} Region
                     </h3>
                     <p class="text-sm text-gray-500 dark:text-gray-400">
-                      {{ group.districtOffices.length + (group.regionalOffice ? 1 : 0) }}
-                      {{
-                        group.districtOffices.length + (group.regionalOffice ? 1 : 0) === 1
-                          ? 'office'
-                          : 'offices'
-                      }}
+                      {{ group.officeCount }}
+                      {{ group.officeCount === 1 ? 'office' : 'offices' }}
                     </p>
                   </div>
                 </div>
@@ -361,8 +357,10 @@
               </button>
 
               <!-- Regional Office (always visible as the prominent card) -->
-              <div v-if="group.regionalOffice" class="px-5 pb-5">
+              <div v-if="group.regionalOffices.length > 0" class="px-5 pb-5 space-y-4">
                 <div
+                  v-for="regionalOffice in group.regionalOffices"
+                  :key="regionalOffice.id"
                   class="bg-white dark:bg-gray-900 rounded-lg border-2 border-primary/30 dark:border-primary/40 p-5 shadow-sm"
                 >
                   <div class="flex items-start justify-between gap-4">
@@ -375,7 +373,7 @@
                         </span>
                       </div>
                       <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-3">
-                        {{ group.regionalOffice.name }}
+                        {{ regionalOffice.name }}
                       </h4>
                       <div
                         class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-gray-400"
@@ -386,27 +384,27 @@
                             class="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0"
                             aria-hidden="true"
                           />
-                          <span>{{ group.regionalOffice.address }}</span>
+                          <span>{{ regionalOffice.address }}</span>
                         </p>
                         <div class="space-y-2">
-                          <p v-if="group.regionalOffice.phone" class="flex items-center gap-2">
+                          <p v-if="regionalOffice.phone" class="flex items-center gap-2">
                             <Icon
                               name="heroicons:phone"
                               class="w-4 h-4 text-gray-400 flex-shrink-0"
                               aria-hidden="true"
                             />
-                            <span>{{ group.regionalOffice.phone }}</span>
+                            <span>{{ regionalOffice.phone }}</span>
                           </p>
-                          <p v-if="group.regionalOffice.email" class="flex items-center gap-2">
+                          <p v-if="regionalOffice.email" class="flex items-center gap-2">
                             <Icon
                               name="heroicons:envelope"
                               class="w-4 h-4 text-gray-400 flex-shrink-0"
                               aria-hidden="true"
                             />
                             <a
-                              :href="`mailto:${group.regionalOffice.email}`"
+                              :href="`mailto:${regionalOffice.email}`"
                               class="text-primary dark:text-primary-200 hover:text-primary-dark dark:hover:text-primary"
-                              >{{ group.regionalOffice.email }}</a
+                              >{{ regionalOffice.email }}</a
                             >
                           </p>
                         </div>
@@ -528,6 +526,7 @@
 
 <script setup lang="ts">
   import type { Office, ContactFormData } from '~/types'
+  import { groupOfficesByRegion } from '~/utils/officeDirectory'
 
   // SEO
   useSeoMeta({
@@ -577,37 +576,9 @@
   const { data: offices } = await useFetch<Office[]>('/api/offices')
   const expandedRegions = ref<Set<string>>(new Set())
 
-  interface RegionGroup {
-    region: string
-    regionalOffice: Office | undefined
-    districtOffices: Office[]
-  }
-
-  const groupedOffices = computed<RegionGroup[]>(() => {
-    if (!offices.value) return []
-
-    const map = new Map<string, { regional: Office | undefined; districts: Office[] }>()
-
-    for (const office of offices.value) {
-      if (!map.has(office.region)) {
-        map.set(office.region, { regional: undefined, districts: [] })
-      }
-      const group = map.get(office.region)!
-      if (office.type === 'Regional Office') {
-        group.regional = office
-      } else {
-        group.districts.push(office)
-      }
-    }
-
-    return Array.from(map.entries())
-      .map(([region, { regional, districts }]) => ({
-        region,
-        regionalOffice: regional,
-        districtOffices: districts
-      }))
-      .sort((a, b) => a.region.localeCompare(b.region))
-  })
+  // Regional and district offices only: the Head Office is the "Get In Touch"
+  // section above, and sectors, branches and units are not places to visit.
+  const groupedOffices = computed(() => groupOfficesByRegion(offices.value))
 
   function toggleRegion(region: string) {
     if (expandedRegions.value.has(region)) {

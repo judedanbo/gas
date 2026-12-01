@@ -20,6 +20,7 @@ interface DbOffice {
 
 interface OfficeWithTranslations extends DbOffice {
   typeName?: string
+  typeSlug?: string
   translations: Record<string, { name: string; address: string }>
 }
 
@@ -46,6 +47,7 @@ export function transformOffice(
     id: String(office.id),
     name: translation.name,
     type: office.typeName || '',
+    typeSlug: office.typeSlug || '',
     region: office.region,
     address: translation.address,
     phone: office.phone || undefined,
