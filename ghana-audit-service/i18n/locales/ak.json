@@ -384,6 +384,15 @@
         "uniqueIps": "Unique IPs",
         "suspect": "Suspect accepts",
         "suspectHint": "Submissions bi a wɔagye no firi signatures a detector ka sɛ ɛyɛ suspicious anaa abusive."
+      },
+      "abuse": {
+        "title": "Abuse, last 24 hours",
+        "quiet": "Nothing to report: no critical incidents, lockouts, newly abusive visitors or fuzzing.",
+        "critical": "No critical incidents | 1 critical incident | {count} critical incidents",
+        "lockouts": "No admin account lockouts | 1 admin account lockout | {count} admin account lockouts",
+        "newlyAbusive": "No visitors became abusive | 1 visitor became abusive | {count} visitors became abusive",
+        "fuzzSenders": "No fuzzing senders | 1 fuzzing sender | {count} fuzzing senders",
+        "open": "Open the Abuse tab"
       }
     },
     "routes": {
@@ -509,7 +518,7 @@
         "searchPlaceholder": "IP address or hash",
         "search": "Search",
         "showIncidents": "Show incidents from {ip}",
-        "classificationNote": "A classification is a label for review: it doesn’t block a visitor or change its rate limits. “Mark safe” takes a visitor out of this list and stops new “became abusive” incidents for it; “Force abusive” keeps it marked abusive whatever it scores.",
+        "classificationNote": "A classification is a label for review: it doesn’t block a visitor or change its rate limits. Open a row (▸) to see why the detector scored it and to mark it safe, force it abusive or hand it back to the detector. To block IPs, download the list below for the firewall.",
         "details": "Details for {ip}",
         "setManually": "Set manually",
         "failedSignIns": "1 failed sign-in | {count} failed sign-ins",
@@ -525,7 +534,8 @@
         "userAgentMissing": "Not recorded yet. It’s added when this visitor is next seen (not for CitizensEye visits, which keep only hashes).",
         "ipHash": "IP hash",
         "uaHash": "User-Agent hash",
-        "showing": "Showing {shown} of {total}"
+        "showing": "Showing {shown} of {total}",
+        "countsNote": "Routes, RL hits and failed sign-ins count a visitor’s last 24 hours of activity; for a visitor that has gone quiet they stay as they were when it was last seen."
       },
       "incidents": {
         "title": "Asɛm timeline",
@@ -539,7 +549,15 @@
         "findVisitor": "Find {ip} in the suspect leaderboard",
         "showing": "Showing {from}–{to} of {total}",
         "previous": "Previous",
-        "next": "Next"
+        "next": "Next",
+        "group": "Group repeats",
+        "times": "×{count}",
+        "between": "{first} – {last}",
+        "morePaths": "and {count} more",
+        "listEach": "List each",
+        "listEachFor": "List each {kind} incident from {ip}",
+        "latestDetails": "Show evidence (latest)",
+        "showingGroups": "Showing {from}–{to} of {total} groups ({incidents} incidents)"
       },
       "fuzz": {
         "title": "Fuzz-attempt leaderboard",
@@ -566,9 +584,73 @@
         "deltaDown": "{count} fewer than the 24 hours before",
         "deltaSame": "Same as the 24 hours before",
         "showInTimeline": "Show in the timeline",
-        "showInFuzz": "Show in the fuzz-attempt leaderboard"
+        "showInFuzz": "Show in the fuzz-attempt leaderboard",
+        "showByAccount": "Show by account"
       },
-      "anonymised": "anonymised"
+      "anonymised": "anonymised",
+      "freshness": {
+        "detector": "Scores last updated by the detector {ago}",
+        "detectorStale": "The detector last ran {ago}, so scores may be out of date: check the scheduled tasks",
+        "detectorNever": "No detector run recorded yet, so scores may be out of date",
+        "justNow": "just now",
+        "updated": "Page updated {time}",
+        "pause": "Pause auto-refresh",
+        "resume": "Resume auto-refresh"
+      },
+      "export": {
+        "label": "Download abusive IPs:",
+        "txt": "IP list (.txt)",
+        "csv": "Details (.csv)"
+      },
+      "trend": {
+        "title": "Incidents over time",
+        "none": "No incidents in this period.",
+        "summary": "{incidents}, {critical} critical. Busiest: {busiest}, with {busiestCount}.",
+        "incidents": "1 incident | {count} incidents"
+      },
+      "signIns": {
+        "title": "Admin sign-in attempts by account",
+        "subtitle": "Failed sign-ins grouped by the account they were aimed at. Many IPs trying one account suggests password guessing that no single visitor’s score shows.",
+        "empty": "No failed sign-ins on existing accounts in this period.",
+        "removedAccount": "Removed account #{id}",
+        "spread": "From many IPs",
+        "lockedUntil": "Locked until {when}",
+        "notLocked": "Not locked",
+        "unattributed": "Attempts on unknown addresses: {unknown} (IPs: {unknownIps}). Turned away by the sign-in limit: {refused} (counted once a minute per IP).",
+        "cols": {
+          "account": "Account",
+          "attempts": "Failed",
+          "ips": "IPs",
+          "lockouts": "Lockouts",
+          "lastAttempt": "Last attempt",
+          "status": "Now"
+        }
+      },
+      "visitor": {
+        "whyTitle": "Why it scored {score}",
+        "noSignals": "No warning signs in its last 24 hours of activity.",
+        "reasonsMissing": "Not recorded yet; the detector adds them the next time it scores this visitor.",
+        "returnToAutomatic": "Return to automatic",
+        "returnToAutomaticFor": "Return to automatic: {ip}",
+        "needsEditor": "Changing a classification needs editor access."
+      },
+      "decision": {
+        "blocksNothing": "This changes a label on this page only: nothing is blocked or unblocked.",
+        "noteLabel": "Note (optional)",
+        "noteHint": "Why you decided this. Other admins see it here, and the audit log keeps it.",
+        "cancel": "Cancel",
+        "safeTitle": "Mark {ip} safe?",
+        "abusiveTitle": "Force {ip} abusive?",
+        "automaticTitle": "Return {ip} to automatic?",
+        "safeExplanation": "The detector keeps scoring this visitor but won’t change its classification or record “became abusive” incidents for it, and it leaves the default list.",
+        "abusiveExplanation": "It stays classified abusive whatever it scores, and is included in the abusive-IP download.",
+        "automaticExplanation": "The decision and its note are removed, and the visitor is classified from its score ({score}) again.",
+        "done": {
+          "safeAllowlist": "{ip} marked safe.",
+          "abusive": "{ip} forced abusive.",
+          "automatic": "{ip} handed back to the detector."
+        }
+      }
     },
     "report": {
       "title": "Nsɛm Hwɛ Report",

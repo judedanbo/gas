@@ -3,6 +3,7 @@ import {
   scoreSignature,
   effectiveClassification,
   becameAbusive,
+  classificationForScore,
   type ScoreSnapshot
 } from '../../../../server/utils/analytics/score'
 
@@ -268,6 +269,18 @@ describe('analytics/score', () => {
     it('any decided classification stands, as the detector never changes it', () => {
       expect(becameAbusive({ classification: 'abusive', decided: true }, 'abusive')).toBe(false)
       expect(becameAbusive({ classification: 'clean', decided: true }, 'abusive')).toBe(false)
+    })
+  })
+
+  describe('classificationForScore', () => {
+    it('uses the detector thresholds', () => {
+      expect(classificationForScore(0)).toBe('clean')
+      expect(classificationForScore(9)).toBe('clean')
+      expect(classificationForScore(10)).toBe('crawler')
+      expect(classificationForScore(35)).toBe('suspicious')
+      expect(classificationForScore(59)).toBe('suspicious')
+      expect(classificationForScore(60)).toBe('abusive')
+      expect(classificationForScore(135)).toBe('abusive')
     })
   })
 })

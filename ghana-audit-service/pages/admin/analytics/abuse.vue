@@ -9,6 +9,31 @@
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
           {{ $t('analytics.abuse.subtitle') }}
         </p>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span
+            :class="
+              detectorStale
+                ? 'font-medium text-amber-800 dark:text-amber-300'
+                : 'text-gray-600 dark:text-gray-300'
+            "
+          >
+            {{ detectorText }}
+          </span>
+          <span v-if="lastUpdated" class="text-gray-600 dark:text-gray-300">
+            {{ $t('analytics.abuse.freshness.updated', { time: formatClock(lastUpdated) }) }}
+          </span>
+          <button
+            type="button"
+            class="rounded-md border border-gray-300 bg-white px-2 py-0.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+            @click="autoRefresh = !autoRefresh"
+          >
+            {{
+              autoRefresh
+                ? $t('analytics.abuse.freshness.pause')
+                : $t('analytics.abuse.freshness.resume')
+            }}
+          </button>
+        </div>
       </div>
       <div class="flex items-center gap-2">
         <NuxtLink
@@ -70,9 +95,9 @@
                 )
               : undefined
           "
-          :action-label="$t('analytics.abuse.summary.showInTimeline')"
+          :action-label="$t('analytics.abuse.summary.showByAccount')"
           :alert="(summary?.failedLogins.lockouts.current ?? 0) > 0"
-          @select="showIncidents({ kind: 'failed_login' })"
+          @select="signInAttempts?.showLastDay()"
         />
         <AdminAnalyticsAbuseSummaryCard
           :label="$t('analytics.abuse.summary.fuzzSenders')"
@@ -83,6 +108,8 @@
         />
       </div>
     </section>
+
+    <AdminAnalyticsIncidentTrendChart class="mb-6" :refresh-token="refreshToken" />
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <!-- Suspect leaderboard -->
@@ -105,7 +132,7 @@
             v-model="botFilter"
             :aria-label="$t('analytics.abuse.leaderboard.filterLabel')"
             class="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
-            @change="loadBots"
+            @change="loadBots()"
           >
             <option value="">{{ $t('analytics.abuse.leaderboard.suspiciousAndAbusive') }}</option>
             <option value="all">{{ $t('analytics.abuse.leaderboard.allClasses') }}</option>
@@ -153,11 +180,33 @@
             {{ $t('analytics.abuse.clearFilter') }}
           </button>
         </form>
-        <p
-          class="border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-200"
+        <div
+          class="space-y-2 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-200"
         >
-          {{ $t('analytics.abuse.leaderboard.classificationNote') }}
-        </p>
+          <p>{{ $t('analytics.abuse.leaderboard.classificationNote') }}</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <span>{{ $t('analytics.abuse.export.label') }}</span>
+            <button
+              type="button"
+              :class="smallButtonClass"
+              :disabled="exporting"
+              @click="exportIps('txt')"
+            >
+              {{ $t('analytics.abuse.export.txt') }}
+            </button>
+            <button
+              type="button"
+              :class="smallButtonClass"
+              :disabled="exporting"
+              @click="exportIps('csv')"
+            >
+              {{ $t('analytics.abuse.export.csv') }}
+            </button>
+            <span v-if="exportError" role="alert" class="text-red-700 dark:text-red-300">
+              {{ exportError }}
+            </span>
+          </div>
+        </div>
         <div
           v-if="botsError"
           role="alert"
@@ -193,9 +242,6 @@
                 <th class="px-2 py-2 text-left font-medium text-gray-600 dark:text-gray-300">
                   {{ $t('analytics.abuse.leaderboard.cols.lastSeen') }}
                 </th>
-                <th class="px-2 py-2 text-left font-medium text-gray-600 dark:text-gray-300">
-                  {{ $t('analytics.abuse.leaderboard.cols.actions') }}
-                </th>
               </tr>
             </thead>
             <tbody
@@ -204,7 +250,7 @@
               :aria-busy="botsLoading ? 'true' : undefined"
             >
               <tr v-if="!bots?.items.length">
-                <td class="px-2 py-3 text-center text-gray-600 dark:text-gray-300" colspan="11">
+                <td class="px-2 py-3 text-center text-gray-600 dark:text-gray-300" colspan="10">
                   {{ botsLoading ? $t('analytics.loading') : $t('analytics.noData') }}
                 </td>
               </tr>
@@ -302,133 +348,45 @@
                   <td class="px-2 py-2 align-top text-gray-700 dark:text-gray-300">
                     {{ formatRelative(b.lastSeen) }}
                   </td>
-                  <td class="px-2 py-2 align-top">
-                    <div class="flex gap-1">
-                      <button
-                        type="button"
-                        class="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-                        :disabled="actingId === b.id"
-                        :aria-label="
-                          $t('analytics.abuse.leaderboard.markSafeFor', { ip: visitorLabel(b) })
-                        "
-                        @click="markBot(b.id, 'safe-allowlist')"
-                      >
-                        {{ $t('analytics.abuse.leaderboard.markSafe') }}
-                      </button>
-                      <button
-                        type="button"
-                        class="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
-                        :disabled="actingId === b.id"
-                        :aria-label="
-                          $t('analytics.abuse.leaderboard.forceAbusiveFor', { ip: visitorLabel(b) })
-                        "
-                        @click="markBot(b.id, 'abusive')"
-                      >
-                        {{ $t('analytics.abuse.leaderboard.forceAbusive') }}
-                      </button>
-                    </div>
-                  </td>
                 </tr>
                 <tr
                   v-show="openBots.has(b.id)"
                   :id="`abuse-visitor-${b.id}`"
                   class="bg-gray-50 dark:bg-gray-900/40"
                 >
-                  <td class="px-4 py-3" colspan="11">
-                    <dl class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-                      <div>
-                        <dt class="font-medium text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.firstSeen') }}
-                        </dt>
-                        <dd class="text-gray-900 dark:text-gray-100">
-                          {{ formatRelative(b.firstSeen) }} · {{ formatDateTime(b.firstSeen) }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="font-medium text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.failedSignIns24h') }}
-                        </dt>
-                        <dd class="tabular-nums text-gray-900 dark:text-gray-100">
-                          {{ formatNumber(b.failedLogins24h) }}
-                        </dd>
-                      </div>
-                      <div class="sm:col-span-2">
-                        <dt class="font-medium text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.filterLabel') }}
-                        </dt>
-                        <dd class="text-gray-900 dark:text-gray-100">
-                          <template v-if="b.decidedBy">
-                            {{
-                              $t('analytics.abuse.leaderboard.decidedBy', {
-                                name: b.decidedByName || $t('analytics.abuse.leaderboard.anAdmin'),
-                                when: formatDateTime(b.decidedAt)
-                              })
-                            }}
-                          </template>
-                          <template v-else>
-                            {{ $t('analytics.abuse.leaderboard.automatic', { score: b.score }) }}
-                          </template>
-                        </dd>
-                      </div>
-                      <div v-if="b.notes" class="sm:col-span-2">
-                        <dt class="font-medium text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.note') }}
-                        </dt>
-                        <dd class="whitespace-pre-wrap text-gray-900 dark:text-gray-100">
-                          {{ b.notes }}
-                        </dd>
-                      </div>
-                      <div class="sm:col-span-2">
-                        <dt class="font-medium text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.userAgent') }}
-                        </dt>
-                        <dd
-                          v-if="b.uaSample"
-                          class="break-all font-mono text-gray-900 dark:text-gray-100"
-                        >
-                          {{ b.uaSample }}
-                        </dd>
-                        <dd v-else class="text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.userAgentMissing') }}
-                        </dd>
-                      </div>
-                      <div class="sm:col-span-2">
-                        <dt class="font-medium text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.ipHash') }}
-                        </dt>
-                        <dd class="break-all font-mono text-gray-900 dark:text-gray-100">
-                          {{ b.ipHash }}
-                        </dd>
-                      </div>
-                      <div class="sm:col-span-2">
-                        <dt class="font-medium text-gray-600 dark:text-gray-300">
-                          {{ $t('analytics.abuse.leaderboard.uaHash') }}
-                        </dt>
-                        <dd class="break-all font-mono text-gray-900 dark:text-gray-100">
-                          {{ b.uaHash }}
-                        </dd>
-                      </div>
-                    </dl>
+                  <td class="px-4 py-3" colspan="10">
+                    <AdminAnalyticsVisitorDetails
+                      :visitor="b"
+                      :label="visitorLabel(b)"
+                      :can-decide="canDecide"
+                      :busy="decisionBusy"
+                      @decide="openDecision(b, $event)"
+                    />
                   </td>
                 </tr>
               </template>
             </tbody>
           </table>
         </div>
-        <p
-          class="border-t border-gray-200 px-4 py-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300"
-          aria-live="polite"
+        <div
+          class="space-y-1 border-t border-gray-200 px-4 py-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300"
         >
-          <template v-if="botsLoading">{{ $t('analytics.loading') }}</template>
-          <template v-else-if="bots?.meta.total">
-            {{
-              $t('analytics.abuse.leaderboard.showing', {
-                shown: formatNumber(bots.items.length),
-                total: formatNumber(bots.meta.total)
-              })
-            }}
-          </template>
-        </p>
+          <p aria-live="polite">
+            <template v-if="botsLoading">{{ $t('analytics.loading') }}</template>
+            <template v-else-if="bots?.meta.total">
+              {{
+                $t('analytics.abuse.leaderboard.showing', {
+                  shown: formatNumber(bots.items.length),
+                  total: formatNumber(bots.meta.total)
+                })
+              }}
+            </template>
+          </p>
+          <p>{{ $t('analytics.abuse.leaderboard.countsNote') }}</p>
+          <p role="status" class="font-medium text-gray-800 dark:text-gray-100">
+            {{ decisionStatus }}
+          </p>
+        </div>
       </section>
 
       <!-- Incident timeline -->
@@ -489,6 +447,17 @@
               <option value="30d">30d</option>
               <option value="90d">90d</option>
             </select>
+            <label
+              class="flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
+            >
+              <input
+                v-model="groupRepeats"
+                type="checkbox"
+                class="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary"
+                @change="reloadIncidents"
+              />
+              {{ $t('analytics.abuse.incidents.group') }}
+            </label>
           </div>
         </div>
         <div
@@ -536,12 +505,36 @@
                   <span class="font-mono text-xs text-gray-700 dark:text-gray-200">
                     {{ i.kind }}
                   </span>
+                  <span
+                    v-if="i.count > 1"
+                    class="rounded bg-gray-800 px-1.5 py-0.5 font-semibold tabular-nums text-white dark:bg-gray-200 dark:text-gray-900"
+                  >
+                    {{ $t('analytics.abuse.incidents.times', { count: formatNumber(i.count) }) }}
+                  </span>
                   <span class="text-gray-500 dark:text-gray-400">
-                    {{ formatRelative(i.ts) }}
+                    <template v-if="i.count > 1">
+                      {{
+                        $t('analytics.abuse.incidents.between', {
+                          first: formatRelative(i.firstTs),
+                          last: formatRelative(i.ts)
+                        })
+                      }}
+                    </template>
+                    <template v-else>{{ formatRelative(i.ts) }}</template>
                   </span>
                 </div>
                 <div class="mt-1 break-words text-gray-700 dark:text-gray-200">
-                  <span v-if="i.routePath" class="font-mono text-xs">
+                  <template v-if="i.count > 1 && i.routePaths.length">
+                    <span class="font-mono text-xs">{{ i.routePaths.join(', ') }}</span>
+                    <span v-if="i.distinctPaths > i.routePaths.length">
+                      {{
+                        $t('analytics.abuse.incidents.morePaths', {
+                          count: formatNumber(i.distinctPaths - i.routePaths.length)
+                        })
+                      }}
+                    </span>
+                  </template>
+                  <span v-else-if="i.routePath" class="font-mono text-xs">
                     {{ i.routePath }}
                   </span>
                 </div>
@@ -564,12 +557,30 @@
                   </span>
                 </div>
               </div>
+              <button
+                v-if="i.count > 1 && i.ipHash"
+                type="button"
+                :class="smallButtonClass"
+                :aria-label="
+                  $t('analytics.abuse.incidents.listEachFor', {
+                    kind: i.kind,
+                    ip: visitorLabel(i)
+                  })
+                "
+                @click="listEach(i)"
+              >
+                {{ $t('analytics.abuse.incidents.listEach') }}
+              </button>
             </div>
             <details v-if="i.details" class="mt-1">
               <summary
                 class="cursor-pointer text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
               >
-                {{ $t('analytics.abuse.incidents.details') }}
+                {{
+                  i.count > 1
+                    ? $t('analytics.abuse.incidents.latestDetails')
+                    : $t('analytics.abuse.incidents.details')
+                }}
               </summary>
               <pre
                 class="mt-1 max-h-40 overflow-auto rounded bg-gray-50 p-2 text-xs dark:bg-gray-900/50"
@@ -582,6 +593,16 @@
         >
           <p class="text-gray-600 dark:text-gray-300" aria-live="polite">
             <template v-if="incLoading">{{ $t('analytics.loading') }}</template>
+            <template v-else-if="incidentRange && incidents?.meta.grouped">
+              {{
+                $t('analytics.abuse.incidents.showingGroups', {
+                  from: formatNumber(incidentRange.from),
+                  to: formatNumber(incidentRange.to),
+                  total: formatNumber(incidentRange.total),
+                  incidents: formatNumber(incidents.meta.incidents)
+                })
+              }}
+            </template>
             <template v-else-if="incidentRange">
               {{
                 $t('analytics.abuse.incidents.showing', {
@@ -639,7 +660,7 @@
           v-model="fuzzWindow"
           :aria-label="$t('analytics.abuse.windowLabel')"
           class="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"
-          @change="loadFuzz"
+          @change="loadFuzz()"
         >
           <option value="24h">24h</option>
           <option value="7d">7d</option>
@@ -742,20 +763,33 @@
         </table>
       </div>
     </section>
+
+    <AdminAnalyticsSignInAttempts ref="signInAttempts" class="mt-6" :refresh-token="refreshToken" />
+
+    <AdminAnalyticsAbuseDecisionDialog
+      v-model="decisionOpen"
+      :visitor="decisionVisitor"
+      :decision="decision"
+      :label="decisionVisitor ? visitorLabel(decisionVisitor) : ''"
+      :busy="decisionBusy"
+      :error="decisionError"
+      @confirm="confirmDecision"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
   import type {
     AbuseIncident,
-    AbuseSummaryResponse,
+    BotSignature,
     BotSignaturesResponse,
     IncidentsResponse,
     IncidentSeverity,
     Classification,
     IncidentWindow,
     FuzzAttemptsResponse,
-    InsightsWindow
+    InsightsWindow,
+    VisitorDecision
   } from '~/composables/useAnalytics'
 
   definePageMeta({ layout: 'admin' })
@@ -765,13 +799,24 @@
     fetchIncidents,
     updateBotClassification,
     fetchFuzzAttempts,
-    fetchAbuseSummary
+    downloadAbusiveIps
   } = useAnalytics()
+  const { t } = useI18n()
+  const { hasPermission } = useAdminAuth()
+  /** Changing a classification needs the 'update' permission (editor+). */
+  const canDecide = computed(() => hasPermission('update'))
+
+  /** Passed to every load the auto-refresh makes. */
+  interface LoadOptions {
+    background?: boolean
+  }
 
   const ipLinkClass =
     'rounded font-mono text-xs text-primary underline underline-offset-2 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-green-400'
   const anonymisedTagClass =
     'ml-1 whitespace-nowrap rounded bg-gray-100 px-1 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200'
+  const smallButtonClass =
+    'whitespace-nowrap rounded-md border border-gray-300 bg-white px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700'
   const pagerClass =
     'rounded-md border border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700'
 
@@ -791,26 +836,16 @@
     heading.value?.focus()
   }
 
-  // ── last 24 hours ──────────────────────────────────────────────────────
-  const summary = ref<AbuseSummaryResponse | null>(null)
-  const summaryError = ref<string | null>(null)
+  // ── last 24 hours (shared with the sidebar badge and the Overview tab) ──
+  const { summary, error: summaryError, refresh: refreshSummary } = useAbuseSummary()
 
-  async function loadSummary() {
-    summaryError.value = null
-    try {
-      summary.value = await fetchAbuseSummary()
-    } catch (err) {
-      summaryError.value =
-        (err as { message?: string })?.message ?? 'Failed to load the last 24 hours'
-    }
-  }
+  const signInAttempts = ref<{ showLastDay: () => Promise<void> } | null>(null)
 
   // ── bots leaderboard ───────────────────────────────────────────────────
   const bots = ref<BotSignaturesResponse | null>(null)
   const botsLoading = ref(false)
   const botsError = ref<string | null>(null)
   const botFilter = ref<Classification | '' | 'all'>('')
-  const actingId = ref<number | null>(null)
   /** What is typed in the search box, and what the list is searched by. */
   const botSearchInput = ref('')
   const botSearch = ref('')
@@ -827,20 +862,25 @@
     openBots.value = next
   }
 
-  async function loadBots() {
+  async function loadBots(options: LoadOptions = {}) {
     const request = ++botsRequest
-    botsLoading.value = true
-    botsError.value = null
+    if (!options.background) {
+      botsLoading.value = true
+      botsError.value = null
+    }
     try {
-      const result = await fetchBots({
-        classification: botFilter.value || undefined,
-        q: botSearch.value || undefined,
-        page: 1,
-        perPage: 50
-      })
+      const result = await fetchBots(
+        {
+          classification: botFilter.value || undefined,
+          q: botSearch.value || undefined,
+          page: 1,
+          perPage: 50
+        },
+        options
+      )
       if (request === botsRequest) bots.value = result
     } catch (err) {
-      if (request === botsRequest) {
+      if (request === botsRequest && !options.background) {
         botsError.value = (err as { message?: string })?.message ?? 'Failed to load bot signatures'
       }
     } finally {
@@ -870,15 +910,63 @@
     void loadBots()
   }
 
-  async function markBot(id: number, classification: Classification) {
-    actingId.value = id
+  // ── deciding on a visitor ─────────────────────────────────────────────
+  const decisionOpen = ref(false)
+  const decisionVisitor = ref<BotSignature | null>(null)
+  const decision = ref<VisitorDecision | null>(null)
+  const decisionBusy = ref(false)
+  const decisionError = ref<string | null>(null)
+  /** Announced (role="status") after a decision is saved. */
+  const decisionStatus = ref('')
+
+  const DONE_KEYS: Record<VisitorDecision, string> = {
+    'safe-allowlist': 'safeAllowlist',
+    abusive: 'abusive',
+    automatic: 'automatic'
+  }
+
+  function openDecision(visitor: BotSignature, next: VisitorDecision) {
+    decisionVisitor.value = visitor
+    decision.value = next
+    decisionError.value = null
+    decisionOpen.value = true
+  }
+
+  async function confirmDecision(note: string) {
+    const visitor = decisionVisitor.value
+    if (!visitor || !decision.value) return
+    decisionBusy.value = true
+    decisionError.value = null
     try {
-      await updateBotClassification(id, { classification })
+      await updateBotClassification(visitor.id, {
+        classification: decision.value,
+        notes: decision.value === 'automatic' ? null : note || null
+      })
+      decisionStatus.value = t(`analytics.abuse.decision.done.${DONE_KEYS[decision.value]}`, {
+        ip: visitorLabel(visitor)
+      })
+      decisionOpen.value = false
       await loadBots()
     } catch (err) {
-      botsError.value = (err as { message?: string })?.message ?? 'Action failed'
+      decisionError.value = (err as { message?: string })?.message ?? 'The change was not saved'
     } finally {
-      actingId.value = null
+      decisionBusy.value = false
+    }
+  }
+
+  // ── export ─────────────────────────────────────────────────────────────
+  const exporting = ref(false)
+  const exportError = ref<string | null>(null)
+
+  async function exportIps(format: 'txt' | 'csv') {
+    exporting.value = true
+    exportError.value = null
+    try {
+      await downloadAbusiveIps(format)
+    } catch (err) {
+      exportError.value = (err as { message?: string })?.message ?? 'The download failed'
+    } finally {
+      exporting.value = false
     }
   }
 
@@ -895,31 +983,40 @@
   const incidentSeverityFilter = ref<SeverityChoice>('warningUp')
   const incidentWindow = ref<IncidentWindow>('7d')
   const incidentPage = ref(1)
+  /** Fold repeats (same kind, severity, IP and hour) into one row. */
+  const groupRepeats = ref(true)
   /** Set when an IP was clicked: only that visitor's incidents. */
   const incidentVisitor = ref<{ ipHash: string; label: string } | null>(null)
   const incidentList = ref<HTMLElement | null>(null)
   let incidentsRequest = 0
 
-  async function loadIncidents() {
+  async function loadIncidents(options: LoadOptions = {}) {
     const request = ++incidentsRequest
     const severity = incidentSeverityFilter.value
-    incLoading.value = true
-    incError.value = null
+    if (!options.background) {
+      incLoading.value = true
+      incError.value = null
+    }
     try {
-      const result = await fetchIncidents({
-        kind: incidentKindFilter.value || undefined,
-        severity: severity && severity !== 'warningUp' ? severity : undefined,
-        minSeverity: severity === 'warningUp' ? 'warning' : undefined,
-        window: incidentWindow.value,
-        ipHash: incidentVisitor.value?.ipHash,
-        page: incidentPage.value,
-        perPage: INCIDENTS_PER_PAGE
-      })
+      const result = await fetchIncidents(
+        {
+          kind: incidentKindFilter.value || undefined,
+          severity: severity && severity !== 'warningUp' ? severity : undefined,
+          minSeverity: severity === 'warningUp' ? 'warning' : undefined,
+          window: incidentWindow.value,
+          ipHash: incidentVisitor.value?.ipHash,
+          group: groupRepeats.value,
+          page: incidentPage.value,
+          perPage: INCIDENTS_PER_PAGE
+        },
+        options
+      )
       if (request !== incidentsRequest) return
       incidents.value = result
-      if (incidentList.value) incidentList.value.scrollTop = 0
+      // A refresh in the background leaves the reader where they were.
+      if (!options.background && incidentList.value) incidentList.value.scrollTop = 0
     } catch (err) {
-      if (request === incidentsRequest) {
+      if (request === incidentsRequest && !options.background) {
         incError.value = (err as { message?: string })?.message ?? 'Failed to load incidents'
       }
     } finally {
@@ -975,6 +1072,17 @@
     reloadIncidents()
   }
 
+  /** From a group: each incident of that kind and severity from that IP. */
+  function listEach(i: AbuseIncident) {
+    if (!i.ipHash) return
+    incidentVisitor.value = { ipHash: i.ipHash, label: visitorLabel(i) }
+    incidentKindFilter.value = i.kind
+    incidentSeverityFilter.value = i.severity
+    groupRepeats.value = false
+    reloadIncidents()
+    void focusHeading(timelineHeading)
+  }
+
   /** From an incident's IP: that visitor in the leaderboard. */
   function findVisitor(i: AbuseIncident) {
     const term = i.ip || i.ipHash
@@ -989,13 +1097,17 @@
   const fuzzError = ref<string | null>(null)
   const fuzzWindow = ref<InsightsWindow>('7d')
 
-  async function loadFuzz() {
-    fuzzLoading.value = true
-    fuzzError.value = null
+  async function loadFuzz(options: LoadOptions = {}) {
+    if (!options.background) {
+      fuzzLoading.value = true
+      fuzzError.value = null
+    }
     try {
-      fuzz.value = await fetchFuzzAttempts(fuzzWindow.value)
+      fuzz.value = await fetchFuzzAttempts(fuzzWindow.value, options)
     } catch (err) {
-      fuzzError.value = (err as { message?: string })?.message ?? 'Failed to load fuzz attempts'
+      if (!options.background) {
+        fuzzError.value = (err as { message?: string })?.message ?? 'Failed to load fuzz attempts'
+      }
     } finally {
       fuzzLoading.value = false
     }
@@ -1007,21 +1119,68 @@
     void focusHeading(fuzzHeading)
   }
 
+  // ── auto-refresh and freshness ────────────────────────────────────────
+  // Everything on the page reloads in the background once a minute, as
+  // polls that don't count as admin activity. It can be paused (WCAG 2.2.2),
+  // and it waits while the tab is hidden or a decision is being made.
+  const REFRESH_MS = 60_000
+  /** The detector runs every 5 minutes; three missed runs is worth a word. */
+  const DETECTOR_STALE_SECONDS = 15 * 60
+
+  const autoRefresh = ref(true)
+  const lastUpdated = ref<Date | null>(null)
+  /** Bumped on each refresh; the chart and the accounts panel follow it. */
+  const refreshToken = ref(0)
+  let refreshTimer: ReturnType<typeof setInterval> | null = null
+
+  async function refreshAll(options: LoadOptions = {}) {
+    refreshToken.value++
+    await Promise.all([
+      refreshSummary(options),
+      loadBots(options),
+      loadIncidents(options),
+      loadFuzz(options)
+    ])
+    lastUpdated.value = new Date()
+  }
+
   onMounted(() => {
-    void loadSummary()
-    void loadBots()
-    void loadIncidents()
-    void loadFuzz()
+    void refreshAll()
+    refreshTimer = setInterval(() => {
+      if (!autoRefresh.value || decisionOpen.value) return
+      if (document.visibilityState !== 'visible') return
+      void refreshAll({ background: true })
+    }, REFRESH_MS)
   })
+  onBeforeUnmount(() => {
+    if (refreshTimer) clearInterval(refreshTimer)
+  })
+
+  const detectorStale = computed(() => {
+    const seconds = summary.value?.detectorLastRunSecondsAgo
+    return seconds == null ? !!summary.value : seconds > DETECTOR_STALE_SECONDS
+  })
+
+  const detectorText = computed(() => {
+    if (!summary.value) return ''
+    const seconds = summary.value.detectorLastRunSecondsAgo
+    if (seconds == null) return t('analytics.abuse.freshness.detectorNever')
+    const minutes = Math.round(seconds / 60)
+    const ago =
+      minutes < 1 ? t('analytics.abuse.freshness.justNow') : RTF.format(-minutes, 'minute')
+    return seconds > DETECTOR_STALE_SECONDS
+      ? t('analytics.abuse.freshness.detectorStale', { ago })
+      : t('analytics.abuse.freshness.detector', { ago })
+  })
+
+  const CLOCK = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' })
+  function formatClock(d: Date): string {
+    return CLOCK.format(d)
+  }
 
   function formatNumber(n: number | undefined): string {
     if (n == null) return '—'
     return new Intl.NumberFormat().format(n)
-  }
-
-  const DATE_TIME = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
-  function formatDateTime(iso: string | null | undefined): string {
-    return iso ? DATE_TIME.format(new Date(iso)) : '—'
   }
 
   const RTF = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })

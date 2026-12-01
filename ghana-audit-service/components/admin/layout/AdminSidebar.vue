@@ -68,6 +68,8 @@
           icon="shield-exclamation"
           label="Abuse"
           :collapsed="isCollapsed"
+          :badge="criticalIncidents"
+          :badge-label="criticalIncidentsLabel"
         />
         <SidebarLink
           to="/admin/analytics/capacity"
@@ -324,6 +326,31 @@
 
   const { hasPermission, hasModule } = useAdminAuth()
 
+  // Critical abuse incidents in the last 24 hours, as a badge on "Abuse".
+  // Polled every 5 minutes as background requests (they don't keep an idle
+  // session alive); the Abuse page refreshes the same figures every minute.
+  const ABUSE_POLL_MS = 5 * 60_000
+  const { summary: abuseSummary, startPolling: startAbusePolling } = useAbuseSummary()
+  const criticalIncidents = computed(() => abuseSummary.value?.critical.current ?? 0)
+  const criticalIncidentsLabel = computed(() => {
+    const n = criticalIncidents.value
+    return `${n} critical incident${n === 1 ? '' : 's'} in the last 24 hours`
+  })
+  let stopAbusePolling: (() => void) | null = null
+  watch(
+    () => hasModule('analytics'),
+    (allowed) => {
+      if (allowed && !stopAbusePolling && import.meta.client) {
+        stopAbusePolling = startAbusePolling(ABUSE_POLL_MS)
+      } else if (!allowed && stopAbusePolling) {
+        stopAbusePolling()
+        stopAbusePolling = null
+      }
+    },
+    { immediate: true }
+  )
+  onBeforeUnmount(() => stopAbusePolling?.())
+
   /* eslint-disable vue/one-component-per-file -- small colocated render-function helpers used only by this sidebar */
 
   // Sidebar Link Component
@@ -332,7 +359,11 @@
       to: { type: String, required: true },
       icon: { type: String, required: true },
       label: { type: String, required: true },
-      collapsed: { type: Boolean, default: false }
+      collapsed: { type: Boolean, default: false },
+      /** A count to flag on the link (shown when above zero). */
+      badge: { type: Number, default: 0 },
+      /** What the count means, for screen readers and the tooltip. */
+      badgeLabel: { type: String, default: '' }
     },
     setup(props) {
       const route = useRoute()
@@ -355,10 +386,42 @@
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               props.collapsed ? 'justify-center' : ''
             ],
-            title: props.collapsed ? props.label : undefined,
+            title: props.collapsed
+              ? props.badge > 0
+                ? `${props.label} — ${props.badgeLabel}`
+                : props.label
+              : undefined,
             onClick: () => emit('close')
           },
-          () => [h(SidebarIcon, { name: props.icon }), !props.collapsed && h('span', props.label)]
+          () => {
+            const flagged = props.badge > 0
+            const icon = h('span', { class: 'relative inline-flex' }, [
+              h(SidebarIcon, { name: props.icon }),
+              flagged &&
+                props.collapsed &&
+                h('span', {
+                  class:
+                    'absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-gray-800',
+                  'aria-hidden': 'true'
+                })
+            ])
+            return [
+              icon,
+              !props.collapsed && h('span', props.label),
+              flagged &&
+                !props.collapsed &&
+                h(
+                  'span',
+                  {
+                    class:
+                      'ml-auto min-w-[1.25rem] rounded-full bg-red-600 px-1.5 text-center text-xs font-semibold leading-5 text-white',
+                    'aria-hidden': 'true'
+                  },
+                  props.badge > 99 ? '99+' : String(props.badge)
+                ),
+              flagged && h('span', { class: 'sr-only' }, `, ${props.badgeLabel}`)
+            ]
+          }
         )
     }
   })

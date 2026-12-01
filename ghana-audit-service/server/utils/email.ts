@@ -237,3 +237,31 @@ function escapeHtml(str: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
 }
+
+/** True when SMTP is configured well enough to send (see getTransporter). */
+export function isEmailConfigured(): boolean {
+  return getTransporter() !== null
+}
+
+/**
+ * Send a plain-text email to several recipients at once (security alerts and
+ * the like). Returns false, without sending, when SMTP is not configured;
+ * throws if the SMTP server refuses it.
+ */
+export async function sendPlainEmail(params: {
+  to: string[]
+  subject: string
+  text: string
+}): Promise<boolean> {
+  const mailer = getTransporter()
+  if (!mailer || !params.to.length) return false
+
+  const config = useRuntimeConfig()
+  await mailer.sendMail({
+    from: `"Ghana Audit Service" <${String(config.smtpFrom)}>`,
+    to: params.to.join(', '),
+    subject: params.subject,
+    text: params.text
+  })
+  return true
+}

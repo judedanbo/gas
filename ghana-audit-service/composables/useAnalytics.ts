@@ -1,7 +1,14 @@
+import { BACKGROUND_REQUEST_HEADERS } from '~/composables/useAdminApi'
+
 /**
  * Typed wrapper around /api/admin/analytics/*. Used by the analytics
  * admin pages. Auth headers are added automatically via useAdminApi.
  */
+
+/** `background: true` marks a poll, so it doesn't count as admin activity. */
+export interface AnalyticsFetchOptions {
+  background?: boolean
+}
 
 export interface AnalyticsOverview {
   last24h: {
@@ -112,6 +119,8 @@ export interface BotSignature {
   rateLimitHits24h: number
   failedLogins24h: number
   score: number
+  /** The detector's reason codes for the score (utils/abuseReasons.ts). */
+  reasons: string[] | null
   classification: Classification
   notes: string | null
   decidedBy: number | null
@@ -121,6 +130,9 @@ export interface BotSignature {
   country: string | null
   asn: number | null
 }
+
+/** What an admin can do to a visitor: set a classification, or hand it back. */
+export type VisitorDecision = 'safe-allowlist' | 'abusive' | 'automatic'
 
 export interface BotSignaturesResponse {
   items: BotSignature[]
@@ -138,12 +150,23 @@ export interface AbuseIncident {
   routePattern: string | null
   routePath: string | null
   details: Record<string, unknown> | null
+  /** Incidents this item stands for: 1, or more when grouped. */
+  count: number
+  /** The earliest of them (equal to `ts` when count is 1). */
+  firstTs: string
+  /** Up to three of the paths they hit. */
+  routePaths: string[]
+  distinctPaths: number
 }
 
 export interface IncidentsResponse {
   items: AbuseIncident[]
   meta: {
+    /** Items (groups, when grouped) matching the filters. */
     total: number
+    /** Incidents behind those items. */
+    incidents: number
+    grouped: boolean
     page: number
     perPage: number
     lastPage: number
@@ -180,6 +203,8 @@ export interface IncidentsQuery {
   window?: IncidentWindow
   ipHash?: string
   ip?: string
+  /** Fold repeats (same kind, severity, IP and hour) into one item. */
+  group?: boolean
   page?: number
   perPage?: number
 }
@@ -260,6 +285,32 @@ export interface AbuseSummaryResponse {
   newlyAbusive: AbusePeriodCount
   failedLogins: AbusePeriodCount & { lockouts: AbusePeriodCount }
   fuzzSenders: AbusePeriodCount
+  /** Seconds since the detector last scored visitors; null if never recorded. */
+  detectorLastRunSecondsAgo: number | null
+}
+
+export type TrendWindow = '24h' | '7d' | '30d'
+
+export interface IncidentTrendResponse {
+  windowHours: number
+  bucketMinutes: number
+  buckets: Array<{ start: string; info: number; warning: number; critical: number }>
+}
+
+export interface SignInAttemptsResponse {
+  windowHours: number
+  accounts: Array<{
+    userId: number
+    name: string | null
+    role: string | null
+    attempts: number
+    ips: number
+    lockouts: number
+    lastAttempt: string
+    lockedUntil: string | null
+  }>
+  unknownAccount: { attempts: number; ips: number }
+  refused: number
 }
 
 export interface CapacityResponse {
@@ -313,23 +364,60 @@ export function useAnalytics() {
     return api.get<AnalyticsRouteDetail>('analytics/route-detail', { pattern, window })
   }
 
-  function fetchBots(params: BotsQuery = {}): Promise<BotSignaturesResponse> {
-    return api.get<BotSignaturesResponse>('analytics/bots', { ...params })
+  const getOptions = (options: AnalyticsFetchOptions) =>
+    options.background ? { headers: { ...BACKGROUND_REQUEST_HEADERS } } : {}
+
+  function fetchBots(
+    params: BotsQuery = {},
+    options: AnalyticsFetchOptions = {}
+  ): Promise<BotSignaturesResponse> {
+    return api.get<BotSignaturesResponse>('analytics/bots', { ...params }, getOptions(options))
   }
 
+  /** Set a classification by hand, or 'automatic' to hand it back to the detector. */
   function updateBotClassification(
     id: number,
-    body: { classification: Classification; notes?: string | null }
-  ): Promise<{ ok: true }> {
-    return api.patch<{ ok: true }>(`analytics/bots/${id}`, body)
+    body: { classification: Classification | 'automatic'; notes?: string | null }
+  ): Promise<{ ok: true; classification: Classification }> {
+    return api.patch<{ ok: true; classification: Classification }>(`analytics/bots/${id}`, body)
   }
 
-  function fetchIncidents(params: IncidentsQuery = {}): Promise<IncidentsResponse> {
-    return api.get<IncidentsResponse>('analytics/incidents', { ...params })
+  function fetchIncidents(
+    params: IncidentsQuery = {},
+    options: AnalyticsFetchOptions = {}
+  ): Promise<IncidentsResponse> {
+    const { group, ...rest } = params
+    return api.get<IncidentsResponse>(
+      'analytics/incidents',
+      { ...rest, group: group ? '1' : undefined },
+      getOptions(options)
+    )
   }
 
-  function fetchAbuseSummary(): Promise<AbuseSummaryResponse> {
-    return api.get<AbuseSummaryResponse>('analytics/abuse-summary')
+  function fetchAbuseSummary(options: AnalyticsFetchOptions = {}): Promise<AbuseSummaryResponse> {
+    return api.get<AbuseSummaryResponse>('analytics/abuse-summary', undefined, getOptions(options))
+  }
+
+  function fetchIncidentTrend(
+    window: TrendWindow = '7d',
+    options: AnalyticsFetchOptions = {}
+  ): Promise<IncidentTrendResponse> {
+    return api.get<IncidentTrendResponse>(
+      'analytics/incident-trend',
+      { window },
+      getOptions(options)
+    )
+  }
+
+  function fetchSignInAttempts(
+    window: TrendWindow = '7d',
+    options: AnalyticsFetchOptions = {}
+  ): Promise<SignInAttemptsResponse> {
+    return api.get<SignInAttemptsResponse>(
+      'analytics/sign-in-attempts',
+      { window },
+      getOptions(options)
+    )
   }
 
   function fetchCapacity(window: CapacityWindow = '30d'): Promise<CapacityResponse> {
@@ -344,8 +432,11 @@ export function useAnalytics() {
     return api.get<FormSubmissionsResponse>('analytics/form-submissions', { window })
   }
 
-  function fetchFuzzAttempts(window: InsightsWindow = '7d'): Promise<FuzzAttemptsResponse> {
-    return api.get<FuzzAttemptsResponse>('analytics/fuzz-attempts', { window })
+  function fetchFuzzAttempts(
+    window: InsightsWindow = '7d',
+    options: AnalyticsFetchOptions = {}
+  ): Promise<FuzzAttemptsResponse> {
+    return api.get<FuzzAttemptsResponse>('analytics/fuzz-attempts', { window }, getOptions(options))
   }
 
   function fetchGeo(window: AnalyticsWindow = '7d'): Promise<GeoResponse> {
@@ -357,6 +448,22 @@ export function useAnalytics() {
    * server-side Puppeteer endpoint, receives a blob, and triggers a
    * browser download — no new page navigation.
    */
+  /**
+   * Download the IPs of visitors classified abusive: 'txt' is one IP per
+   * line (for a firewall or deny list), 'csv' one row per visitor with why.
+   */
+  async function downloadAbusiveIps(format: 'txt' | 'csv'): Promise<void> {
+    const { token } = useAdminAuth()
+    if (!token.value) throw new Error('Not authenticated')
+    const blob = await $fetch<Blob>(`/api/admin/analytics/bots/export?format=${format}`, {
+      method: 'GET',
+      responseType: 'blob',
+      headers: { Authorization: `Bearer ${token.value}` }
+    })
+    if (!import.meta.client) return
+    saveBlob(blob, `abusive-ips-${new Date().toISOString().slice(0, 10)}.${format}`)
+  }
+
   async function downloadReportPdf(window: AnalyticsWindow = '7d'): Promise<void> {
     const { token } = useAdminAuth()
     if (!token.value) {
@@ -396,11 +503,30 @@ export function useAnalytics() {
     updateBotClassification,
     fetchIncidents,
     fetchAbuseSummary,
+    fetchIncidentTrend,
+    fetchSignInAttempts,
+    downloadAbusiveIps,
     fetchCapacity,
     fetchInsights,
     fetchFormSubmissions,
     fetchFuzzAttempts,
     fetchGeo,
     downloadReportPdf
+  }
+}
+
+function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob)
+  try {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  } finally {
+    // Defer revoke so the click handler can finish; revoking immediately
+    // can race in some browsers and abort the download.
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 }

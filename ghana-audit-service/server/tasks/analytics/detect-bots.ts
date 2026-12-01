@@ -8,6 +8,7 @@ import {
 } from '../../utils/analytics/score'
 import type { UaFamily } from '../../utils/analytics/fingerprint'
 import { lookupUaSamples } from '../../utils/analytics/uaSamples'
+import { DETECT_BOTS_TASK, recordTaskRun } from '../../utils/analytics/taskRuns'
 
 /**
  * Score every (ip_hash, ua_hash) pair active in the last 24h, upsert into
@@ -27,6 +28,9 @@ import { lookupUaSamples } from '../../utils/analytics/uaSamples'
  *
  * The User-Agent string (ua_sample) is filled from the capture middleware's
  * samples (uaSamples.ts) the first time a row lacks one, and kept after.
+ * The reasons for the score are stored with it (bot_signatures.reasons), and
+ * every pass is recorded in analytics_task_runs so the Abuse tab can say how
+ * fresh the scores are.
  */
 
 interface AggregateRow {
@@ -138,9 +142,9 @@ const UPSERT_SQL = `
     ip_hash, ua_hash, ua_family, ua_sample,
     first_seen, last_seen,
     total_requests, distinct_routes_24h, rate_limit_hits_24h,
-    failed_logins_24h, score, classification, ip, country, asn
+    failed_logins_24h, score, reasons, classification, ip, country, asn
   )
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON DUPLICATE KEY UPDATE
     ua_family = VALUES(ua_family),
     -- Sampled once: fill it if missing, never replace it.
@@ -154,6 +158,7 @@ const UPSERT_SQL = `
     rate_limit_hits_24h = VALUES(rate_limit_hits_24h),
     failed_logins_24h = VALUES(failed_logins_24h),
     score = VALUES(score),
+    reasons = VALUES(reasons),
     -- Geo is stable per IP, but COALESCE preserves a previously-resolved
     -- value when GeoIP is currently unavailable (e.g. MMDB not mounted).
     country = COALESCE(VALUES(country), country),
@@ -230,6 +235,7 @@ export default defineTask({
         snapshot.rateLimitHits24h,
         snapshot.failedLogins24h,
         result.score,
+        JSON.stringify(result.reasons),
         result.classification,
         row.ip,
         row.country,
@@ -258,12 +264,8 @@ export default defineTask({
       }
     }
 
-    return {
-      result: {
-        scanned: rows.length,
-        upserted,
-        newAbusiveIncidents: newAbusive
-      }
-    }
+    const summary = { scanned: rows.length, upserted, newAbusiveIncidents: newAbusive }
+    await recordTaskRun(pool, DETECT_BOTS_TASK, summary)
+    return { result: summary }
   }
 })

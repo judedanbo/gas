@@ -161,11 +161,16 @@ export function scoreSignature(snapshot: ScoreSnapshot): ScoreResult {
     reasons.push(`fuzz_attempt(${snapshot.fuzzAttempts24h}):+50`)
   }
 
-  let classification: ScoreResult['classification']
-  if (score >= 60) classification = 'abusive'
-  else if (score >= 35) classification = 'suspicious'
-  else if (score >= 10) classification = 'crawler'
-  else classification = 'clean'
+  return { score, classification: classificationForScore(score), reasons }
+}
 
-  return { score, classification, reasons }
+/**
+ * The detector's classification for a score: 60+ abusive, 35+ suspicious,
+ * 10+ crawler, otherwise clean. bot-decay.ts repeats these thresholds in SQL.
+ */
+export function classificationForScore(score: number): ScoreResult['classification'] {
+  if (score >= 60) return 'abusive'
+  if (score >= 35) return 'suspicious'
+  if (score >= 10) return 'crawler'
+  return 'clean'
 }

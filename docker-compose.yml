@@ -55,6 +55,8 @@ services:
       # Analytics
       - ANALYTICS_IP_SALT=${ANALYTICS_IP_SALT:-change-this-analytics-salt}
       - ANALYTICS_RETENTION_DAYS=${ANALYTICS_RETENTION_DAYS:-30}
+      # Who gets emailed about critical abuse incidents (comma-separated). Needs SMTP.
+      - ANALYTICS_ALERT_EMAILS=${ANALYTICS_ALERT_EMAILS:-}
       # MaxMind GeoLite2 — optional, omit to disable enrichment.
       - ANALYTICS_GEOIP_DB_PATH=${ANALYTICS_GEOIP_DB_PATH:-}
       - ANALYTICS_ASN_DB_PATH=${ANALYTICS_ASN_DB_PATH:-}

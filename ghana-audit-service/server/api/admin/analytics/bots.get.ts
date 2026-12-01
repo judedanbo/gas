@@ -80,6 +80,7 @@ export default defineEventHandler(async (event) => {
       rateLimitHits24h: schema.botSignatures.rateLimitHits24h,
       failedLogins24h: schema.botSignatures.failedLogins24h,
       score: schema.botSignatures.score,
+      reasons: schema.botSignatures.reasons,
       classification: schema.botSignatures.classification,
       notes: schema.botSignatures.notes,
       decidedBy: schema.botSignatures.decidedBy,

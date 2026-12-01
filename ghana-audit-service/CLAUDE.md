@@ -175,6 +175,7 @@ Optional:
 - `ANALYTICS_IP_SALT` — salt for hashing IPs in analytics (raw IPs are never stored).
 - `ANALYTICS_RETENTION_DAYS` — days to keep raw `request_events` (default 30).
 - `ANALYTICS_GEOIP_DB_PATH`, `ANALYTICS_ASN_DB_PATH` — paths to MaxMind GeoLite2 mmdb files for geo enrichment.
+- `ANALYTICS_ALERT_EMAILS` — comma-separated addresses emailed about critical abuse incidents (admin account lockouts, SQL-injection and path-traversal payloads), at most every 15 minutes (`analytics:abuse-alerts`). Needs the SMTP settings; empty sends nothing.
 
 ### Pre-commit
 
