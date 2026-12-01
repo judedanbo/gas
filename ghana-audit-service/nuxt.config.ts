@@ -561,6 +561,10 @@ export default defineNuxtConfig({
       // cached pages can't carry it), so share one query per pod per 30s.
       // No stale window: schedules and admin edits take effect within ~30s.
       '/api/announcement': { cache: isDev ? false : { maxAge: 30, swr: false } },
+      // The seasonal theme (/admin/seasonal-theme) is read the same way, once per
+      // full page load by components/seasonal/Effects.vue: one query per pod per
+      // 30 s, and changes and schedule boundaries take effect within ~30 s.
+      '/api/seasonal-theme': { cache: isDev ? false : { maxAge: 30, swr: false } },
       // /api/site-stats and /api/auditor-general are intentionally NOT
       // edge-cached: both are tiny indexed SELECTs consumed by cached pages, so
       // full loads are already shielded by the page cache. An edge cache here would
