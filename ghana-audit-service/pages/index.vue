@@ -101,7 +101,9 @@
   )
 
   useSeoMeta({
-    title: 'Protecting the Public Purse',
+    title: 'Ghana Audit Service',
+    // The site name is already the whole title here; skip the "| Ghana Audit Service" suffix
+    titleTemplate: null,
     description:
       'The Ghana Audit Service has a constitutional mandate to audit public accounts and protect the public purse of Ghana through accountability and transparency.',
     ogTitle: 'Ghana Audit Service',
