@@ -43,107 +43,21 @@
           </div>
 
           <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Functions</h2>
-              <button type="button" class="btn btn-ghost btn-sm" @click="addFunction">
-                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
-                Add
-              </button>
-            </div>
-            <div
-              v-if="!form.functions || form.functions.length === 0"
-              class="text-center py-8 text-gray-500 dark:text-gray-400"
-            >
-              No functions added yet. Click "Add" to define department functions.
-            </div>
-            <div v-else class="space-y-4">
-              <div
-                v-for="(func, index) in form.functions!"
-                :key="index"
-                class="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
-              >
-                <div class="flex items-start justify-between gap-4">
-                  <div class="flex-1 space-y-3">
-                    <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
-                        >Function (English)</label
-                      >
-                      <input
-                        v-model="func.translations.en.description"
-                        type="text"
-                        class="form-input w-full"
-                        placeholder="Enter function description..."
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
-                        >Function (Akan)</label
-                      >
-                      <input
-                        v-model="func.translations.ak!.description"
-                        type="text"
-                        class="form-input w-full"
-                        placeholder="Akan translation (optional)"
-                      />
-                    </div>
-                  </div>
-                  <div class="flex flex-col items-center gap-2">
-                    <button
-                      v-if="index > 0"
-                      type="button"
-                      class="p-1 text-gray-400 hover:text-gray-600"
-                      @click="moveFunction(index, -1)"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M5 15l7-7 7 7"
-                        />
-                      </svg>
-                    </button>
-                    <button
-                      v-if="index < (form.functions?.length ?? 0) - 1"
-                      type="button"
-                      class="p-1 text-gray-400 hover:text-gray-600"
-                      @click="moveFunction(index, 1)"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M19 9l-7 7-7-7"
-                        />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      class="p-1 text-red-400 hover:text-red-600"
-                      @click="removeFunction(index)"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                        />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <AdminFormAdminTranslatedList
+              v-model="functions"
+              label="Key Functions"
+              item-label="Function"
+              add-label="Add function"
+              id-prefix="department-function"
+              placeholder="Enter function description..."
+              empty-text='No functions added yet. Click "Add function" to list this department&apos;s key functions.'
+              help-text='Listed under "Key Functions" on this department&apos;s card on the Departmental Profile page, in this order. Where the Akan text is left empty, the English one is shown.'
+              :max="Infinity"
+              :max-length="DEPARTMENT_FUNCTION_MAX_LENGTH"
+              :error="errors.functions"
+              :errors="departmentFunctionErrors(errors)"
+              @change="clearListErrors('functions')"
+            />
           </div>
 
           <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
@@ -160,7 +74,7 @@
               :max-length="AUDITED_ENTITY_NAME_MAX_LENGTH"
               :error="errors.auditedEntities"
               :errors="auditedEntityErrors(errors)"
-              @change="clearAuditedEntityErrors"
+              @change="clearListErrors('auditedEntities')"
             />
           </div>
         </div>
@@ -265,6 +179,12 @@
     auditedEntityErrors,
     type AuditedEntityFormItem
   } from '~/utils/departmentAuditedEntities'
+  import {
+    DEPARTMENT_FUNCTION_MAX_LENGTH,
+    departmentFunctionErrors,
+    departmentFunctionsFromForm,
+    type DepartmentFunctionFormItem
+  } from '~/utils/departmentFunctions'
   definePageMeta({ layout: 'admin' })
 
   const router = useRouter()
@@ -291,8 +211,7 @@
     slug: '',
     headId: undefined,
     displayOrder: 0,
-    translations: { en: { name: '', description: '' } },
-    functions: []
+    translations: { en: { name: '', description: '' } }
   })
 
   const validationRules = {
@@ -319,14 +238,15 @@
     return result
   })
 
-  // "Entities Audited": its own list of rows (English + Akan) in the form,
-  // turned into the API's shape on save.
+  // "Key Functions" and "Entities Audited": each its own list of rows
+  // (English + Akan) in the form, turned into the API's shape on save.
+  const functions = ref<DepartmentFunctionFormItem[]>([])
   const auditedEntities = ref<AuditedEntityFormItem[]>([])
 
-  /** Rows moved or were removed, so the server's errors for them are stale. */
-  function clearAuditedEntityErrors() {
+  /** A list's rows moved or were removed, so the server's errors for them are stale. */
+  function clearListErrors(field: 'functions' | 'auditedEntities') {
     for (const key of Object.keys(errors)) {
-      if (key === 'auditedEntities' || key.startsWith('auditedEntities.')) clearFieldError(key)
+      if (key === field || key.startsWith(`${field}.`)) clearFieldError(key)
     }
   }
 
@@ -337,27 +257,6 @@
       label: m.translations?.en?.name || `Member ${m.id}`
     }))
   ])
-
-  function addFunction() {
-    form.functions = form.functions || []
-    form.functions.push({
-      displayOrder: form.functions.length,
-      translations: { en: { description: '' }, ak: { description: '' } }
-    })
-  }
-
-  function removeFunction(index: number) {
-    form.functions?.splice(index, 1)
-    form.functions?.forEach((f, i) => (f.displayOrder = i))
-  }
-
-  function moveFunction(index: number, direction: number) {
-    const newIndex = index + direction
-    if (newIndex < 0 || newIndex >= (form.functions?.length || 0)) return
-    const funcs = form.functions!
-    ;[funcs[index], funcs[newIndex]] = [funcs[newIndex], funcs[index]]
-    funcs.forEach((f, i) => (f.displayOrder = i))
-  }
 
   // Generate slug from text
   function generateSlug(text: string): string {
@@ -439,6 +338,7 @@
     const result = await create({
       ...form,
       headId: form.headId ? Number(form.headId) : undefined,
+      functions: departmentFunctionsFromForm(functions.value),
       auditedEntities: auditedEntitiesFromForm(auditedEntities.value)
     })
     if (result) {

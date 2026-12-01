@@ -21,6 +21,7 @@ import {
   AUDITED_ENTITIES_MAX,
   AUDITED_ENTITY_NAME_MAX_LENGTH
 } from '../../utils/departmentAuditedEntities'
+import { DEPARTMENT_FUNCTION_MAX_LENGTH } from '../../utils/departmentFunctions'
 
 /**
  * Collect all Zod issues into dot-path keyed errors, preserving nested paths.
@@ -318,7 +319,7 @@ export const departmentSchema = z.object({
       z.object({
         displayOrder: z.number().default(0),
         translations: translationsSchema({
-          description: z.string().min(1).max(500)
+          description: z.string().min(1).max(DEPARTMENT_FUNCTION_MAX_LENGTH)
         })
       })
     )
