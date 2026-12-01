@@ -10,7 +10,8 @@
  * head office to read — none of that type, or the request failed — does the
  * site show the built-in details it used to hard-code, so the contact block is
  * never empty. Public pages are page-cached, so an edit shows up after about
- * one cache lifetime (an hour on /contact).
+ * one cache lifetime (an hour on /contact); pages prerendered at build time
+ * are refreshed in the browser instead (plugins/site-contact.client.ts).
  *
  * Social links come from runtime config (`NUXT_PUBLIC_SOCIAL_*_URL`) and are
  * only rendered when a URL is configured — no more `href="#"` placeholders.
@@ -27,6 +28,9 @@ export interface SocialLink {
   url: string
 }
 
+/** Key of the contact details in Nuxt's data cache (see plugins/site-contact.client.ts). */
+export const SITE_CONTACT_KEY = 'site-contact'
+
 export function useSiteContact() {
   const config = useRuntimeConfig().public
   const { locale } = useI18n()
@@ -34,7 +38,7 @@ export function useSiteContact() {
   // One request per render however many components ask (the footer is on
   // every page): same key, and a second caller waits for the first.
   const { data } = useFetch<SiteContactResponse>('/api/site-contact', {
-    key: 'site-contact',
+    key: SITE_CONTACT_KEY,
     query: computed(() => (locale.value === 'ak' ? { locale: 'ak' } : {})),
     default: () => ({ contact: null }),
     dedupe: 'defer'

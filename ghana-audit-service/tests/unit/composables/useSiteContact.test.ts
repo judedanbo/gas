@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { computed, ref, type Ref } from 'vue'
-import { useSiteContact } from '~/composables/useSiteContact'
+import { SITE_CONTACT_KEY, useSiteContact } from '~/composables/useSiteContact'
 import { defaultSiteContact, type SiteContactResponse } from '~/utils/officeContact'
 
 /**
@@ -86,7 +86,7 @@ describe('useSiteContact', () => {
     useSiteContact()
     const [url, options] = useFetchMock.mock.calls.at(-1)!
     expect(url).toBe('/api/site-contact')
-    expect(options.key).toBe('site-contact')
+    expect(options.key).toBe(SITE_CONTACT_KEY)
     expect(options.dedupe).toBe('defer')
     expect(options.query.value).toEqual({})
     locale.value = 'ak'
