@@ -161,9 +161,9 @@ describe('the lists the page used to hard-code', () => {
   })
 })
 
-describe('migration 0021', () => {
+describe('migration 0022', () => {
   const migration = readFileSync(
-    resolve(process.cwd(), 'server/database/migrations/0021_department_audited_entities.sql'),
+    resolve(process.cwd(), 'server/database/migrations/0022_department_audited_entities.sql'),
     'utf8'
   )
 

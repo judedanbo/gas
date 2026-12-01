@@ -1,5 +1,6 @@
 import { requirePermission } from '../../../utils/adminHelpers'
 import { getPool } from '../../../database'
+import { severityFromRank, severityRankSql } from '../../../utils/analytics/severity'
 
 const WINDOW_HOURS: Record<string, number> = {
   '24h': 24,
@@ -12,10 +13,11 @@ const WINDOW_HOURS: Record<string, number> = {
  *
  * Aggregates abuse_incidents WHERE kind = 'fuzz_attempt' grouped by
  * (ip_hash, ua_hash) over a time window, joined to bot_signatures for
- * country / ua_family / current classification context. The top kind
- * for each row is computed from the JSON details so admins can tell at
- * a glance whether they're looking at SQLi vs XSS vs path-traversal
- * fuzzers.
+ * country / ua_family / current classification context. Each row carries
+ * the sender's worst severity and the match family of its latest attempt,
+ * so admins can tell at a glance whether they're looking at SQLi vs XSS vs
+ * path-traversal fuzzers. The worst senders come first: by severity, then
+ * by number of attempts.
  *
  * Query params:
  *   window: '24h' | '7d' | '30d' (default '7d')
@@ -30,11 +32,13 @@ const QUERY = `
     bs.country,
     bs.classification,
     COUNT(*) AS count,
-    MAX(ai.severity) AS top_severity,
+    -- Worst severity, ranked numerically: MAX() on the text would sort
+    -- alphabetically and rank 'critical' below 'info' (see severity.ts).
+    MAX(${severityRankSql('ai.severity')}) AS severity_rank,
     MAX(ai.ts) AS last_seen,
-    -- top_kind: most-common match family across this signature's incidents.
-    -- Derived by extracting details->>'$.matches[0].kind' (the first match
-    -- per incident is the highest-severity one — see fuzzPatterns.ts).
+    -- top_kind: match family of the most recent incident, from
+    -- details->>'$.matches[0].kind' (the first match per incident is the
+    -- highest-severity one — see fuzzPatterns.ts).
     SUBSTRING_INDEX(
       GROUP_CONCAT(
         JSON_UNQUOTE(JSON_EXTRACT(ai.details, '$.matches[0].kind'))
@@ -50,7 +54,7 @@ const QUERY = `
   WHERE ai.kind = 'fuzz_attempt'
     AND ai.ts >= (NOW() - INTERVAL ? HOUR)
   GROUP BY ai.ip_hash, ai.ua_hash, bs.ua_family, bs.country, bs.classification
-  ORDER BY count DESC, last_seen DESC
+  ORDER BY severity_rank DESC, count DESC, last_seen DESC
   LIMIT 20
 `
 
@@ -62,7 +66,7 @@ interface QueryRow {
   country: string | null
   classification: string | null
   count: number
-  top_severity: string
+  severity_rank: number | string
   top_kind: string | null
   last_seen: Date | string
 }
@@ -76,10 +80,6 @@ export default defineEventHandler(async (event) => {
   const pool = getPool()
   const [rows] = (await pool.query(QUERY, [hours])) as [QueryRow[], unknown]
 
-  const ALLOWED_SEVERITY = new Set(['info', 'warning', 'critical'] as const)
-  const coerceSeverity = (s: string): 'info' | 'warning' | 'critical' =>
-    (ALLOWED_SEVERITY as Set<string>).has(s) ? (s as 'info' | 'warning' | 'critical') : 'info'
-
   return {
     windowHours: hours,
     items: rows.map((r) => ({
@@ -90,7 +90,7 @@ export default defineEventHandler(async (event) => {
       country: r.country ?? null,
       classification: r.classification ?? null,
       count: Number(r.count),
-      topSeverity: coerceSeverity(String(r.top_severity || 'info')),
+      topSeverity: severityFromRank(r.severity_rank),
       topKind: r.top_kind ?? null,
       lastSeen: r.last_seen instanceof Date ? r.last_seen.toISOString() : String(r.last_seen)
     }))

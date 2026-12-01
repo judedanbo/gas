@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "91d654e3-f108-4bf7-8506-298fe146b981",
+  "id": "03a81cf2-33b8-42b0-b89e-55b8e0d15530",
   "prevId": "de31aa3c-78a2-4a2d-bc9c-d7504f7b1d5a",
   "tables": {
     "audit_logs": {
@@ -2197,127 +2197,6 @@
           ]
         }
       },
-      "checkConstraint": {}
-    },
-    "department_audited_entities": {
-      "name": "department_audited_entities",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "department_id": {
-          "name": "department_id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "display_order": {
-          "name": "display_order",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "department_audited_entities_department_id_departments_id_fk": {
-          "name": "department_audited_entities_department_id_departments_id_fk",
-          "tableFrom": "department_audited_entities",
-          "tableTo": "departments",
-          "columnsFrom": [
-            "department_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "department_audited_entities_id": {
-          "name": "department_audited_entities_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "department_audited_entity_translations": {
-      "name": "department_audited_entity_translations",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "locale": {
-          "name": "locale",
-          "type": "enum('en','ak')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "idx_audited_entity_locale": {
-          "name": "idx_audited_entity_locale",
-          "columns": [
-            "entity_id",
-            "locale"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "dept_entity_trans_entity_id_fk": {
-          "name": "dept_entity_trans_entity_id_fk",
-          "tableFrom": "department_audited_entity_translations",
-          "tableTo": "department_audited_entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "department_audited_entity_translations_id": {
-          "name": "department_audited_entity_translations_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
       "checkConstraint": {}
     },
     "department_function_translations": {
@@ -6394,6 +6273,51 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
+    "analytics_task_runs": {
+      "name": "analytics_task_runs",
+      "columns": {
+        "task": {
+          "name": "task",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_run_at": {
+          "name": "last_run_at",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cursor_id": {
+          "name": "cursor_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "analytics_task_runs_task": {
+          "name": "analytics_task_runs_task",
+          "columns": [
+            "task"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
     "bot_signatures": {
       "name": "bot_signatures",
       "columns": {
@@ -6493,6 +6417,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "reasons": {
+          "name": "reasons",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "classification": {
           "name": "classification",

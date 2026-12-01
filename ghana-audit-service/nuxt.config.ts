@@ -453,6 +453,10 @@ export default defineNuxtConfig({
       '15 3 * * *': ['analytics:retention-incidents'],
       // Decay scores on bot_signatures not seen in a week.
       '30 3 * * *': ['analytics:bot-decay'],
+      // Email new critical abuse incidents (admin lockouts, SQL-injection /
+      // path-traversal payloads). No-op until ANALYTICS_ALERT_EMAILS and SMTP
+      // are set; every pod runs it, one sends (see utils/analytics/abuseAlerts.ts).
+      '*/15 * * * *': ['analytics:abuse-alerts'],
       // Refresh HR-backed site statistics from the HR API daily at 04:00.
       // No-op until NUXT_HR_API_BASE_URL / NUXT_HR_API_KEY are configured.
       '0 4 * * *': ['hr:refresh-stats']

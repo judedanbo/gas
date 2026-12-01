@@ -2,7 +2,7 @@
  * The "Entities Audited" lists the Departmental Profile page used to hard-code,
  * by department slug, before they became admin data (/admin/departments).
  *
- * The data half of migration 0021 is generated from them, so a database that
+ * The data half of migration 0022 is generated from them, so a database that
  * already has these departments keeps showing the same lists; the department
  * seed uses them for a fresh one. A unit test checks the migration file
  * against this one, so the two cannot drift apart.

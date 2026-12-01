@@ -10,22 +10,62 @@ import { createSession } from '../../../utils/sessions'
 import { getSessionConfig } from '../../../utils/duration'
 import { checkRateLimit, createRateLimitKey, getClientIP } from '../../../utils/rateLimiter'
 import { recordIncident } from '../../../utils/analytics/recordIncident'
+import { recordIncidentDeduped } from '../../../utils/analytics/recordIncidentDeduped'
 import { isAccountLocked, nextFailureState, lockoutResetState } from '../../../utils/loginLockout'
 
-function recordFailedLogin(event: Parameters<typeof setHeader>[0], reason: string) {
+/**
+ * Records a failed_login incident for the Abuse tab. A single wrong password
+ * is routine (info); an attempt on an account that is already locked shows
+ * someone keeps trying (warning); the attempt that locks an account is a
+ * lockout, which the Abuse tab counts and lists as critical.
+ *
+ * `userId` names the account the attempt was against when it exists, so the
+ * Abuse tab can show attempts per account — which is what reveals password
+ * guessing spread over many IPs. Attempts on unknown addresses record
+ * nothing about the address.
+ */
+function recordFailedLogin(
+  event: Parameters<typeof setHeader>[0],
+  reason: string,
+  options: { severity?: 'info' | 'warning' | 'critical'; userId?: number } = {}
+) {
   // Stash is populated by the capture middleware (00-analytics.ts). Fall
   // back to nulls for the rare case where the middleware didn't run.
   const stash = event.context.analytics
   recordIncident({
     kind: 'failed_login',
-    severity: 'info',
+    severity: options.severity ?? 'info',
     ipHash: stash?.ipHash ?? null,
     ip: stash?.ip ?? null,
     uaHash: stash?.uaHash ?? null,
     routePattern: '/api/admin/auth/login',
     routePath: '/api/admin/auth/login',
-    details: { reason }
+    details: options.userId ? { reason, userId: options.userId } : { reason }
   })
+}
+
+/**
+ * An attempt the per-IP login limit turned away before any password was
+ * checked. Recorded as a failed_login (warning), at most once a minute per
+ * IP, so sustained guessing still shows on the Abuse tab and in the score
+ * without one row per refused request.
+ */
+function recordRefusedLogin(event: Parameters<typeof setHeader>[0]) {
+  const stash = event.context.analytics
+  recordIncidentDeduped(
+    {
+      kind: 'failed_login',
+      severity: 'warning',
+      ipHash: stash?.ipHash ?? null,
+      ip: stash?.ip ?? null,
+      uaHash: stash?.uaHash ?? null,
+      routePattern: '/api/admin/auth/login',
+      routePath: '/api/admin/auth/login',
+      details: { reason: 'rate_limited' }
+    },
+    'rate_limited',
+    60
+  )
 }
 
 const loginSchema = z.object({
@@ -67,6 +107,7 @@ async function handleLogin(event: H3Event) {
   setHeader(event, 'X-RateLimit-Reset', Math.ceil(resetTime / 1000).toString())
 
   if (isLimited) {
+    recordRefusedLogin(event)
     throw createError({
       statusCode: 429,
       statusMessage: 'Too Many Requests',
@@ -139,7 +180,7 @@ async function handleLogin(event: H3Event) {
       ipAddress: clientIP,
       userAgent: getHeader(event, 'user-agent') || null
     })
-    recordFailedLogin(event, 'account_locked')
+    recordFailedLogin(event, 'account_locked', { severity: 'warning', userId: user.id })
 
     throw createError({
       statusCode: 429,
@@ -172,7 +213,11 @@ async function handleLogin(event: H3Event) {
       ipAddress: clientIP,
       userAgent: getHeader(event, 'user-agent') || null
     })
-    recordFailedLogin(event, failure.lockedUntil !== null ? 'account_locked' : 'invalid_password')
+    if (failure.lockedUntil !== null) {
+      recordFailedLogin(event, 'account_locked', { severity: 'critical', userId: user.id })
+    } else {
+      recordFailedLogin(event, 'invalid_password', { userId: user.id })
+    }
 
     throw createError({
       statusCode: 401,
@@ -194,7 +239,13 @@ async function handleLogin(event: H3Event) {
       ipAddress: clientIP,
       userAgent: getHeader(event, 'user-agent') || null
     })
-    recordFailedLogin(event, `status_${user.status}`)
+    // The right password for a switched-off account means someone still has
+    // it (a former member of staff, or a leak): worth a warning. A pending
+    // invitation is just someone signing in too early.
+    recordFailedLogin(event, `status_${user.status}`, {
+      severity: user.status === 'inactive' ? 'warning' : 'info',
+      userId: user.id
+    })
 
     throw createError({
       statusCode: 403,

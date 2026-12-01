@@ -161,6 +161,10 @@ export const botSignatures = mysqlTable(
     rateLimitHits24h: int('rate_limit_hits_24h').notNull().default(0),
     failedLogins24h: int('failed_logins_24h').notNull().default(0),
     score: int('score').notNull().default(0),
+    // Why the detector gave its latest score: reason codes from score.ts
+    // (e.g. "fuzz_attempt(3):+50"), shown on the Abuse tab. NULL until the
+    // detector next scores the row.
+    reasons: json('reasons').$type<string[]>(),
     classification: varchar('classification', { length: 16 }).notNull().default('clean'),
     notes: text('notes'),
     decidedBy: int('decided_by').references(() => users.id, { onDelete: 'set null' }),
@@ -181,8 +185,13 @@ export const botSignatures = mysqlTable(
  * Severity 'info' is retained 90 days; 'warning' / 'critical' for 1 year.
  *
  * kind values: 'rate_limit_api' | 'rate_limit_download' | 'rate_limit_form'
- *            | 'failed_login' | 'probing_path' | 'header_anomaly'
- *            | 'download_burst' | 'crawl_burst' | 'fuzz_attempt'
+ *            | 'failed_login' | 'probing_path' | 'fuzz_attempt'
+ *            | 'signature_abusive' (the detector: a visitor became abusive)
+ *            | 'crawl_burst' (older rows: the detector's hourly "still
+ *              abusive" incident, replaced by signature_abusive)
+ *
+ * Missing request headers and download bursts are not incidents: they feed
+ * the detector's score (score.ts) and show among its reasons.
  */
 export const abuseIncidents = mysqlTable(
   'abuse_incidents',
@@ -208,6 +217,21 @@ export const abuseIncidents = mysqlTable(
     index('idx_inc_severity_ts').on(table.severity, table.ts)
   ]
 )
+
+/**
+ * analytics_task_runs — one row per scheduled analytics task that other code
+ * needs to know about: when it last ran (the Abuse tab shows how fresh the
+ * detector's scores are) and, for the alert task, how far it has got
+ * (cursor_id = the last abuse_incidents.id it has emailed about). Every pod
+ * runs the scheduled tasks, so a task that must act once claims its work
+ * with a conditional update on cursor_id.
+ */
+export const analyticsTaskRuns = mysqlTable('analytics_task_runs', {
+  task: varchar('task', { length: 64 }).primaryKey(),
+  lastRunAt: datetime('last_run_at', { fsp: 3 }).notNull(),
+  cursorId: bigint('cursor_id', { mode: 'number', unsigned: true }),
+  result: json('result')
+})
 
 /**
  * search_queries — slim per-search log feeding the admin Insights tab.
@@ -253,5 +277,6 @@ export type BotSignature = typeof botSignatures.$inferSelect
 export type NewBotSignature = typeof botSignatures.$inferInsert
 export type AbuseIncident = typeof abuseIncidents.$inferSelect
 export type NewAbuseIncident = typeof abuseIncidents.$inferInsert
+export type AnalyticsTaskRun = typeof analyticsTaskRuns.$inferSelect
 export type SearchQuery = typeof searchQueries.$inferSelect
 export type NewSearchQuery = typeof searchQueries.$inferInsert

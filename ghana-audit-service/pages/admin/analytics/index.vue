@@ -51,6 +51,9 @@
       {{ error }}
     </div>
 
+    <!-- Abuse, last 24 hours -->
+    <AdminAnalyticsAbuseOverviewCard class="mb-6" />
+
     <!-- Top-line stats -->
     <div class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-4">
       <AdminAnalyticsStatCard

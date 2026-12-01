@@ -27,7 +27,7 @@ const dbConfig = {
 // Key functions are English only here; Akan is entered at /admin/departments.
 // Migration 0015 adds the same lists to a database seeded before they existed.
 // The "Entities Audited" lists come from seeds/data/department-audited-entities.ts,
-// which migration 0021 copies into a database seeded before they existed.
+// which migration 0022 copies into a database seeded before they existed.
 const departmentsData: Array<{
   slug: string
   displayOrder: number
