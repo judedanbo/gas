@@ -3346,3 +3346,29 @@ npm run test:run && npm run lint && npm run format:check && npm run typecheck
 - Confetti or other themes.
 - Pre-scheduling several occasions.
 - The existing raw-IP logging of `/api/announcement` and `/api/i18n/languages` from CitizensEye pages (spec, constraint 10).
+
+## Implementation notes (2026-12-01)
+
+Built on `ccr-d6741913-nkjade` by a coordinating session and three sub-sessions:
+
+| Work | Plan tasks | Branch |
+|---|---|---|
+| Foundation (coordinator) | 2, 3, 6 Step 1 | `ccr-d6741913-nkjade` |
+| Backend | 4–8 | `ccr-d6741913-nkjade-backend` |
+| Public decorations | 9–11, 13 | `ccr-d6741913-nkjade-public-ui` |
+| Admin page | 12 | `ccr-d6741913-nkjade-admin-ui` |
+
+The coordinator then did Task 14 on `ccr-d6741913-nkjade`.
+
+**Departures from the code above:**
+- **`seasonalThemeStore.test.ts`:** the fake driver answers writes (method `execute`) with `[{ insertId: 1, affectedRows: 1 }]`, because Drizzle's mysql-proxy reads `rows[0].insertId` after an insert.
+- **`tests/unit/components/common/SiteContactLinks.test.ts`:** stubs `useSeasonalTheme` (everything off), because `AppHeader` now calls it.
+- **`.github/workflows/ci.yml`:** the e2e job's spec list includes `seasonal-theme.spec.ts`. CI runs only the specs it names.
+- **`tests/unit/components/admin/seasonalThemePage.test.ts`** (new, 8 tests) mounts the real admin page.
+- **Type files** use relative imports (`../utils/seasonalTheme`), like their neighbours.
+
+**Still open at merge time:**
+- `npm run db:apply` hasn't been run against a real MySQL.
+- The `ak.json` strings are still to be supplied.
+- The browser checks in Task 11 Step 6 and Task 12 Step 5 are for staging.
+- The e2e "no CSP violations" test fails without a database: images that fail to load trip the CSP on NuxtImg's inline `onerror`. `csp.spec.ts` asserts the same thing on `/`, so both behave alike in CI.

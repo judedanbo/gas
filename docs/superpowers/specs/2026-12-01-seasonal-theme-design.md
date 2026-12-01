@@ -1,7 +1,7 @@
 # Seasonal Theme (Christmas) — Design Spec
 
 **Date:** 2026-12-01
-**Status:** Approved (decisions confirmed 2026-12-01)
+**Status:** Implemented on `ccr-d6741913-nkjade` (2026-12-01); staging QA pending
 **Branch:** `feature/seasonal-theme`
 **Implementation plan:** `docs/superpowers/plans/2026-12-01-seasonal-theme.md`
 
