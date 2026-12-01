@@ -24,14 +24,15 @@
             </h2>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
               The Audit Service is made up of {{ departmentCountText }}. A Deputy Auditor-General
-              (DAG) heads each department. Most focus on audit delivery across different sectors,
-              while the Finance and Administration Department provides essential support services to
-              audit staff across the country.
+              (DAG) heads each department, supported by Assistant Auditors-General who serve as
+              sector or regional heads. Most departments deliver audits across different parts of
+              the public sector, while the Finance, Administration and Human Resource Department
+              manages the Service's people, training, finances, budget and assets.
             </p>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed">
-              In addition, several specialized units operate directly under the Auditor-General's
-              Office, providing legal, public affairs, parliamentary liaison, internal audit, and
-              quality assurance services.
+              In addition, operational support units work with the Auditor-General and the
+              departments: Legal, Quality Assurance, Internal Audit, Public Relations, Parliamentary
+              Affairs, and Planning, Research, Monitoring and Evaluation.
             </p>
           </div>
           <UiStatGrid :stats="overviewStats" :columns="3" variant="card" />
@@ -105,12 +106,12 @@
       </div>
     </section>
 
-    <!-- Finance & Administration Department -->
+    <!-- Finance, Administration and Human Resource Department -->
     <section class="section">
       <div class="container">
         <UiSectionHeader
-          title="Finance & Administration Department"
-          description="Provides support services to all audit staff across the country through nine specialized units"
+          title="Finance, Administration and Human Resource Department"
+          description="Manages the Service's human resources, training, finances, budget and assets through six units, each headed by a Director"
         />
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <UiInfoCard
@@ -130,12 +131,12 @@
     <section class="section bg-gray-50 dark:bg-gray-900">
       <div class="container">
         <UiSectionHeader
-          title="Units Under the Auditor-General's Office"
-          description="Specialized units reporting directly to the Auditor-General"
+          title="Operational Support Units"
+          description="Units that support the Auditor-General and the departments"
         />
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <UiInfoCard
-            v-for="unit in specializedUnits"
+            v-for="unit in supportUnits"
             :key="unit.name"
             :icon="unit.icon"
             :title="unit.name"
@@ -158,9 +159,11 @@
               Our Audit Methodology
             </h2>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-8">
-              All departments follow standardized audit methodologies aligned with International
-              Standards of Supreme Audit Institutions (ISSAI). Our approach ensures consistency,
-              quality, and compliance across all audit engagements.
+              All departments follow standardized audit methodologies aligned with the International
+              Standards of Supreme Audit Institutions (ISSAIs): the Financial (FAM), Compliance
+              (CAM), Performance (PAM) and Information Systems (ISAM) audit methodologies. The Audit
+              Management Information System (AMIS) supports the planning, execution, supervision,
+              review, reporting and follow-up of audit work.
             </p>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div v-for="step in methodologySteps" :key="step.number" class="text-center">
@@ -204,7 +207,8 @@
           <h2 class="text-2xl md:text-3xl font-heading font-bold text-white mb-4">Our Workforce</h2>
           <p class="text-white/90 max-w-[600px] mx-auto mb-10">
             The Ghana Audit Service employs qualified professionals across various disciplines to
-            deliver high-quality audit services.
+            deliver high-quality audit services. Our Strategic Plan 2026-2030 sets a target of at
+            least 800 professional staff by 2030.
           </p>
           <!-- Figures set at /admin/site-stats -->
           <UiStatGrid
@@ -246,16 +250,42 @@
 
   // What the admin form does not hold yet, matched to a department by its
   // slug: the card icon and the "Entities Audited" list. A department without
-  // an entry gets the default icon and no list.
+  // an entry gets the default icon and no list. The lists follow the Strategic
+  // Plan 2026-2030 (section 7, "The Six Pillars"), which has a Local Government
+  // and an Educational Institutions Audit Department where the two EIDA zones
+  // were: both sets are listed, so the page is right whichever the admin has.
   const DEFAULT_DEPARTMENT_ICON = 'heroicons:building-office'
   const DEPARTMENT_EXTRAS: Record<string, { icon: string; entities?: string[] }> = {
     'central-government-audit': {
       icon: 'heroicons:building-library',
-      entities: ['Ministries', 'Departments', 'Agencies', 'Foreign Missions']
+      entities: ['Ministries', 'Departments', 'Agencies', 'Ghana Missions Abroad']
     },
     'commercial-audit': {
       icon: 'heroicons:briefcase',
-      entities: ['Public Boards', 'Corporations', 'Bank of Ghana', 'Statutory Institutions']
+      entities: [
+        'Statutory Boards',
+        'Public Corporations',
+        'State Enterprises',
+        'Petroleum Revenue'
+      ]
+    },
+    'local-government-audit': {
+      icon: 'heroicons:map',
+      entities: [
+        'Metropolitan Assemblies',
+        'Municipal Assemblies',
+        'District Assemblies',
+        'Traditional Councils'
+      ]
+    },
+    'educational-institutions-audit': {
+      icon: 'heroicons:academic-cap',
+      entities: [
+        'Pre-Tertiary Institutions',
+        'Colleges of Education',
+        'Public Universities',
+        'Technical Universities'
+      ]
     },
     'eida-southern-zone': {
       icon: 'heroicons:academic-cap',
@@ -277,14 +307,24 @@
     },
     'performance-special-audit': {
       icon: 'heroicons:chart-bar',
-      entities: ['Government Programs', 'Public Office Activities', 'Special Funds', 'IT Systems']
+      entities: [
+        'Government Programmes',
+        'Infrastructure Projects',
+        'Information Systems',
+        'Environmental Management'
+      ]
     },
     'finance-admin-hr': { icon: 'heroicons:building-office-2' }
   }
 
+  /** A slug entered with or without "-department" on the end finds the same entry. */
+  function departmentExtras(slug: string) {
+    return DEPARTMENT_EXTRAS[slug] ?? DEPARTMENT_EXTRAS[slug.replace(/-department$/, '')]
+  }
+
   const departmentCards = computed(() =>
     departments.value.map((dept) => {
-      const extras = DEPARTMENT_EXTRAS[dept.slug]
+      const extras = departmentExtras(dept.slug)
       const head = dept.head
         ? [dept.head.name, dept.head.position].filter(Boolean).join(', ')
         : 'Deputy Auditor-General'
@@ -322,9 +362,11 @@
     return word ? `${word} (${count}) ${noun}` : `${count} ${noun}`
   })
 
+  // The units of the Finance, Administration and Human Resource Department and
+  // the support units, as in the Plan's organogram (Figure 4.0) and section 7.
   const financeAdminUnits = [
     {
-      name: 'Accounts',
+      name: 'Finance',
       icon: 'heroicons:calculator',
       description: 'Manages financial accounting and reporting for the Service.'
     },
@@ -334,29 +376,9 @@
       description: 'Handles budget preparation, monitoring and expenditure control.'
     },
     {
-      name: 'Payroll',
-      icon: 'heroicons:banknotes',
-      description: 'Processes staff compensation and related payments.'
-    },
-    {
-      name: 'Human Resource',
+      name: 'Administration & Human Resource',
       icon: 'heroicons:user-group',
-      description: 'Manages recruitment, placement and staff welfare.'
-    },
-    {
-      name: 'IT Technical',
-      icon: 'heroicons:computer-desktop',
-      description: 'Provides IT infrastructure and systems support.'
-    },
-    {
-      name: 'Training & Human Resource Development',
-      icon: 'heroicons:academic-cap',
-      description: 'Coordinates professional development and capacity building.'
-    },
-    {
-      name: 'Estates',
-      icon: 'heroicons:building-office-2',
-      description: 'Manages office facilities and property maintenance.'
+      description: "Manages recruitment, placement and staff welfare, and the Service's assets."
     },
     {
       name: 'Procurement',
@@ -364,38 +386,50 @@
       description: 'Handles purchasing and supply chain operations.'
     },
     {
-      name: 'Transport',
-      icon: 'heroicons:truck',
-      description: 'Manages vehicle fleet and transportation logistics.'
+      name: 'IPPD',
+      icon: 'heroicons:banknotes',
+      description:
+        'Processes staff compensation through the Integrated Personnel and Payroll Database.'
+    },
+    {
+      name: 'Training',
+      icon: 'heroicons:academic-cap',
+      description: 'Coordinates professional development and capacity building.'
     }
   ]
 
-  const specializedUnits = [
-    {
-      name: 'Internal Audit',
-      icon: 'heroicons:magnifying-glass',
-      description: 'Conducts internal audits of the Ghana Audit Service itself.'
-    },
+  const supportUnits = [
     {
       name: 'Legal',
       icon: 'heroicons:scale',
-      description: 'Provides legal advice and handles litigation matters for the Service.'
+      description: 'Handles legal matters, prosecutions, surcharges and assets declarations.'
     },
     {
-      name: 'Public Affairs',
-      icon: 'heroicons:megaphone',
-      description: 'Manages public relations, communications and stakeholder engagement.'
-    },
-    {
-      name: 'Parliamentary',
-      icon: 'heroicons:building-library',
-      description:
-        'Coordinates with Parliament on audit reports, PAC hearings and legislative matters.'
-    },
-    {
-      name: 'Quality Assurance, Monitoring & Evaluation',
+      name: 'Quality Assurance',
       icon: 'heroicons:clipboard-document-check',
-      description: 'Ensures audit quality standards, monitors performance and evaluates outcomes.'
+      description:
+        'Monitors audit quality and promotes compliance with standards and methodologies.'
+    },
+    {
+      name: 'Internal Audit',
+      icon: 'heroicons:magnifying-glass',
+      description: 'Ensures internal risk management and governance within the Service.'
+    },
+    {
+      name: 'Public Relations',
+      icon: 'heroicons:megaphone',
+      description: 'Links the Service to the media, civil society organisations and the public.'
+    },
+    {
+      name: 'Parliamentary Affairs',
+      icon: 'heroicons:building-library',
+      description: 'Links the Service to Parliament, including the Public Accounts Committee.'
+    },
+    {
+      name: 'Planning, Research, Monitoring & Evaluation',
+      icon: 'heroicons:presentation-chart-line',
+      description:
+        'Coordinates the development of plans, conducts research, and monitors and evaluates performance.'
     }
   ]
 
@@ -408,8 +442,8 @@
     ...structureStats.value,
     {
       icon: 'heroicons:clipboard-document-list',
-      value: specializedUnits.length,
-      label: "AG's Office Units"
+      value: supportUnits.length,
+      label: 'Support Units'
     }
   ])
 

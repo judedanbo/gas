@@ -20,30 +20,30 @@
 </template>
 
 <script setup lang="ts">
+  import { MISSION_STATEMENT, VISION_STATEMENT } from '~/utils/strategicPlan'
+
   const aboutCards = [
     {
       icon: 'heroicons:building-library',
       title: 'Who We Are',
       description:
-        'The supreme audit institution of Ghana established by the Constitution to ensure public accountability.'
+        'The Supreme Audit Institution of Ghana and one of the monitoring and accountability organs of the state.'
     },
     {
       icon: 'heroicons:flag',
       title: 'Our Mission',
-      description:
-        'To promote good governance, accountability and transparency in the management of public resources.'
+      description: MISSION_STATEMENT
     },
     {
       icon: 'heroicons:eye',
       title: 'Our Vision',
-      description:
-        'To be a world-class supreme audit institution that contributes to improved public financial management.'
+      description: VISION_STATEMENT
     },
     {
       icon: 'heroicons:document',
       title: 'Our Mandate',
       description:
-        'Constitutional mandate to audit all public accounts and report to Parliament on the proper use of public funds.'
+        'A constitutional mandate to audit all public offices and report our findings and recommendations to Parliament.'
     }
   ]
 </script>

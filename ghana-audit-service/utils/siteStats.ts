@@ -49,7 +49,7 @@ export const SITE_STAT_SECTION_META: Record<
   about_departments: {
     title: 'About — Departmental Profile: Organizational Structure',
     description:
-      'Shown between two figures the page counts for itself: the departments published at /admin/departments and the units listed under the Auditor-General’s Office.'
+      'Shown between two figures the page counts for itself: the departments published at /admin/departments and the operational support units it lists.'
   },
   about_workforce: {
     title: 'About — Departmental Profile: Our Workforce',
@@ -154,6 +154,11 @@ export interface DefaultSiteStat {
  * (tests/unit/utils/siteStats.test.ts keeps the two in step), the seed script
  * does the same, and useSiteStats falls back to them if the API cannot be
  * reached. After that they are edited at /admin/site-stats, not here.
+ *
+ * Migration 0019 is such an edit: it moves the staff figures that still read
+ * as inserted to those of the Strategic Plan 2026-2030 (2,278 staff, 1,729
+ * operational, 550 qualified accountants). The values below stay what 0018
+ * inserts, and what 0019 looks for.
  */
 export const DEFAULT_SITE_STATS: readonly DefaultSiteStat[] = [
   // Home page counters, also "Who We Are" on /about (no icons)

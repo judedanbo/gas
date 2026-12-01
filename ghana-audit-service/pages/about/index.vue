@@ -24,15 +24,17 @@
               Who We Are
             </h2>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
-              The Ghana Audit Service (GAS) is Ghana's Supreme Audit Institution (SAI), established
-              under Article 187 of the 1992 Constitution. For over {{ serviceSpan }}, we have been
-              the guardians of the public purse, ensuring that public funds are used efficiently,
-              effectively, and in accordance with the law.
+              The Ghana Audit Service (GAS) is the Supreme Audit Institution (SAI) of the Republic
+              of Ghana and one of the monitoring and accountability organs of the state. It is the
+              Public Service institution through which the Auditor-General carries out the mandate
+              given by the 1992 Constitution. For over {{ serviceSpan }}, we have been guardians of
+              the public purse, ensuring that public funds are used efficiently, effectively, and in
+              accordance with the law.
             </p>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
-              As an independent constitutional body, we audit the accounts of all public offices
-              including Ministries, Departments, Agencies, Metropolitan, Municipal and District
-              Assemblies, public boards, corporations, and other public institutions.
+              With a constitutionally guaranteed mandate, the Service audits public offices across
+              central and local government administrations, public educational institutions, public
+              corporations, and all entities created by the Constitution or an Act of Parliament.
             </p>
             <!-- The home page figures (/admin/site-stats) -->
             <div
@@ -58,35 +60,115 @@
       </div>
     </section>
 
-    <!-- Mission, Vision, Values -->
+    <!-- Mission, Vision, Philosophy -->
     <section class="section bg-gray-50 dark:bg-gray-900">
       <div class="container">
         <UiSectionHeader
           title="Our Purpose"
           description="Guided by our commitment to public accountability"
         />
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           <UiInfoCard
             icon="heroicons:flag"
             title="Our Mission"
-            description="To promote good governance, accountability and transparency in the management of public resources through quality auditing and reporting to Parliament."
+            :description="MISSION_STATEMENT"
             variant="centered"
           />
           <UiInfoCard
             icon="heroicons:eye"
             title="Our Vision"
-            description="To be a world-class Supreme Audit Institution that contributes to improved public financial management for national development."
+            :description="VISION_STATEMENT"
             variant="centered"
           />
-          <UiInfoCard icon="heroicons:scale" title="Our Core Values" variant="centered">
-            <UiCheckList :items="coreValues" icon="dot" divided spacing="sm" />
-          </UiInfoCard>
+        </div>
+        <div
+          class="mt-6 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 border-l-4 border-l-primary dark:border-l-primary-200 rounded-lg p-6 md:p-8"
+        >
+          <h3
+            class="text-sm font-semibold uppercase tracking-wider text-primary dark:text-primary-200 mb-2"
+          >
+            Our Philosophy
+          </h3>
+          <p class="text-xl font-heading font-bold text-gray-900 dark:text-white m-0">
+            {{ PHILOSOPHY.title }}
+          </p>
+          <p
+            v-for="paragraph in PHILOSOPHY.paragraphs"
+            :key="paragraph"
+            class="text-gray-600 dark:text-gray-400 leading-relaxed mt-3 mb-0"
+          >
+            {{ paragraph }}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Values -->
+    <section class="section">
+      <div class="container">
+        <UiSectionHeader title="Our Core Values" :description="CORE_VALUES_INTRO" />
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <UiInfoCard
+            v-for="value in CORE_VALUES"
+            :key="value.title"
+            :icon="value.icon"
+            :title="value.title"
+            :description="value.description"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Guiding Principles -->
+    <section class="section bg-gray-50 dark:bg-gray-900">
+      <div class="container">
+        <UiSectionHeader title="Our Guiding Principles" :description="GUIDING_PRINCIPLES_INTRO" />
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6">
+          <UiInfoCard
+            v-for="(principle, index) in GUIDING_PRINCIPLES"
+            :key="principle.title"
+            :icon="principle.icon"
+            :title="principle.title"
+            :description="principle.description"
+            :class="index < 3 ? 'lg:col-span-2' : 'lg:col-span-3'"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Strategic Goals -->
+    <section class="section">
+      <div class="container">
+        <UiSectionHeader
+          title="Our Strategic Goals"
+          :description="`The four goals of our ${STRATEGIC_PLAN_TITLE}`"
+        />
+        <ol class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 list-none p-0 m-0">
+          <li
+            v-for="(goal, index) in STRATEGIC_GOALS"
+            :key="goal"
+            class="bg-gray-100 dark:bg-gray-800 rounded-lg p-6"
+          >
+            <span
+              class="block text-xs font-semibold uppercase tracking-wider text-primary dark:text-primary-200 mb-2"
+            >
+              Goal {{ index + 1 }}
+            </span>
+            <span class="block font-semibold text-gray-900 dark:text-white leading-snug">
+              {{ goal }}
+            </span>
+          </li>
+        </ol>
+        <div class="text-center mt-8">
+          <NuxtLink :to="STRATEGIC_PLAN_PATH" class="btn-primary">
+            View {{ STRATEGIC_PLAN_TITLE }}
+          </NuxtLink>
         </div>
       </div>
     </section>
 
     <!-- Constitutional Mandate -->
-    <section class="section">
+    <section class="section bg-gray-50 dark:bg-gray-900">
       <div class="container">
         <div class="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-10">
           <div>
@@ -96,20 +178,28 @@
               Constitutional Mandate
             </h2>
             <p class="text-gray-600 dark:text-gray-400 leading-relaxed mb-6">
-              Under Article 187 of the 1992 Constitution of Ghana, the Auditor-General is mandated
-              to audit and report on the public accounts of Ghana and all public offices. This
-              includes:
+              The 1992 Constitution (Articles 184, 187 and 286) gives the Auditor-General a broad
+              mandate to audit public offices and report the findings to Parliament. Any public
+              institution or body established by the Constitution or by an Act of Parliament
+              automatically falls under the purview of the Auditor-General. Public offices include:
             </p>
             <UiCheckList :items="mandateItems" icon="check" divided />
+
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mt-10 mb-4">
+              Powers and Safeguards
+            </h3>
+            <UiCheckList :items="mandatePowers" icon="check" divided />
           </div>
           <div>
-            <div class="bg-gray-100 dark:bg-gray-800 rounded-lg p-6">
-              <h4
+            <div
+              class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6"
+            >
+              <h3
                 class="text-base mb-4 font-semibold flex items-center gap-2 text-gray-900 dark:text-white"
               >
                 <Icon name="heroicons:document" class="w-5 h-5" aria-hidden="true" />
                 Legal Framework
-              </h4>
+              </h3>
               <UiCheckList :items="legalFramework" icon="bullet" spacing="sm" icon-color="gray" />
               <UiViewAllLink
                 to="/publications/applicable-laws"
@@ -124,13 +214,13 @@
     </section>
 
     <!-- About Navigation Cards -->
-    <section class="section bg-gray-50 dark:bg-gray-900">
+    <section class="section">
       <div class="container">
         <UiSectionHeader
           title="Learn More About Us"
           description="Explore our history, leadership, and organizational structure"
         />
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <UiInfoCard
             v-for="nav in aboutNavigation"
             :key="nav.title"
@@ -145,7 +235,7 @@
     </section>
 
     <!-- International Affiliations -->
-    <section class="section">
+    <section class="section bg-gray-50 dark:bg-gray-900">
       <div class="container">
         <UiSectionHeader
           title="International Affiliations"
@@ -159,8 +249,6 @@
             :title="affiliation.name"
             :description="affiliation.description"
             variant="centered"
-            :bordered="false"
-            class="bg-gray-100 dark:bg-gray-800"
           />
         </div>
       </div>
@@ -169,6 +257,18 @@
 </template>
 
 <script setup lang="ts">
+  import {
+    CORE_VALUES,
+    CORE_VALUES_INTRO,
+    GUIDING_PRINCIPLES,
+    GUIDING_PRINCIPLES_INTRO,
+    MISSION_STATEMENT,
+    PHILOSOPHY,
+    STRATEGIC_GOALS,
+    STRATEGIC_PLAN_PATH,
+    STRATEGIC_PLAN_TITLE,
+    VISION_STATEMENT
+  } from '~/utils/strategicPlan'
   import { YEARS_OF_SERVICE_STAT_KEY } from '~/utils/siteStats'
 
   // Overview statistics: the same four figures as the home page, set at
@@ -202,34 +302,57 @@
   // Breadcrumbs
   const breadcrumbs = [{ label: 'About Us', path: '/about' }]
 
-  // Core values
-  const coreValues = ['Independence', 'Integrity', 'Professionalism', 'Excellence', 'Innovation']
-
-  // Constitutional mandate items
+  // Constitutional mandate (section 2 of the Strategic Plan 2026-2030)
   const mandateItems = [
-    'Central government ministries, departments and agencies',
-    'Regional coordinating councils',
-    'Metropolitan, Municipal and District Assemblies',
-    'Public boards, corporations, and other public institutions',
-    'Bodies or organizations established by Act of Parliament',
-    'Bodies receiving government subventions'
+    'The Central Bank and the courts',
+    'Central government administrations: Ministries, Departments and Agencies',
+    'Local government administrations: Metropolitan, Municipal and District Assemblies',
+    'Public educational institutions',
+    'Public corporations and other entities established by an Act of Parliament'
+  ]
+
+  const mandatePowers = [
+    'The Auditor-General audits the half-yearly Foreign Exchange Receipts and Payments statements prepared by the Bank of Ghana and reports the findings to Parliament (Article 184).',
+    'Public office holders declare their assets and liabilities to the Auditor-General before taking office, every four years after that and on leaving office (Article 286).',
+    'The Auditor-General may disallow unlawful expenditure and surcharge those responsible for unauthorised spending, unaccounted funds, or losses arising from negligence or misconduct.',
+    'In performing these functions, the Auditor-General is not subject to the direction or control of any other person or authority.',
+    'The President, acting on the advice of the Council of State, may request the Auditor-General to audit the accounts of any such body in the public interest (Article 187(8)).'
   ]
 
   // Legal framework
   const legalFramework = [
-    '1992 Constitution of Ghana (Article 187-189)',
+    '1992 Constitution of Ghana (Articles 184, 187-189 and 286)',
     'Audit Service Act, 2000 (Act 584)',
     'Public Financial Management Act, 2016 (Act 921)',
+    'Public Office Holders (Declaration of Assets and Disqualification) Act, 1998 (Act 550)',
     'Internal Audit Agency Act, 2003 (Act 658)'
   ]
 
   // About navigation
-  const aboutNavigation = computed(() => [
+  const aboutNavigation = [
     {
       icon: 'heroicons:book-open',
       title: 'The Service',
-      description: `Our history, evolution, and key milestones over ${serviceSpan.value}`,
+      description: 'Our history, core functions, and the types of audit we conduct',
       to: '/about/the-service'
+    },
+    {
+      icon: 'heroicons:users',
+      title: 'Board Members',
+      description: 'The Audit Service Board, which governs the Service',
+      to: '/about/board-members'
+    },
+    {
+      icon: 'heroicons:user-group',
+      title: 'Management Team',
+      description: 'The Auditor-General and the Deputy Auditors-General',
+      to: '/about/management-team'
+    },
+    {
+      icon: 'heroicons:building-office',
+      title: 'Departmental Profile',
+      description: 'Our six departments and the units that support them',
+      to: '/about/departmental-profile'
     },
     {
       icon: 'heroicons:user',
@@ -238,24 +361,12 @@
       to: '/about/past-auditors-general'
     },
     {
-      icon: 'heroicons:user-group',
-      title: 'Management Team',
-      description: 'Meet our current leadership and organizational structure',
-      to: '/about/management-team'
-    },
-    {
-      icon: 'heroicons:users',
-      title: 'Board Members',
-      description: 'Meet the members of the governing board',
-      to: '/about/board-members'
-    },
-    {
-      icon: 'heroicons:building-office',
-      title: 'Departmental Profile',
-      description: 'Our departments, functions, and areas of specialization',
-      to: '/about/departmental-profile'
+      icon: 'heroicons:flag',
+      title: STRATEGIC_PLAN_TITLE,
+      description: 'Our goals, targets, and how we will measure progress',
+      to: STRATEGIC_PLAN_PATH
     }
-  ])
+  ]
 
   // International affiliations
   const affiliations = [
@@ -269,7 +380,7 @@
       name: 'AFROSAI-E',
       icon: 'heroicons:globe-americas',
       description:
-        'African Organisation of Supreme Audit Institutions (English-speaking) - promoting cooperation among African SAIs.'
+        'African Organisation of English-speaking Supreme Audit Institutions - promoting cooperation among African SAIs.'
     },
     {
       name: 'ISSAI',

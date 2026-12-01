@@ -102,7 +102,7 @@
         <div class="container">
           <UiSectionHeader
             title="Deputy Auditors-General"
-            description="Senior leadership overseeing key operational areas"
+            description="Each Deputy Auditor-General heads a department, supported by Assistant Auditors-General who serve as sector or regional heads"
           />
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div
@@ -231,8 +231,8 @@
             Contact Our Leadership
           </h2>
           <p class="text-white/90 leading-relaxed mb-8">
-            For official inquiries or to reach our management team, please contact our Corporate
-            Affairs unit.
+            For official inquiries or to reach our management team, please contact our Public
+            Relations Unit.
           </p>
           <div class="flex gap-4 justify-center flex-wrap">
             <a href="mailto:info@audit.gov.gh" class="btn-accent btn-lg">Send Email</a>

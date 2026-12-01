@@ -298,7 +298,7 @@
                 v-model="form.translations[locale].strategy.imageUrl"
                 type="image"
                 label="Picture"
-                help-text="Shown beside the text; without one a placeholder is shown. JPEG, PNG, WebP or GIF, up to 5MB."
+                help-text="Shown beside the text; without one the cover of the Strategic Plan 2026-2030 is shown. JPEG, PNG, WebP or GIF, up to 5MB."
                 :error="errors[`translations.${locale}.strategy.imageUrl`]"
               />
               <AdminFormAdminTextarea

@@ -261,17 +261,17 @@
               :alt="content.strategy.imageAlt"
               class="w-full aspect-[4/3] object-cover rounded-lg"
             />
-            <div
+            <!-- No picture of its own: the cover of the Strategic Plan -->
+            <UiBaseImage
               v-else
-              class="w-full aspect-[4/3] bg-gray-100 dark:bg-gray-800 rounded-lg flex flex-col items-center justify-center gap-4"
-            >
-              <Icon
-                name="heroicons:chart-bar"
-                class="w-24 h-24 text-gray-400 dark:text-gray-500"
-                aria-hidden="true"
-              />
-              <span class="text-gray-400 dark:text-gray-500 text-sm">Strategic Vision</span>
-            </div>
+              :src="planCover.url"
+              :alt="planCover.alt"
+              :width="planCover.width"
+              :height="planCover.height"
+              sizes="xs:100vw sm:384px"
+              fallback-icon="heroicons:chart-bar"
+              class="block w-full max-w-sm h-auto aspect-[1000/1414] mx-auto rounded-lg shadow-lg ring-1 ring-black/10"
+            />
           </div>
         </div>
       </div>
@@ -283,6 +283,7 @@
   import type { SiteStat } from '~/types'
   import { hasRichText, isSitePath, type TheServiceContent } from '~/utils/theServicePage'
   import { sanitizeHtml } from '~/utils/sanitizeHtml'
+  import { SITE_DOCUMENTS } from '~/utils/siteDocuments'
 
   /**
    * The body of /about/the-service. The text comes from /admin/the-service
@@ -304,6 +305,9 @@
   })
 
   const localePath = useLocalePath()
+
+  /** Shown beside the strategic direction until a picture is uploaded for it. */
+  const planCover = SITE_DOCUMENTS.strategicPlan.cover
 
   const storyBody = computed(() =>
     hasRichText(props.content.story.body) ? sanitizeHtml(props.content.story.body) : ''
