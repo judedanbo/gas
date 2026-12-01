@@ -13,20 +13,32 @@
       <!-- Loading skeleton -->
       <div v-if="pending" class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10" aria-hidden="true">
         <div
-          class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-8 animate-pulse space-y-4"
+          class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden animate-pulse"
         >
-          <div class="h-5 w-28 bg-gray-200 dark:bg-gray-700 rounded-full" />
-          <div class="h-7 bg-gray-200 dark:bg-gray-700 rounded" />
-          <div class="h-7 w-3/4 bg-gray-200 dark:bg-gray-700 rounded" />
-          <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded" />
-          <div class="h-4 w-5/6 bg-gray-200 dark:bg-gray-700 rounded" />
+          <div class="aspect-[16/9] bg-gray-200 dark:bg-gray-700" />
+          <div class="p-8 space-y-4">
+            <div class="h-5 w-28 bg-gray-200 dark:bg-gray-700 rounded-full" />
+            <div class="h-7 bg-gray-200 dark:bg-gray-700 rounded" />
+            <div class="h-7 w-3/4 bg-gray-200 dark:bg-gray-700 rounded" />
+            <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded" />
+            <div class="h-4 w-5/6 bg-gray-200 dark:bg-gray-700 rounded" />
+          </div>
         </div>
         <div class="flex flex-col gap-4">
           <div
             v-for="n in 4"
             :key="n"
-            class="h-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg animate-pulse"
-          />
+            class="flex items-center gap-4 p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg animate-pulse lg:flex-1"
+          >
+            <div
+              class="w-24 sm:w-32 aspect-[16/9] flex-shrink-0 bg-gray-200 dark:bg-gray-700 rounded"
+            />
+            <div class="flex-1 space-y-2">
+              <div class="h-3 w-24 bg-gray-200 dark:bg-gray-700 rounded" />
+              <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded" />
+              <div class="h-3 w-20 bg-gray-200 dark:bg-gray-700 rounded" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -62,39 +74,56 @@
         <!-- Featured (most recent) publication -->
         <div>
           <article
-            class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-8 h-full flex flex-col"
+            class="group bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden h-full flex flex-col transition-all hover:border-primary hover:shadow-md"
           >
-            <div class="flex justify-between items-center gap-4 mb-4">
-              <UiBadge variant="primary" size="sm">{{
-                formatType(featuredPublication.type)
-              }}</UiBadge>
-              <time
-                :datetime="featuredPublication.publishedAt"
-                class="text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ formatDate(featuredPublication.publishedAt) }}
-              </time>
-            </div>
-            <h3 class="text-2xl font-bold leading-snug mb-4">
-              <NuxtLink
-                :to="getPublicationUrl(featuredPublication)"
-                class="text-gray-900 dark:text-white no-underline hover:text-primary dark:hover:text-primary-200 transition-colors"
-              >
-                {{ featuredPublication.title }}
-              </NuxtLink>
-            </h3>
-            <p
-              v-if="featuredPublication.excerpt"
-              class="text-gray-600 dark:text-gray-300 leading-relaxed mb-6 flex-grow line-clamp-4"
-            >
-              {{ featuredPublication.excerpt }}
-            </p>
-            <UiViewAllLink
+            <!-- Cover: decorative and out of the tab order; the title links to the same page -->
+            <NuxtLink
               :to="getPublicationUrl(featuredPublication)"
-              label="Read More"
-              variant="text"
-              class="mt-auto"
-            />
+              class="block aspect-[16/9] overflow-hidden bg-gray-100 dark:bg-gray-700"
+              tabindex="-1"
+              aria-hidden="true"
+            >
+              <UiBaseImage
+                :src="featuredPublication.thumbnail"
+                :fallback-icon="getTypeIcon(featuredPublication.type)"
+                alt=""
+                sizes="100vw lg:50vw"
+                class="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </NuxtLink>
+            <div class="p-8 flex flex-col flex-grow">
+              <div class="flex justify-between items-center gap-4 mb-4">
+                <UiBadge variant="primary" size="sm">{{
+                  formatType(featuredPublication.type)
+                }}</UiBadge>
+                <time
+                  :datetime="featuredPublication.publishedAt"
+                  class="text-sm text-gray-500 dark:text-gray-400"
+                >
+                  {{ formatDate(featuredPublication.publishedAt) }}
+                </time>
+              </div>
+              <h3 class="text-2xl font-bold leading-snug mb-4">
+                <NuxtLink
+                  :to="getPublicationUrl(featuredPublication)"
+                  class="text-gray-900 dark:text-white no-underline hover:text-primary dark:hover:text-primary-200 transition-colors"
+                >
+                  {{ featuredPublication.title }}
+                </NuxtLink>
+              </h3>
+              <p
+                v-if="featuredPublication.excerpt"
+                class="text-gray-600 dark:text-gray-300 leading-relaxed mb-6 flex-grow line-clamp-4"
+              >
+                {{ featuredPublication.excerpt }}
+              </p>
+              <UiViewAllLink
+                :to="getPublicationUrl(featuredPublication)"
+                label="Read More"
+                variant="text"
+                class="mt-auto"
+              />
+            </div>
           </article>
         </div>
 
@@ -103,13 +132,23 @@
           <article
             v-for="publication in recentPublications"
             :key="publication.id"
-            class="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg transition-all hover:border-primary hover:shadow-md"
+            class="flex items-center gap-4 p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg transition-all hover:border-primary hover:shadow-md lg:flex-1"
           >
-            <Icon
-              :name="getTypeIcon(publication.type)"
-              class="w-8 h-8 flex-shrink-0 text-primary dark:text-primary-200"
+            <!-- Thumbnail: decorative and out of the tab order; the title links to the same page -->
+            <NuxtLink
+              :to="getPublicationUrl(publication)"
+              class="block w-24 sm:w-32 aspect-[16/9] flex-shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-gray-700"
+              tabindex="-1"
               aria-hidden="true"
-            />
+            >
+              <UiBaseImage
+                :src="publication.thumbnail"
+                :fallback-icon="getTypeIcon(publication.type)"
+                alt=""
+                sizes="96px sm:128px"
+                class="w-full h-full object-cover object-top"
+              />
+            </NuxtLink>
             <div class="flex-1 min-w-0">
               <span
                 class="block text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1"
