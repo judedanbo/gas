@@ -142,8 +142,8 @@ jobs:
       - name: Install Playwright (chromium)
         run: npx playwright install --with-deps chromium
 
-      - name: Run CSP and direct-download regression guards
-        run: npm run test:e2e -- csp.spec.ts direct-downloads.spec.ts --project=chromium
+      - name: Run CSP, direct-download and seasonal-theme e2e tests
+        run: npm run test:e2e -- csp.spec.ts direct-downloads.spec.ts seasonal-theme.spec.ts --project=chromium
         env:
           PLAYWRIGHT_WEB_SERVER: NODE_ENV=production node .output/server/index.mjs
 
