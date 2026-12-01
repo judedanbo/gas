@@ -254,6 +254,9 @@
   // Plan 2026-2030 (section 7, "The Six Pillars"), which has a Local Government
   // and an Educational Institutions Audit Department where the two EIDA zones
   // were: both sets are listed, so the page is right whichever the admin has.
+  // Local Government's follows the department's own profile (Coverage of
+  // Entities Audited, Partnership with Donors). Counts stay out of the badges:
+  // they change, and belong in the description the admin edits.
   const DEFAULT_DEPARTMENT_ICON = 'heroicons:building-office'
   const DEPARTMENT_EXTRAS: Record<string, { icon: string; entities?: string[] }> = {
     'central-government-audit': {
@@ -275,7 +278,9 @@
         'Metropolitan Assemblies',
         'Municipal Assemblies',
         'District Assemblies',
-        'Traditional Councils'
+        'National and Regional Houses of Chiefs',
+        'Traditional Councils',
+        'Donor-funded MMDA Projects'
       ]
     },
     'educational-institutions-audit': {
