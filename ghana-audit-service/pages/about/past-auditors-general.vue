@@ -101,8 +101,9 @@
             The Role of the Auditor-General
           </h2>
           <p class="text-white/90 text-lg leading-relaxed mb-10">
-            The Auditor-General of Ghana is a constitutional officer appointed by the President,
-            acting on the advice of the Council of State, and approved by Parliament.
+            The Auditor-General leads the implementation of the mandate of the Ghana Audit Service
+            and provides strategic leadership for the Service, under the broad mandate that the 1992
+            Constitution gives the office to audit public offices.
           </p>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div
@@ -115,7 +116,7 @@
                 class="w-12 h-12 mx-auto mb-3 text-accent"
                 aria-hidden="true"
               />
-              <h4 class="text-accent mb-2 font-semibold text-base">{{ role.title }}</h4>
+              <h3 class="text-accent mb-2 font-semibold text-base">{{ role.title }}</h3>
               <p class="text-white/80 text-sm m-0 leading-relaxed">{{ role.description }}</p>
             </div>
           </div>
@@ -157,22 +158,24 @@
     {
       icon: 'heroicons:scale',
       title: 'Constitutional Authority',
-      description: 'Exercises authority derived from Articles 187-189 of the Constitution'
+      description: 'Exercises a mandate set by Articles 184, 187 and 286 of the 1992 Constitution'
     },
     {
-      icon: 'heroicons:chart-bar',
-      title: 'Audit Responsibility',
-      description: 'Responsible for auditing all public accounts and reporting to Parliament'
+      icon: 'heroicons:pencil-square',
+      title: 'Reporting to Parliament',
+      description:
+        "Submits annual reports on the public accounts, district assemblies, educational institutions and the Bank of Ghana's foreign exchange receipts and payments"
     },
     {
       icon: 'heroicons:shield-check',
       title: 'Independence',
-      description: 'Not subject to direction or control of any person or authority'
+      description: 'Not subject to the direction or control of any other person or authority'
     },
     {
-      icon: 'heroicons:pencil-square',
-      title: 'Reporting',
-      description: 'Submits annual reports and special reports to Parliament'
+      icon: 'heroicons:banknotes',
+      title: 'Disallowance and Surcharge',
+      description:
+        'May disallow unlawful expenditure and surcharge those responsible for unauthorised spending or losses'
     }
   ]
 </script>

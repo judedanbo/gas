@@ -14,7 +14,7 @@
         <h1 class="text-4xl md:text-5xl font-heading font-bold mb-4">Strategic Plan 2026-2030</h1>
         <p class="page-subtitle">
           The Ghana Audit Service's five-year plan for a modern, technology-enabled audit
-          institution that promotes good governance and accountability.
+          institution. {{ STRATEGIC_PLAN_THEME }}.
         </p>
       </div>
     </div>
@@ -59,25 +59,17 @@
                 </p>
 
                 <h3>Mission</h3>
-                <p>
-                  We promote good governance, transparency, accountability and probity in Ghana's
-                  public financial management system by auditing to recognised international
-                  standards and reporting our audit results and recommendations to Parliament.
-                </p>
+                <p>{{ MISSION_STATEMENT }}</p>
 
                 <h3>Vision</h3>
-                <p>
-                  To become a world-class Supreme Audit Institution delivering professional,
-                  excellent and cost-effective auditing services.
-                </p>
+                <p>{{ VISION_STATEMENT }}</p>
 
                 <h3>Philosophy</h3>
                 <p>
-                  <strong>Leading by example to guard the national purse.</strong> A transparent and
-                  accountable public financial management system is the bedrock of national
-                  development. The Service does not merely find fault; it acts as a catalyst for
-                  institutional improvement, so that every cedi spent by the state delivers maximum
-                  value to Ghanaians.
+                  <strong>{{ PHILOSOPHY.title }}.</strong>
+                </p>
+                <p v-for="paragraph in PHILOSOPHY.paragraphs" :key="paragraph">
+                  {{ paragraph }}
                 </p>
               </div>
             </div>
@@ -118,23 +110,28 @@
             </div>
           </div>
 
-          <!-- Sidebar -->
-          <div class="lg:col-span-1">
-            <!-- Download Card -->
+          <!-- Sidebar: first on small screens, so the cover and the download lead the page -->
+          <div class="order-first lg:order-none lg:col-span-1">
+            <!-- Download Card. Sticky only where the whole card fits the window. -->
             <div
-              class="bg-primary/5 dark:bg-primary/10 border border-primary/20 rounded-lg p-6 sticky top-24"
+              class="bg-primary/5 dark:bg-primary/10 border border-primary/20 rounded-lg p-6 top-24 lg:[@media(min-height:900px)]:sticky"
             >
               <div class="text-center mb-6">
-                <Icon
-                  name="heroicons:flag"
-                  class="w-12 h-12 text-primary dark:text-primary-200 mb-4 mx-auto"
-                  aria-hidden="true"
+                <UiBaseImage
+                  :src="cover.url"
+                  :alt="cover.alt"
+                  :width="cover.width"
+                  :height="cover.height"
+                  sizes="260px"
+                  loading="eager"
+                  fallback-icon="heroicons:flag"
+                  class="block w-full max-w-[260px] h-auto aspect-[1000/1414] mx-auto mb-6 rounded-md shadow-lg ring-1 ring-black/10"
                 />
                 <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
                   Strategic Plan Document
                 </h2>
                 <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">
-                  2026-2030 · Promoting Good Governance &amp; Accountability
+                  2026-2030 · {{ STRATEGIC_PLAN_THEME }}
                 </p>
               </div>
 
@@ -211,18 +208,14 @@
       </div>
     </section>
 
-    <!-- Core Values -->
+    <!-- Core Values and Guiding Principles -->
     <section class="section">
       <div class="container">
-        <UiSectionHeader
-          title="Core Values"
-          description="The standards by which we conduct ourselves and our work"
-          size="sm"
-        />
+        <UiSectionHeader title="Core Values" :description="CORE_VALUES_INTRO" size="sm" />
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <div
-            v-for="value in coreValues"
+            v-for="value in CORE_VALUES"
             :key="value.title"
             class="bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700"
           >
@@ -237,6 +230,34 @@
               </h3>
             </div>
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ value.description }}</p>
+          </div>
+        </div>
+
+        <UiSectionHeader
+          title="Guiding Principles"
+          :description="GUIDING_PRINCIPLES_INTRO"
+          size="sm"
+          class="mt-16"
+        />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6">
+          <div
+            v-for="(principle, index) in GUIDING_PRINCIPLES"
+            :key="principle.title"
+            class="bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700"
+            :class="index < 3 ? 'lg:col-span-2' : 'lg:col-span-3'"
+          >
+            <div class="flex items-center gap-3 mb-3">
+              <Icon
+                :name="principle.icon"
+                class="w-6 h-6 flex-shrink-0 text-primary dark:text-primary-200"
+                aria-hidden="true"
+              />
+              <h3 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ principle.title }}
+              </h3>
+            </div>
+            <p class="text-sm text-gray-600 dark:text-gray-400">{{ principle.description }}</p>
           </div>
         </div>
       </div>
@@ -284,6 +305,17 @@
 
 <script setup lang="ts">
   import { SITE_DOCUMENTS, siteDocumentDownloadUrl } from '~/utils/siteDocuments'
+  import {
+    CORE_VALUES,
+    CORE_VALUES_INTRO,
+    GUIDING_PRINCIPLES,
+    GUIDING_PRINCIPLES_INTRO,
+    MISSION_STATEMENT,
+    PHILOSOPHY,
+    STRATEGIC_GOALS,
+    STRATEGIC_PLAN_THEME,
+    VISION_STATEMENT
+  } from '~/utils/strategicPlan'
 
   // SEO
   useSeoMeta({
@@ -293,6 +325,7 @@
   })
 
   const documentUrl = siteDocumentDownloadUrl(SITE_DOCUMENTS.strategicPlan)
+  const cover = SITE_DOCUMENTS.strategicPlan.cover
 
   const documentDetails = [
     { label: 'Period', value: '2026-2030' },
@@ -303,9 +336,10 @@
     { label: 'Format', value: 'PDF (2.9 MB)' }
   ]
 
+  // Titles are the Plan's (utils/strategicPlan.ts), in its order; the summary
+  // and objectives of each goal are this page's.
   const strategicGoals = [
     {
-      title: 'Demonstrating value to stakeholders through enhanced audit quality and efficiency',
       description:
         'Responds to recurring financial irregularities, weak compliance and concerns about value for money by prioritising timely, high-quality audits and stronger specialised audit capacity.',
       objectives: [
@@ -318,7 +352,6 @@
       ]
     },
     {
-      title: 'Enhanced accountability of audited entities',
       description:
         'Shifts the focus from audit production to audit impact, closing the gap between audit findings and corrective action by auditees.',
       objectives: [
@@ -329,7 +362,6 @@
       ]
     },
     {
-      title: 'Improved public awareness of the audit mandate and outcomes',
       description:
         "Answers citizens' demand for transparency, timely information and meaningful engagement in the audit process.",
       objectives: [
@@ -338,7 +370,6 @@
       ]
     },
     {
-      title: 'Integrating Environmental, Social and Governance (ESG) principles in our operations',
       description:
         'Embeds responsible resource use, staff welfare and ethical conduct in how the Service itself is run.',
       objectives: [
@@ -348,14 +379,14 @@
         'Establish an ESG performance monitoring and reporting framework.'
       ]
     }
-  ]
+  ].map((goal, index) => ({ ...goal, title: STRATEGIC_GOALS[index] ?? '' }))
 
   const keyTargets = [
     {
       icon: 'heroicons:clipboard-document-check',
       title: '7,391 audits a year',
       description:
-        'Planned audits each year from 2026 to 2030, up from 6,823, across MDAs, assemblies, educational institutions, public boards and missions abroad.',
+        "Annual audits planned to rise from 6,823 to 7,391, with at least 75% of each year's operational plan targets achieved.",
       bgColor: 'bg-primary/10'
     },
     {
@@ -405,45 +436,6 @@
       description:
         'Reduction in paper and stationery consumption by 2030, with electricity consumption down 20%.',
       bgColor: 'bg-info/10'
-    }
-  ]
-
-  const coreValues = [
-    {
-      icon: 'heroicons:scale',
-      title: 'Integrity',
-      description:
-        'We act with honesty, reliability and good faith, making decisions solely in the public interest.'
-    },
-    {
-      icon: 'heroicons:building-library',
-      title: 'Independence and Objectivity',
-      description:
-        'We remain free from external influence and base our findings strictly on evidence and impartial analysis.'
-    },
-    {
-      icon: 'heroicons:trophy',
-      title: 'Professionalism and Excellence',
-      description:
-        'We maintain the competence and skills to deliver world-class audit services and apply due care in every assignment.'
-    },
-    {
-      icon: 'heroicons:lock-closed',
-      title: 'Confidentiality',
-      description:
-        'We protect the information obtained during our audits, balancing this with our duty of transparency.'
-    },
-    {
-      icon: 'heroicons:eye',
-      title: 'Accountability and Transparency',
-      description:
-        'We lead by example and are transparent about our own performance, use of resources and results.'
-    },
-    {
-      icon: 'heroicons:user-group',
-      title: 'Inclusivity and Respect',
-      description:
-        'We value the diversity of our workforce and stakeholders and are committed to gender mainstreaming.'
     }
   ]
 

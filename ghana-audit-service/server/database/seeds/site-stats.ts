@@ -50,7 +50,7 @@ const siteStats: NewSiteStat[] = [
     // Pulled from the HR application once configured; override to force a manual value.
     source: 'hr_api',
     hrMetricKey: 'staff_total',
-    manualValue: 2295
+    manualValue: 2278
   },
   {
     section: 'home',

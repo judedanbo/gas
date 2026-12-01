@@ -7,6 +7,7 @@ import {
   emptyTheServiceContent,
   type TheServiceContent as Content
 } from '~/utils/theServicePage'
+import { SITE_DOCUMENTS } from '~/utils/siteDocuments'
 
 // The component relies on Nuxt auto-imports; provide them as globals.
 vi.stubGlobal('computed', computed)
@@ -63,7 +64,7 @@ describe('AboutTheServiceContent', () => {
       'Strategic Direction'
     ])
     // The timeline is an ordered list of its milestones.
-    expect(wrapper.findAll('ol.timeline > li')).toHaveLength(8)
+    expect(wrapper.findAll('ol.timeline > li')).toHaveLength(10)
     expect(wrapper.text()).toContain('MMDAs')
     expect(wrapper.text()).toContain('Years of Service to Ghana')
   })
@@ -122,15 +123,26 @@ describe('AboutTheServiceContent', () => {
     expect(mountPage(content).find('a.btn-primary').exists()).toBe(false)
   })
 
-  it('shows the uploaded picture in place of the placeholder', () => {
+  it('shows the cover of the Strategic Plan until a picture is uploaded', () => {
+    const cover = SITE_DOCUMENTS.strategicPlan.cover
     const content = defaultTheServiceContent()
-    expect(mountPage(content).find('img').exists()).toBe(false)
+    const builtIn = mountPage(content).findAll('img')
+    expect(builtIn).toHaveLength(1)
+    expect(builtIn[0]?.attributes('src')).toBe(cover.url)
+    expect(builtIn[0]?.attributes('alt')).toBe(cover.alt)
 
     content.strategy.imageUrl = '/uploads/images/plan.png'
     content.strategy.imageAlt = 'The strategic plan'
-    const image = mountPage(content).find('img')
-    expect(image.attributes('src')).toBe('/uploads/images/plan.png')
-    expect(image.attributes('alt')).toBe('The strategic plan')
+    const uploaded = mountPage(content).findAll('img')
+    expect(uploaded).toHaveLength(1)
+    expect(uploaded[0]?.attributes('src')).toBe('/uploads/images/plan.png')
+    expect(uploaded[0]?.attributes('alt')).toBe('The strategic plan')
+  })
+
+  it('keeps the cover with the strategic direction: no section, no cover', () => {
+    const content = defaultTheServiceContent()
+    content.strategy = { ...emptyTheServiceContent().strategy, title: 'Strategic Direction' }
+    expect(mountPage(content).find('img').exists()).toBe(false)
   })
 
   it('does not claim the h1 when embedded in the admin preview', () => {

@@ -17,7 +17,7 @@ const FALLBACK_STATS: Record<SiteStatSection, SiteStat[]> = {
     {
       section: 'home',
       statKey: 'home_staff_members',
-      value: 2295,
+      value: 2278,
       label: 'Staff Members',
       suffix: ''
     },

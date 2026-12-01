@@ -7,7 +7,8 @@
  * language in `page_content` (page key THE_SERVICE_PAGE_KEY).
  *
  * Nothing is stored until an admin first saves: until then the page shows
- * defaultTheServiceContent(), the wording it had when it was hard-coded.
+ * defaultTheServiceContent(), the built-in text, which follows the Strategic
+ * Plan 2026-2030 (functions, types of audit, the audit universe, the goals).
  * "Reset to defaults" deletes the rows again.
  *
  * Shared by the server (validation, transforms) and the client (admin form,
@@ -16,6 +17,7 @@
  */
 import { htmlToPlainText } from './htmlToPlainText'
 import type { AppSection } from './serviceApps'
+import { STRATEGIC_GOALS, STRATEGIC_PLAN_PATH, STRATEGIC_PLAN_TITLE } from './strategicPlan'
 
 /** `page_content.page_key` of this page. */
 export const THE_SERVICE_PAGE_KEY = 'the-service'
@@ -79,7 +81,7 @@ export interface TheServiceStrategy {
   linkLabel: string
   /** A path on this site (/publications/strategic-plan) or a full URL. */
   linkUrl: string
-  /** Picture beside the text; a placeholder is shown without one. */
+  /** Picture beside the text; the cover of the Strategic Plan is shown without one. */
   imageUrl: string
   imageAlt: string
 }
@@ -164,7 +166,11 @@ export function defaultTheServiceContent(): TheServiceContent {
         "critical role in Ghana's governance framework.</p>" +
         '<p>Through periods of colonial rule, various governments, and constitutional changes, ' +
         'the Audit Service has remained steadfast in its commitment to safeguarding public ' +
-        'resources and promoting accountability.</p>',
+        'resources and promoting accountability.</p>' +
+        '<p>Today the Service is the machinery through which the Auditor-General carries out ' +
+        'the mandate set by Articles 184, 187 and 286 of the 1992 Constitution, and its ' +
+        `${STRATEGIC_PLAN_TITLE} sets the course towards a more modern, technology-driven ` +
+        'and resilient audit institution.</p>',
       figure: '115+',
       figureLabel: 'Years of Service to Ghana'
     },
@@ -209,119 +215,141 @@ export function defaultTheServiceContent(): TheServiceContent {
             'The Public Financial Management Act (Act 921) further strengthened the audit framework.'
         },
         {
-          year: '2020',
-          title: 'Digital Transformation',
+          year: '2019',
+          title: 'CitizensEye',
           description:
-            'Launch of the Audit Management Information System (AMIS) for modern audit operations.'
+            'The CitizensEye mobile and web application was introduced, giving the public a way to report issues directly to the Audit Service.'
         },
         {
-          year: 'Present',
-          title: 'Continued Excellence',
+          year: '2020',
+          title: 'Strategic Plan 2020-2024',
           description:
-            'Continuing to uphold the highest standards of public sector auditing aligned with ISSAI standards.'
+            'A five-year plan that strengthened operational independence, revised the audit manuals and brought in the Audit Management Information System (AMIS).'
+        },
+        {
+          year: '2022',
+          title: 'Performance Assessment',
+          description:
+            'An assessment under the Supreme Audit Institutions Performance Measurement Framework (SAI PMF) identified strengths and areas for improvement, informing ongoing reforms.'
+        },
+        {
+          year: '2026',
+          title: 'Strategic Plan 2026-2030',
+          description:
+            'A decisive shift towards a more modern, technology-driven and resilient audit institution, guided by four strategic goals.'
         }
       ]
     },
     functions: {
       title: 'Core Functions',
-      intro: 'The fundamental activities that define our work',
+      intro: 'The audit work that defines our mandate, each guided by its own methodology',
       items: [
         {
-          icon: 'heroicons:chart-bar',
+          icon: 'heroicons:banknotes',
           title: 'Financial Auditing',
           description:
-            'Examining financial statements and records to ensure accuracy and compliance.',
+            'Examining financial statements, financial records, transactions, operations and internal controls.',
           points: [
-            'Verification of financial statements',
-            'Assessment of internal controls',
-            'Evaluation of accounting systems',
-            'Testing of transactions'
+            'Understanding the entity and its internal controls',
+            'Risk assessment and materiality',
+            'Testing, analytical procedures and evaluation of controls',
+            'Reporting findings, conclusions and recommendations'
           ]
         },
         {
           icon: 'heroicons:scale',
           title: 'Compliance Auditing',
-          description: 'Ensuring adherence to laws, regulations, and established procedures.',
+          description:
+            'Assessing whether activities, financial transactions and information comply with the applicable laws, policies, established codes and directives.',
           points: [
-            'Legal compliance review',
-            'Regulatory adherence assessment',
-            'Policy compliance verification',
-            'Procurement process review'
+            'Compliance with laws and regulations',
+            'Adherence to policies, codes and directives',
+            'Assessment of internal controls',
+            'Identification of gaps to be remedied'
           ]
         },
         {
           icon: 'heroicons:chart-bar',
           title: 'Performance Auditing',
-          description: 'Evaluating economy, efficiency, and effectiveness of government programs.',
+          description:
+            'Assessing how economically, efficiently and effectively an organisation uses its resources to achieve intended results.',
           points: [
-            'Value-for-money assessments',
-            'Program effectiveness review',
-            'Resource utilization analysis',
-            'Outcome measurement'
+            'Management practices',
+            'Resource utilisation and productivity',
+            'Achievement of outcomes',
+            'Recommendations to improve performance'
           ]
         },
         {
           icon: 'heroicons:computer-desktop',
-          title: 'IT Auditing',
-          description: 'Assessing information technology systems, controls, and cybersecurity.',
+          title: 'Information Systems Auditing',
+          description:
+            "Evaluating an organisation's technology environment to determine whether its information systems are secure, reliable and support its objectives.",
           points: [
-            'IT systems evaluation',
-            'Cybersecurity assessment',
-            'Data integrity verification',
-            'IT governance review'
+            'IT governance and security controls',
+            'System operations and access controls',
+            'Change management and application controls',
+            'Disaster recovery plans'
           ]
         }
       ]
     },
     auditTypes: {
       title: 'Types of Audits We Conduct',
-      intro: 'Comprehensive audit coverage across all aspects of public financial management',
+      intro:
+        'Audits conducted to the International Standards of Supreme Audit Institutions (ISSAIs)',
       items: [
         {
           icon: 'heroicons:document-duplicate',
           title: 'Financial Audit',
           description:
-            'Examination of financial statements to express an opinion on their fairness and compliance with accounting standards.'
+            'Examination of financial statements, financial records, transactions, operations and internal controls, under ISSAI 200 and ISSAI 2200-2899.'
         },
         {
           icon: 'heroicons:check-circle',
           title: 'Compliance Audit',
           description:
-            'Assessment of whether activities, financial transactions, and information comply with applicable laws and regulations.'
+            'Assessment of whether activities, financial transactions and information comply, in all material respects, with the applicable laws, policies, established codes and directives (ISSAI 4000-4899).'
         },
         {
-          icon: 'heroicons:flag',
+          icon: 'heroicons:presentation-chart-line',
           title: 'Performance Audit',
           description:
-            'Evaluation of whether programs and activities are achieving economy, efficiency, and effectiveness.'
+            'Assessment of how economically, efficiently and effectively an organisation uses its resources to achieve intended results (ISSAI 300 and ISSAI 3000-3899).'
         },
         {
           icon: 'heroicons:computer-desktop',
-          title: 'IT Audit',
+          title: 'Information Systems Audit',
           description:
-            'Review of information technology systems, infrastructure, and controls for security and reliability.'
+            "Structured evaluation of an organisation's technology environment: IT governance, security and access controls, system operations, change management, disaster recovery and application controls."
         },
         {
-          icon: 'heroicons:wrench-screwdriver',
-          title: 'Technical Audit',
+          icon: 'heroicons:document-magnifying-glass',
+          title: 'Specialised Audits',
           description:
-            'Specialized audit of engineering projects, infrastructure development, and technical systems.'
+            'Infrastructure, environmental, forensic, and oil and gas audits carried out by specialist teams.'
         },
         {
-          icon: 'heroicons:clipboard-document-list',
-          title: 'Follow-up Review',
+          icon: 'heroicons:arrow-path',
+          title: 'Follow-up Audit',
           description:
-            'Assessment of actions taken by entities in response to previous audit recommendations.'
+            'Review of whether audited entities have implemented audit recommendations. An audit is only complete when the implementation of its recommendations is concluded.'
         }
       ]
     },
     universe: {
       title: 'Our Audit Universe',
-      intro: 'The scope of entities we audit across Ghana',
+      intro:
+        'The public bodies we audit across Ghana. More than 7,300 are scheduled for audit each year from 2026 to 2030.',
       items: [
         {
           title: 'Central Government',
-          entities: ['Ministries', 'Departments', 'Agencies', 'Commissions', 'Secretariats']
+          entities: [
+            'Ministries, Departments and Agencies',
+            'Sub-vented organisations',
+            'Ghana missions abroad',
+            'Peacekeeping accounts'
+          ]
         },
         {
           title: 'Local Government',
@@ -329,25 +357,25 @@ export function defaultTheServiceContent(): TheServiceContent {
             'Metropolitan Assemblies',
             'Municipal Assemblies',
             'District Assemblies',
-            'Regional Coordinating Councils'
+            'Traditional Councils'
           ]
         },
         {
-          title: 'Public Enterprises',
+          title: 'Educational Institutions',
           entities: [
-            'State-Owned Enterprises',
-            'Public Boards',
-            'Statutory Corporations',
-            'Joint Venture Companies'
+            'Pre-tertiary institutions',
+            'Colleges of education',
+            'Public universities',
+            'Technical universities'
           ]
         },
         {
-          title: 'Special Funds',
+          title: 'Public Boards and Corporations',
           entities: [
-            'Consolidated Fund',
-            'Contingency Fund',
-            'District Assemblies Common Fund',
-            'Ghana Education Trust Fund'
+            'Public boards',
+            'State corporations',
+            'State-owned enterprises',
+            'Statutory funds'
           ]
         }
       ]
@@ -356,39 +384,36 @@ export function defaultTheServiceContent(): TheServiceContent {
       title: 'Our Independence',
       intro:
         'The independence of the Auditor-General and the Ghana Audit Service is guaranteed under ' +
-        'the 1992 Constitution. This constitutional protection ensures that we can carry out our ' +
-        'mandate without fear or favor, reporting objectively on the stewardship of public resources.',
+        'the 1992 Constitution. In the performance of his or her functions, the Auditor-General ' +
+        'is not subject to the direction or control of any other person or authority, so we ' +
+        'report objectively on the stewardship of public resources, without fear or favour.',
       items: [
         {
           icon: 'heroicons:shield-check',
           title: 'Constitutional Protection',
-          description: 'Independence guaranteed under Articles 187-189'
+          description: 'Not subject to the direction or control of any other person or authority'
         },
         {
-          icon: 'heroicons:chart-bar',
-          title: 'Direct Reporting',
-          description: 'Reports directly to Parliament, not the Executive'
+          icon: 'heroicons:building-library',
+          title: 'Reporting to Parliament',
+          description: 'Audit results and recommendations are reported to Parliament'
         },
         {
-          icon: 'heroicons:currency-dollar',
-          title: 'Financial Autonomy',
-          description: 'Budget charged directly to the Consolidated Fund'
+          icon: 'heroicons:scale',
+          title: 'Access and Enforcement',
+          description: 'Full access to information, with powers of disallowance and surcharge'
         }
       ]
     },
     strategy: {
       title: 'Strategic Direction',
       body:
-        'Our Strategic Plan 2026-2030 charts the course towards a modern, technology-enabled and ' +
+        `Our ${STRATEGIC_PLAN_TITLE} charts the course towards a modern, technology-enabled and ` +
         'world-class Supreme Audit Institution. It is built on four strategic goals:',
-      goals: [
-        'Demonstrating value to stakeholders through enhanced audit quality and operational efficiency',
-        'Enhanced accountability of audited entities',
-        'Improved public awareness of the audit mandate and outcomes',
-        'Integrating Environmental, Social and Governance (ESG) principles in our operations'
-      ],
-      linkLabel: 'View Strategic Plan 2026-2030',
-      linkUrl: '/publications/strategic-plan',
+      goals: [...STRATEGIC_GOALS],
+      linkLabel: `View ${STRATEGIC_PLAN_TITLE}`,
+      linkUrl: STRATEGIC_PLAN_PATH,
+      // Left empty on purpose: the page then shows the cover of the Plan.
       imageUrl: '',
       imageAlt: ''
     }

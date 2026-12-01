@@ -97,6 +97,10 @@ The Service's other apps and websites are admin-managed at `/admin/apps` (tables
 
 The text of `/about/the-service` is admin-managed at `/admin/the-service` (table `page_content`, one JSON document per language; shape and built-in text in `ghana-audit-service/utils/theServicePage.ts`). Nothing is stored until the first save — the page shows its built-in text until then. Details in the inner CLAUDE.md, "The Service page".
 
+### Strategic Plan 2026-2030
+
+The Plan is offered for download on `/publications/strategic-plan` (a site document: `ghana-audit-service/utils/siteDocuments.ts`, which also names its cover image). What it says about the Service — mission, vision, philosophy, strategic goals, core values, guiding principles — is quoted on the home page, `/about`, that page and "The Service" page from one place, `ghana-audit-service/utils/strategicPlan.ts`; don't retype those statements in a page. A revised PDF needs a new file name (the uploads share is only ever added to). Details in the inner CLAUDE.md, "Strategic Plan statements" and `utils/fileDownload.ts`.
+
 ### Content crawlers
 
 `ghana-audit-service/scripts/crawlers/` contains `cheerio`-based scrapers (`crawl-news.ts`, `crawl-events.ts`, `crawl-gallery.ts`, `crawl-videos.ts`, `crawl-publications.ts`, `crawl-report-covers.ts`) for bootstrapping the DB from the existing live site. Run individual crawlers or `npm run crawl:all`.

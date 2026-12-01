@@ -11,8 +11,27 @@
  * refusal applies to committed files too (modules/download-only-assets.ts).
  * The endpoint meters and records the download like any other.
  *
+ * **A revised document needs a new file name.** In production the file is read
+ * from the uploads share (or Blob), and the copy already there is never
+ * overwritten: the `seed-public` init container only adds files the share
+ * lacks (k8s/base/frontend/deployment.yaml). Commit the new revision under a
+ * new name, point `fileUrl` at it and delete the old file; `slug` and `id`
+ * stay, so the download address and its statistics carry on. The same holds
+ * for a cover image, which is seeded onto the share the same way.
+ *
  * Shared by the server (lookup) and the pages (link).
  */
+
+/** A picture of a document's front page, shown beside its download link. */
+export interface SiteDocumentCover {
+  /** An image under `public/images/` — an ordinary static asset, unlike the document. */
+  url: string
+  /** Pixel size of the file, so the page can reserve its space. */
+  width: number
+  height: number
+  alt: string
+}
+
 export interface SiteDocument {
   /** Recorded as download_events.target_id. Never reuse or renumber one. */
   id: number
@@ -20,13 +39,24 @@ export interface SiteDocument {
   slug: string
   /** Where the file lives: its path under `public/`, as a URL. */
   fileUrl: string
+  cover?: SiteDocumentCover
 }
 
 export const SITE_DOCUMENTS = {
   strategicPlan: {
     id: 1,
     slug: 'gas-strategic-plan-2026-2030',
-    fileUrl: '/uploads/publications/gas-strategic-plan-2026-2030.pdf'
+    // The revision of 25 November 2026 (v4).
+    fileUrl: '/uploads/publications/gas-strategic-plan-2026-2030-v4.pdf',
+    // Page 1 of that file, rendered at 1000 px wide.
+    cover: {
+      url: '/images/publications/strategic-plan-2026-2030-cover.jpg',
+      width: 1000,
+      height: 1414,
+      alt:
+        'Cover of the Ghana Audit Service Strategic Plan 2026-2030: a map of Ghana showing the ' +
+        'head office in Accra and the regional offices, surrounded by the four strategic goals.'
+    }
   }
 } as const satisfies Record<string, SiteDocument>
 
