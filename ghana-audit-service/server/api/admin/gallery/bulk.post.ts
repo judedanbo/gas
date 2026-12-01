@@ -49,7 +49,7 @@ export default defineEventHandler(async (event) => {
         if (trans && (trans.alt || trans.caption)) {
           await connection.execute(
             `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
-            [imageId, locale, trans.alt || null, trans.caption || null]
+            [imageId, locale, trans.alt ?? '', trans.caption || null]
           )
         }
       }

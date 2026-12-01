@@ -16,6 +16,10 @@
       >
         {{ locale.label }}
         <span v-if="locale.required" class="text-red-500 ml-1">*</span>
+        <template v-if="hasErrors(locale.code)">
+          <span class="ml-1 text-red-600 dark:text-red-400" aria-hidden="true">!</span>
+          <span class="sr-only">(has errors)</span>
+        </template>
       </button>
     </div>
 
@@ -133,4 +137,20 @@
   function getFieldError(locale: string, key: string): string | undefined {
     return props.errors?.[locale]?.[key]
   }
+
+  function hasErrors(locale: string): boolean {
+    return Object.values(props.errors?.[locale] ?? {}).some(Boolean)
+  }
+
+  // An error in a tab that isn't showing (e.g. an Akan field the server
+  // requires once the Akan version is started) would otherwise go unseen.
+  watch(
+    () => props.errors,
+    () => {
+      if (hasErrors(activeLocale.value)) return
+      const withErrors = locales.find((locale) => hasErrors(locale.code))
+      if (withErrors) activeLocale.value = withErrors.code
+    },
+    { deep: true }
+  )
 </script>

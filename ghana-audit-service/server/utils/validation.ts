@@ -86,8 +86,20 @@ export const slugSchema = z
   .max(255)
   .regex(/^[a-z0-9-]+$/, 'Slug must contain only lowercase letters, numbers, and hyphens')
 
-// Translation schema helper
-function translationsSchema<T extends z.ZodRawShape>(fields: T) {
+const AKAN_FIELD_REQUIRED = 'Required when the Akan version is filled in'
+
+/**
+ * Translation schema helper. English is required; Akan is optional and an
+ * Akan tab left empty is dropped. Once anything is entered in Akan, the
+ * fields English requires are required there too: the Akan row is written on
+ * its own and shown in place of the English one, and those columns are
+ * NOT NULL. Pass `akanRequired: false` when the writer fills them in itself
+ * (past Auditors-General borrow the English name).
+ */
+function translationsSchema<T extends z.ZodRawShape>(
+  fields: T,
+  { akanRequired = true }: { akanRequired?: boolean } = {}
+) {
   const akFields = Object.fromEntries(
     Object.entries(fields).map(([key, schema]) => [
       key,
@@ -97,6 +109,11 @@ function translationsSchema<T extends z.ZodRawShape>(fields: T) {
       )
     ])
   )
+  const requiredKeys = akanRequired
+    ? Object.entries(fields)
+        .filter(([, schema]) => !(schema as z.ZodTypeAny).safeParse(undefined).success)
+        .map(([key]) => key)
+    : []
   return z.object({
     en: z.object(fields),
     ak: z
@@ -106,6 +123,14 @@ function translationsSchema<T extends z.ZodRawShape>(fields: T) {
         if (!ak) return undefined
         const hasValue = Object.values(ak).some((v) => v !== undefined)
         return hasValue ? ak : undefined
+      })
+      .superRefine((ak, ctx) => {
+        if (!ak) return
+        for (const key of requiredKeys) {
+          if (ak[key] === undefined) {
+            ctx.addIssue({ code: 'custom', message: AKAN_FIELD_REQUIRED, path: [key] })
+          }
+        }
       })
   })
 }
@@ -334,10 +359,13 @@ export const pastAGSchema = z
     tenureStart: tenureYearSchema,
     tenureEnd: tenureYearSchema,
     photo: z.string().max(500).optional().nullable().or(z.literal('')),
-    translations: translationsSchema({
-      name: z.string().trim().min(1).max(255),
-      description: z.string().max(2000).optional().nullable()
-    })
+    translations: translationsSchema(
+      {
+        name: z.string().trim().min(1).max(255),
+        description: z.string().max(2000).optional().nullable()
+      },
+      { akanRequired: false }
+    )
   })
   .superRefine(refineTenureRange)
 
@@ -865,14 +893,20 @@ export const officeSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   displayOrder: z.number().default(0),
-  translations: translationsSchema({
-    name: z.string().min(1).max(255),
-    // Physical address, postal address and working hours: one entry per line.
-    address: officeTextSchema,
-    postalAddress: officeTextSchema,
-    workingHours: officeTextSchema,
-    workingHoursNote: z.string().max(OFFICE_CONTACT_LIMITS.workingHoursNote).optional().nullable()
-  })
+  // Akan may hold only some of the text (just a postal address, say): the
+  // writer stores a blank Akan name and the public pages show the English for
+  // whatever Akan leaves empty (writeOfficeTranslations(), transformOffice()).
+  translations: translationsSchema(
+    {
+      name: z.string().min(1).max(255),
+      // Physical address, postal address and working hours: one entry per line.
+      address: officeTextSchema,
+      postalAddress: officeTextSchema,
+      workingHours: officeTextSchema,
+      workingHoursNote: z.string().max(OFFICE_CONTACT_LIMITS.workingHoursNote).optional().nullable()
+    },
+    { akanRequired: false }
+  )
 })
 
 // Gallery Images
