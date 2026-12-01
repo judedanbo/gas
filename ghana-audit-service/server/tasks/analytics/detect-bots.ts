@@ -7,6 +7,7 @@ import {
   type StoredClassification
 } from '../../utils/analytics/score'
 import type { UaFamily } from '../../utils/analytics/fingerprint'
+import { lookupUaSamples } from '../../utils/analytics/uaSamples'
 
 /**
  * Score every (ip_hash, ua_hash) pair active in the last 24h, upsert into
@@ -23,13 +24,15 @@ import type { UaFamily } from '../../utils/analytics/fingerprint'
  * never for a pair a person decided, e.g. marked safe — and nothing more
  * while it stays abusive. It carries the raw IP and the scoring reasons.
  * A pair whose score keeps crossing the line records at most one a day.
+ *
+ * The User-Agent string (ua_sample) is filled from the capture middleware's
+ * samples (uaSamples.ts) the first time a row lacks one, and kept after.
  */
 
 interface AggregateRow {
   ip_hash: string
   ua_hash: string
   ua_family: UaFamily
-  ua_sample: string | null
   total_requests: number
   distinct_routes: number
   first_seen: Date | string
@@ -49,6 +52,7 @@ interface AggregateRow {
   prev_classification: Classification | null
   /** 1 when a person decided the stored classification. */
   prev_decided: number | string | null
+  prev_ua_sample: string | null
 }
 
 const WINDOW_HOURS = 24
@@ -59,7 +63,8 @@ const AGGREGATE_SQL = `
   SELECT
     agg.*,
     bs.classification AS prev_classification,
-    (bs.decided_by IS NOT NULL) AS prev_decided
+    (bs.decided_by IS NOT NULL) AS prev_decided,
+    bs.ua_sample AS prev_ua_sample
   FROM (
     SELECT
       re.ip_hash,
@@ -67,7 +72,6 @@ const AGGREGATE_SQL = `
       -- ua_family is consistent within a uaHash; MAX picks an arbitrary
       -- representative cheaply.
       MAX(re.ua_family) AS ua_family,
-      NULL AS ua_sample,
       COUNT(*) AS total_requests,
       COUNT(DISTINCT re.route_pattern) AS distinct_routes,
       MIN(re.ts) AS first_seen,
@@ -139,6 +143,8 @@ const UPSERT_SQL = `
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON DUPLICATE KEY UPDATE
     ua_family = VALUES(ua_family),
+    -- Sampled once: fill it if missing, never replace it.
+    ua_sample = COALESCE(ua_sample, VALUES(ua_sample)),
     -- Preserve a previously-resolved raw IP if the latest window is anonymised/null.
     ip = COALESCE(VALUES(ip), ip),
     last_seen = GREATEST(last_seen, VALUES(last_seen)),
@@ -189,6 +195,10 @@ export default defineTask({
       WINDOW_HOURS
     ])) as [AggregateRow[], unknown]
 
+    const uaSamples = await lookupUaSamples(
+      rows.filter((r) => !r.prev_ua_sample).map((r) => r.ua_hash)
+    )
+
     let upserted = 0
     let newAbusive = 0
     for (const row of rows) {
@@ -212,7 +222,7 @@ export default defineTask({
         row.ip_hash,
         row.ua_hash,
         snapshot.uaFamily,
-        row.ua_sample,
+        row.prev_ua_sample ? null : (uaSamples.get(row.ua_hash) ?? null),
         row.first_seen,
         row.last_seen,
         snapshot.totalRequests24h,

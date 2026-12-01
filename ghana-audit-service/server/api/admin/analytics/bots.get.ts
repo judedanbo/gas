@@ -83,11 +83,14 @@ export default defineEventHandler(async (event) => {
       classification: schema.botSignatures.classification,
       notes: schema.botSignatures.notes,
       decidedBy: schema.botSignatures.decidedBy,
+      // Who set the classification by hand (null for the detector's own).
+      decidedByName: schema.users.name,
       decidedAt: schema.botSignatures.decidedAt,
       country: schema.botSignatures.country,
       asn: schema.botSignatures.asn
     })
     .from(schema.botSignatures)
+    .leftJoin(schema.users, eq(schema.users.id, schema.botSignatures.decidedBy))
     .where(where)
     .orderBy(desc(schema.botSignatures.score), desc(schema.botSignatures.lastSeen))
     .limit(perPage)

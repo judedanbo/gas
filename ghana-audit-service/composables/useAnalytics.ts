@@ -115,6 +115,8 @@ export interface BotSignature {
   classification: Classification
   notes: string | null
   decidedBy: number | null
+  /** Name of the admin who set the classification; null when automatic. */
+  decidedByName: string | null
   decidedAt: string | null
   country: string | null
   asn: number | null

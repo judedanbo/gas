@@ -153,6 +153,11 @@
             {{ $t('analytics.abuse.clearFilter') }}
           </button>
         </form>
+        <p
+          class="border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-200"
+        >
+          {{ $t('analytics.abuse.leaderboard.classificationNote') }}
+        </p>
         <div
           v-if="botsError"
           role="alert"
@@ -193,81 +198,237 @@
                 </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-              <tr v-if="!botsLoading && !bots?.items.length">
-                <td class="px-2 py-3 text-center text-gray-500 dark:text-gray-400" colspan="11">
-                  {{ $t('analytics.noData') }}
+            <tbody
+              class="divide-y divide-gray-200 dark:divide-gray-700"
+              :class="{ 'opacity-60': botsLoading && bots?.items.length }"
+              :aria-busy="botsLoading ? 'true' : undefined"
+            >
+              <tr v-if="!bots?.items.length">
+                <td class="px-2 py-3 text-center text-gray-600 dark:text-gray-300" colspan="11">
+                  {{ botsLoading ? $t('analytics.loading') : $t('analytics.noData') }}
                 </td>
               </tr>
-              <tr v-for="b in bots?.items" :key="b.id">
-                <td class="px-2 py-2">
-                  <span :class="['rounded px-1.5 py-0.5', classBadge(b.classification)]">
-                    {{ b.classification }}
-                  </span>
-                </td>
-                <td
-                  class="px-2 py-2 text-right tabular-nums font-semibold text-gray-900 dark:text-white"
-                >
-                  {{ b.score }}
-                </td>
-                <td class="px-2 py-2">
-                  <button
-                    type="button"
-                    :class="ipLinkClass"
-                    :title="b.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
-                    :aria-label="
-                      $t('analytics.abuse.leaderboard.showIncidents', { ip: visitorLabel(b) })
-                    "
-                    @click="showIncidentsFor(b)"
+              <template v-for="b in bots?.items" :key="b.id">
+                <tr>
+                  <td class="px-2 py-2 align-top">
+                    <div class="flex items-start gap-1">
+                      <button
+                        type="button"
+                        class="-ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                        :aria-expanded="openBots.has(b.id) ? 'true' : 'false'"
+                        :aria-controls="`abuse-visitor-${b.id}`"
+                        :aria-label="
+                          $t('analytics.abuse.leaderboard.details', { ip: visitorLabel(b) })
+                        "
+                        @click="toggleBot(b.id)"
+                      >
+                        <span
+                          aria-hidden="true"
+                          :class="[
+                            'inline-block transition-transform motion-reduce:transition-none',
+                            openBots.has(b.id) ? 'rotate-90' : ''
+                          ]"
+                          >▸</span
+                        >
+                      </button>
+                      <div class="flex flex-col items-start gap-1">
+                        <span :class="['rounded px-1.5 py-0.5', classBadge(b.classification)]">
+                          {{ b.classification }}
+                        </span>
+                        <span v-if="b.decidedBy" class="text-gray-700 dark:text-gray-200">
+                          {{ $t('analytics.abuse.leaderboard.setManually') }}
+                        </span>
+                        <span
+                          v-if="b.failedLogins24h > 0"
+                          class="whitespace-nowrap font-medium text-red-700 dark:text-red-300"
+                        >
+                          {{
+                            $t(
+                              'analytics.abuse.leaderboard.failedSignIns',
+                              { count: b.failedLogins24h },
+                              b.failedLogins24h
+                            )
+                          }}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+                  <td
+                    class="px-2 py-2 text-right align-top tabular-nums font-semibold text-gray-900 dark:text-white"
                   >
-                    {{ visitorLabel(b) }}
-                  </button>
-                </td>
-                <td class="px-2 py-2 text-gray-700 dark:text-gray-200">
-                  {{ b.country || '—' }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums text-gray-700 dark:text-gray-200">
-                  {{ b.asn ?? '—' }}
-                </td>
-                <td class="px-2 py-2 text-gray-700 dark:text-gray-200">
-                  {{ b.uaFamily }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                  {{ formatNumber(b.totalRequests) }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                  {{ b.distinctRoutes24h }}
-                </td>
-                <td class="px-2 py-2 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                  {{ b.rateLimitHits24h }}
-                </td>
-                <td class="px-2 py-2 text-gray-700 dark:text-gray-300">
-                  {{ formatRelative(b.lastSeen) }}
-                </td>
-                <td class="px-2 py-2">
-                  <div class="flex gap-1">
+                    {{ b.score }}
+                  </td>
+                  <td class="px-2 py-2 align-top">
                     <button
                       type="button"
-                      class="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-                      :disabled="actingId === b.id"
-                      @click="markBot(b.id, 'safe-allowlist')"
+                      :class="ipLinkClass"
+                      :aria-label="
+                        $t('analytics.abuse.leaderboard.showIncidents', { ip: visitorLabel(b) })
+                      "
+                      @click="showIncidentsFor(b)"
                     >
-                      {{ $t('analytics.abuse.leaderboard.markSafe') }}
+                      {{ visitorLabel(b) }}
                     </button>
-                    <button
-                      type="button"
-                      class="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
-                      :disabled="actingId === b.id"
-                      @click="markBot(b.id, 'abusive')"
-                    >
-                      {{ $t('analytics.abuse.leaderboard.forceAbusive') }}
-                    </button>
-                  </div>
-                </td>
-              </tr>
+                    <span v-if="!b.ip" :class="anonymisedTagClass">
+                      {{ $t('analytics.abuse.anonymised') }}
+                    </span>
+                  </td>
+                  <td class="px-2 py-2 align-top text-gray-700 dark:text-gray-200">
+                    {{ b.country || '—' }}
+                  </td>
+                  <td
+                    class="px-2 py-2 text-right align-top tabular-nums text-gray-700 dark:text-gray-200"
+                  >
+                    {{ b.asn ?? '—' }}
+                  </td>
+                  <td class="px-2 py-2 align-top text-gray-700 dark:text-gray-200">
+                    {{ b.uaFamily }}
+                  </td>
+                  <td
+                    class="px-2 py-2 text-right align-top tabular-nums text-gray-700 dark:text-gray-300"
+                  >
+                    {{ formatNumber(b.totalRequests) }}
+                  </td>
+                  <td
+                    class="px-2 py-2 text-right align-top tabular-nums text-gray-700 dark:text-gray-300"
+                  >
+                    {{ b.distinctRoutes24h }}
+                  </td>
+                  <td
+                    class="px-2 py-2 text-right align-top tabular-nums text-gray-700 dark:text-gray-300"
+                  >
+                    {{ b.rateLimitHits24h }}
+                  </td>
+                  <td class="px-2 py-2 align-top text-gray-700 dark:text-gray-300">
+                    {{ formatRelative(b.lastSeen) }}
+                  </td>
+                  <td class="px-2 py-2 align-top">
+                    <div class="flex gap-1">
+                      <button
+                        type="button"
+                        class="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+                        :disabled="actingId === b.id"
+                        :aria-label="
+                          $t('analytics.abuse.leaderboard.markSafeFor', { ip: visitorLabel(b) })
+                        "
+                        @click="markBot(b.id, 'safe-allowlist')"
+                      >
+                        {{ $t('analytics.abuse.leaderboard.markSafe') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+                        :disabled="actingId === b.id"
+                        :aria-label="
+                          $t('analytics.abuse.leaderboard.forceAbusiveFor', { ip: visitorLabel(b) })
+                        "
+                        @click="markBot(b.id, 'abusive')"
+                      >
+                        {{ $t('analytics.abuse.leaderboard.forceAbusive') }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr
+                  v-show="openBots.has(b.id)"
+                  :id="`abuse-visitor-${b.id}`"
+                  class="bg-gray-50 dark:bg-gray-900/40"
+                >
+                  <td class="px-4 py-3" colspan="11">
+                    <dl class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                      <div>
+                        <dt class="font-medium text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.firstSeen') }}
+                        </dt>
+                        <dd class="text-gray-900 dark:text-gray-100">
+                          {{ formatRelative(b.firstSeen) }} · {{ formatDateTime(b.firstSeen) }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="font-medium text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.failedSignIns24h') }}
+                        </dt>
+                        <dd class="tabular-nums text-gray-900 dark:text-gray-100">
+                          {{ formatNumber(b.failedLogins24h) }}
+                        </dd>
+                      </div>
+                      <div class="sm:col-span-2">
+                        <dt class="font-medium text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.filterLabel') }}
+                        </dt>
+                        <dd class="text-gray-900 dark:text-gray-100">
+                          <template v-if="b.decidedBy">
+                            {{
+                              $t('analytics.abuse.leaderboard.decidedBy', {
+                                name: b.decidedByName || $t('analytics.abuse.leaderboard.anAdmin'),
+                                when: formatDateTime(b.decidedAt)
+                              })
+                            }}
+                          </template>
+                          <template v-else>
+                            {{ $t('analytics.abuse.leaderboard.automatic', { score: b.score }) }}
+                          </template>
+                        </dd>
+                      </div>
+                      <div v-if="b.notes" class="sm:col-span-2">
+                        <dt class="font-medium text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.note') }}
+                        </dt>
+                        <dd class="whitespace-pre-wrap text-gray-900 dark:text-gray-100">
+                          {{ b.notes }}
+                        </dd>
+                      </div>
+                      <div class="sm:col-span-2">
+                        <dt class="font-medium text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.userAgent') }}
+                        </dt>
+                        <dd
+                          v-if="b.uaSample"
+                          class="break-all font-mono text-gray-900 dark:text-gray-100"
+                        >
+                          {{ b.uaSample }}
+                        </dd>
+                        <dd v-else class="text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.userAgentMissing') }}
+                        </dd>
+                      </div>
+                      <div class="sm:col-span-2">
+                        <dt class="font-medium text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.ipHash') }}
+                        </dt>
+                        <dd class="break-all font-mono text-gray-900 dark:text-gray-100">
+                          {{ b.ipHash }}
+                        </dd>
+                      </div>
+                      <div class="sm:col-span-2">
+                        <dt class="font-medium text-gray-600 dark:text-gray-300">
+                          {{ $t('analytics.abuse.leaderboard.uaHash') }}
+                        </dt>
+                        <dd class="break-all font-mono text-gray-900 dark:text-gray-100">
+                          {{ b.uaHash }}
+                        </dd>
+                      </div>
+                    </dl>
+                  </td>
+                </tr>
+              </template>
             </tbody>
           </table>
         </div>
+        <p
+          class="border-t border-gray-200 px-4 py-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300"
+          aria-live="polite"
+        >
+          <template v-if="botsLoading">{{ $t('analytics.loading') }}</template>
+          <template v-else-if="bots?.meta.total">
+            {{
+              $t('analytics.abuse.leaderboard.showing', {
+                shown: formatNumber(bots.items.length),
+                total: formatNumber(bots.meta.total)
+              })
+            }}
+          </template>
+        </p>
       </section>
 
       <!-- Incident timeline -->
@@ -356,21 +517,23 @@
         <ul
           ref="incidentList"
           class="max-h-[640px] divide-y divide-gray-200 overflow-y-auto text-xs dark:divide-gray-700"
+          :class="{ 'opacity-60': incLoading && incidents?.items.length }"
+          :aria-busy="incLoading ? 'true' : undefined"
         >
           <li
-            v-if="!incLoading && !incidents?.items.length"
-            class="px-4 py-3 text-center text-gray-500 dark:text-gray-400"
+            v-if="!incidents?.items.length"
+            class="px-4 py-3 text-center text-gray-600 dark:text-gray-300"
           >
-            {{ $t('analytics.noData') }}
+            {{ incLoading ? $t('analytics.loading') : $t('analytics.noData') }}
           </li>
           <li v-for="i in incidents?.items" :key="i.id" class="px-4 py-2">
             <div class="flex items-start justify-between gap-2">
               <div class="flex-1">
                 <div class="flex items-center gap-2">
-                  <span :class="['rounded px-1.5 py-0.5 text-[11px]', sevBadge(i.severity)]">
+                  <span :class="['rounded px-1.5 py-0.5 text-xs', sevBadge(i.severity)]">
                     {{ i.severity }}
                   </span>
-                  <span class="font-mono text-[11px] text-gray-700 dark:text-gray-200">
+                  <span class="font-mono text-xs text-gray-700 dark:text-gray-200">
                     {{ i.kind }}
                   </span>
                   <span class="text-gray-500 dark:text-gray-400">
@@ -378,18 +541,17 @@
                   </span>
                 </div>
                 <div class="mt-1 break-words text-gray-700 dark:text-gray-200">
-                  <span v-if="i.routePath" class="font-mono text-[11px]">
+                  <span v-if="i.routePath" class="font-mono text-xs">
                     {{ i.routePath }}
                   </span>
                 </div>
                 <div
                   v-if="i.ip || i.ipHash"
-                  class="mt-1 font-mono text-[11px] text-gray-500 dark:text-gray-400"
+                  class="mt-1 font-mono text-xs text-gray-500 dark:text-gray-400"
                 >
                   ip:<button
                     type="button"
                     :class="ipLinkClass"
-                    :title="i.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
                     :aria-label="
                       $t('analytics.abuse.incidents.findVisitor', { ip: visitorLabel(i) })
                     "
@@ -397,17 +559,20 @@
                   >
                     {{ visitorLabel(i) }}
                   </button>
+                  <span v-if="!i.ip" :class="anonymisedTagClass">
+                    {{ $t('analytics.abuse.anonymised') }}
+                  </span>
                 </div>
               </div>
             </div>
             <details v-if="i.details" class="mt-1">
               <summary
-                class="cursor-pointer text-[11px] text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                class="cursor-pointer text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
               >
                 {{ $t('analytics.abuse.incidents.details') }}
               </summary>
               <pre
-                class="mt-1 max-h-40 overflow-auto rounded bg-gray-50 p-2 text-[11px] dark:bg-gray-900/50"
+                class="mt-1 max-h-40 overflow-auto rounded bg-gray-50 p-2 text-xs dark:bg-gray-900/50"
                 >{{ JSON.stringify(i.details, null, 2) }}</pre>
             </details>
           </li>
@@ -512,19 +677,23 @@
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-            <tr v-if="!fuzzLoading && !fuzz?.items.length">
-              <td class="px-2 py-3 text-center text-gray-500 dark:text-gray-400" colspan="8">
-                {{ $t('analytics.abuse.fuzz.empty') }}
+          <tbody
+            class="divide-y divide-gray-200 dark:divide-gray-700"
+            :class="{ 'opacity-60': fuzzLoading && fuzz?.items.length }"
+            :aria-busy="fuzzLoading ? 'true' : undefined"
+          >
+            <tr v-if="!fuzz?.items.length">
+              <td class="px-2 py-3 text-center text-gray-600 dark:text-gray-300" colspan="8">
+                {{ fuzzLoading ? $t('analytics.loading') : $t('analytics.abuse.fuzz.empty') }}
               </td>
             </tr>
             <tr v-for="f in fuzz?.items" :key="`${f.ipHash}-${f.uaHash}`">
               <td class="px-2 py-2">
-                <span :class="['rounded px-1.5 py-0.5 text-[11px]', sevBadge(f.topSeverity)]">
+                <span :class="['rounded px-1.5 py-0.5 text-xs', sevBadge(f.topSeverity)]">
                   {{ f.topSeverity }}
                 </span>
               </td>
-              <td class="px-2 py-2 font-mono text-[11px] text-gray-700 dark:text-gray-200">
+              <td class="px-2 py-2 font-mono text-xs text-gray-700 dark:text-gray-200">
                 {{ f.topKind || '—' }}
               </td>
               <td
@@ -536,7 +705,6 @@
                 <button
                   type="button"
                   :class="ipLinkClass"
-                  :title="f.ip ? 'Raw client IP' : 'Anonymised (hash shown)'"
                   :aria-label="
                     $t('analytics.abuse.leaderboard.showIncidents', { ip: visitorLabel(f) })
                   "
@@ -544,6 +712,9 @@
                 >
                   {{ visitorLabel(f) }}
                 </button>
+                <span v-if="!f.ip" :class="anonymisedTagClass">
+                  {{ $t('analytics.abuse.anonymised') }}
+                </span>
               </td>
               <td class="px-2 py-2 text-gray-700 dark:text-gray-200">
                 {{ f.country || '—' }}
@@ -555,7 +726,7 @@
                 <span
                   v-if="f.classification"
                   :class="[
-                    'rounded px-1.5 py-0.5 text-[11px]',
+                    'rounded px-1.5 py-0.5 text-xs',
                     classBadge(f.classification as Classification)
                   ]"
                 >
@@ -598,7 +769,9 @@
   } = useAnalytics()
 
   const ipLinkClass =
-    'rounded font-mono text-[11px] text-primary underline underline-offset-2 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-green-400'
+    'rounded font-mono text-xs text-primary underline underline-offset-2 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-green-400'
+  const anonymisedTagClass =
+    'ml-1 whitespace-nowrap rounded bg-gray-100 px-1 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200'
   const pagerClass =
     'rounded-md border border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700'
 
@@ -644,6 +817,15 @@
   /** The class filter a search replaced with 'all', restored on clearing. */
   let botFilterBeforeSearch: Classification | '' | null = null
   let botsRequest = 0
+  /** Leaderboard rows whose details are open. */
+  const openBots = ref(new Set<number>())
+
+  function toggleBot(id: number) {
+    const next = new Set(openBots.value)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    openBots.value = next
+  }
 
   async function loadBots() {
     const request = ++botsRequest
@@ -835,6 +1017,11 @@
   function formatNumber(n: number | undefined): string {
     if (n == null) return '—'
     return new Intl.NumberFormat().format(n)
+  }
+
+  const DATE_TIME = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+  function formatDateTime(iso: string | null | undefined): string {
+    return iso ? DATE_TIME.format(new Date(iso)) : '—'
   }
 
   const RTF = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })

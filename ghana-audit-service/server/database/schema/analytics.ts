@@ -181,11 +181,13 @@ export const botSignatures = mysqlTable(
  * Severity 'info' is retained 90 days; 'warning' / 'critical' for 1 year.
  *
  * kind values: 'rate_limit_api' | 'rate_limit_download' | 'rate_limit_form'
- *            | 'failed_login' | 'probing_path' | 'header_anomaly'
- *            | 'download_burst' | 'fuzz_attempt'
+ *            | 'failed_login' | 'probing_path' | 'fuzz_attempt'
  *            | 'signature_abusive' (the detector: a visitor became abusive)
  *            | 'crawl_burst' (older rows: the detector's hourly "still
  *              abusive" incident, replaced by signature_abusive)
+ *
+ * Missing request headers and download bursts are not incidents: they feed
+ * the detector's score (score.ts) and show among its reasons.
  */
 export const abuseIncidents = mysqlTable(
   'abuse_incidents',

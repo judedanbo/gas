@@ -9,8 +9,6 @@ const ALLOWED_KINDS = new Set([
   'rate_limit_form',
   'failed_login',
   'probing_path',
-  'header_anomaly',
-  'download_burst',
   // Before the detector recorded signature_abusive it recorded crawl_burst,
   // once an hour while a visitor stayed abusive. Kept for those older rows.
   'crawl_burst',

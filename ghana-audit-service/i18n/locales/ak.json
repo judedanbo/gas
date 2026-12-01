@@ -508,7 +508,24 @@
         "searchLabel": "Find a visitor",
         "searchPlaceholder": "IP address or hash",
         "search": "Search",
-        "showIncidents": "Show incidents from {ip}"
+        "showIncidents": "Show incidents from {ip}",
+        "classificationNote": "A classification is a label for review: it doesn’t block a visitor or change its rate limits. “Mark safe” takes a visitor out of this list and stops new “became abusive” incidents for it; “Force abusive” keeps it marked abusive whatever it scores.",
+        "details": "Details for {ip}",
+        "setManually": "Set manually",
+        "failedSignIns": "1 failed sign-in | {count} failed sign-ins",
+        "markSafeFor": "Mark safe: {ip}",
+        "forceAbusiveFor": "Force abusive: {ip}",
+        "firstSeen": "First seen",
+        "failedSignIns24h": "Failed admin sign-ins (24h)",
+        "decidedBy": "Set manually by {name}, {when}",
+        "anAdmin": "an admin",
+        "automatic": "Automatic, from a score of {score}",
+        "note": "Note",
+        "userAgent": "User-Agent",
+        "userAgentMissing": "Not recorded yet. It’s added when this visitor is next seen (not for CitizensEye visits, which keep only hashes).",
+        "ipHash": "IP hash",
+        "uaHash": "User-Agent hash",
+        "showing": "Showing {shown} of {total}"
       },
       "incidents": {
         "title": "Asɛm timeline",
@@ -550,7 +567,8 @@
         "deltaSame": "Same as the 24 hours before",
         "showInTimeline": "Show in the timeline",
         "showInFuzz": "Show in the fuzz-attempt leaderboard"
-      }
+      },
+      "anonymised": "anonymised"
     },
     "report": {
       "title": "Nsɛm Hwɛ Report",
