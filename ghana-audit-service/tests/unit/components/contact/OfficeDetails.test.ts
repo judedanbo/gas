@@ -5,6 +5,7 @@ import type { Office } from '~/types'
 import OfficeDetails from '~/components/contact/OfficeDetails.vue'
 
 vi.stubGlobal('computed', computed)
+vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
 
 function office(overrides: Partial<Office> = {}): Office {
   return {
@@ -79,6 +80,36 @@ describe('ContactOfficeDetails', () => {
       compact: true
     })
     expect(wrapper.findAll('p')).toHaveLength(0)
+  })
+
+  it('links to the office on a map when it has a location', () => {
+    const wrapper = mountDetails({
+      office: office({
+        digitalAddress: 'BA-0014-2288',
+        postalLines: ['P.O. Box 15'],
+        coordinates: { lat: 7.08, lng: -2.33 }
+      })
+    })
+    expect(rows(wrapper).slice(0, 4)).toEqual([
+      'Address: Bechem, Ahafo Region',
+      'Digital address: BA-0014-2288',
+      // The link says what it is; screen readers also hear which office.
+      'contact.viewOnMap, Bechem District contact.opensInNewTab',
+      'Postal address: P.O. Box 15'
+    ])
+    const link = wrapper.findAll('a')[0]
+    expect(link.attributes('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=7.08%2C-2.33'
+    )
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('rel')).toBe('noopener noreferrer')
+    // Other links stay in the page.
+    expect(wrapper.findAll('a')[1].attributes('target')).toBeUndefined()
+  })
+
+  it('has no map link without a location', () => {
+    const wrapper = mountDetails({ office: office() })
+    expect(wrapper.html()).not.toContain('google.com/maps')
   })
 
   it('names each detail for screen readers, since the icons are decorative', () => {

@@ -9,6 +9,8 @@
  * public pages so they all agree on limits and on how the text is split up.
  */
 
+import type { Coordinates } from './officeLocation'
+
 /** Slug of the office type whose first office is the public contact. */
 export const HEAD_OFFICE_TYPE_SLUG = 'head-office'
 
@@ -48,6 +50,11 @@ export interface SiteContact {
   workingHours: string[]
   /** Shown under the hours in smaller text, e.g. when the office is closed. */
   workingHoursNote: string
+  /**
+   * Where the office is, for the "View on map" link; absent when it has no
+   * complete location (and in the built-in details).
+   */
+  coordinates?: Coordinates
 }
 
 /**

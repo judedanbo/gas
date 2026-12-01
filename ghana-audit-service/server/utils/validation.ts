@@ -17,6 +17,7 @@ import { SITE_STAT_SOURCES } from '../../utils/siteStats'
 import { POPUP_IMAGE_SIZE_LABEL } from '~/utils/popupImage'
 import { isTenureYear, tenureRangeProblem } from '~/utils/auditorGeneralTenure'
 import { OFFICE_CONTACT_LIMITS, phoneProblem } from '../../utils/officeContact'
+import { COORDINATE_LIMITS, type CoordinateAxis } from '../../utils/officeLocation'
 import {
   AUDITED_ENTITIES_MAX,
   AUDITED_ENTITY_NAME_MAX_LENGTH
@@ -889,6 +890,19 @@ const officeEmailSchema = z
 
 const officeTextSchema = z.string().max(OFFICE_CONTACT_LIMITS.text).optional().nullable()
 
+// A latitude or longitude; null (or an empty string) is "no location". 0 is a
+// real coordinate — Ghana's prime meridian runs through Tema.
+const officeCoordinateSchema = (axis: CoordinateAxis) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+    z.coerce
+      .number()
+      .min(-COORDINATE_LIMITS[axis])
+      .max(COORDINATE_LIMITS[axis])
+      .optional()
+      .nullable()
+  )
+
 export const officeSchema = z.object({
   slug: slugSchema,
   typeId: z.number().min(1),
@@ -909,8 +923,8 @@ export const officeSchema = z.object({
     )
     .optional(),
   digitalAddress: z.string().trim().max(OFFICE_CONTACT_LIMITS.digitalAddress).optional().nullable(),
-  latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
-  longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
+  latitude: officeCoordinateSchema('latitude'),
+  longitude: officeCoordinateSchema('longitude'),
   displayOrder: z.number().default(0),
   // Akan may hold only some of the text (just a postal address, say): the
   // writer stores a blank Akan name and the public pages show the English for

@@ -186,9 +186,9 @@ async function handleCreate(event: H3Event) {
         parentId: input.parentId || null,
         region: input.region,
         ...officeContactValues(input),
-        // An emptied number field arrives as 0, which is "no coordinate".
-        latitude: input.latitude ? String(input.latitude) : null,
-        longitude: input.longitude ? String(input.longitude) : null,
+        // null is "no location"; 0 is a real coordinate (Tema is on the meridian).
+        latitude: input.latitude == null ? null : String(input.latitude),
+        longitude: input.longitude == null ? null : String(input.longitude),
         displayOrder: input.displayOrder
       })
       await writeOfficeTranslations(tx, result.insertId, input.translations)
