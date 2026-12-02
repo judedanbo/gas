@@ -66,8 +66,9 @@
         </div>
       </div>
 
-      <!-- Seasonal string lights along the bar's bottom edge -->
+      <!-- Seasonal string lights, or flag bunting, along the bar's bottom edge -->
       <SeasonalLights v-if="showLights" :animated="animateLights" />
+      <SeasonalBunting v-if="showBunting" />
     </div>
 
     <!-- Main Header -->
@@ -152,7 +153,8 @@
     greeting: seasonalGreeting,
     hasDecorations,
     showLights,
-    animateLights
+    animateLights,
+    showBunting
   } = useSeasonalTheme()
   const isScrolled = ref(false)
   const isSearchPaletteOpen = useState('searchPalette', () => false)

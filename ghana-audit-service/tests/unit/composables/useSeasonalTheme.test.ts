@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { computed, reactive, ref, type Ref } from 'vue'
 import type { PublicSeasonalTheme } from '~/types'
 import {
+  SEASONAL_BURST_KEY,
   SEASONAL_OPT_OUT_KEY,
   resetSeasonalTheme,
   useSeasonalTheme
@@ -170,6 +171,87 @@ describe('useSeasonalTheme', () => {
     fetchMock.mockRejectedValue(new Error('offline'))
     const theme = await loaded()
     expect(theme.theme.value).toBeNull()
+    expect(theme.hasDecorations.value).toBe(false)
+  })
+})
+
+describe('useSeasonalTheme — website launch', () => {
+  const LAUNCH: PublicSeasonalTheme = {
+    ...LIVE,
+    key: 'launch',
+    season: 'launch-2026',
+    snow: null,
+    lights: false,
+    confetti: { burst: true, continuous: false, pages: 'home' },
+    bunting: true,
+    greeting: { en: 'Welcome to the new Ghana Audit Service website', ak: null, linkUrl: null }
+  }
+  const withConfetti = (confetti: PublicSeasonalTheme['confetti']) => ({
+    theme: { ...LAUNCH, confetti }
+  })
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    fetchMock.mockResolvedValue({ theme: LAUNCH })
+  })
+
+  it('shows the bunting, offers the button and has the arrival burst due', async () => {
+    const theme = await loaded()
+    expect(theme.showBunting.value).toBe(true)
+    expect(theme.showLights.value).toBe(false)
+    expect(theme.hasDecorations.value).toBe(true)
+    expect(theme.burstDue.value).toBe(true)
+  })
+
+  it('plays the burst once per visit, and again on the next visit', async () => {
+    const theme = await loaded()
+    theme.markBurstShown()
+    expect(theme.burstDue.value).toBe(false)
+    expect(sessionStorage.getItem(SEASONAL_BURST_KEY)).toBe('launch-2026')
+
+    newPageLoad()
+    expect((await loaded()).burstDue.value).toBe(false)
+
+    newPageLoad()
+    sessionStorage.clear()
+    expect((await loaded()).burstDue.value).toBe(true)
+  })
+
+  it('has no confetti with reduced motion, but keeps the still bunting', async () => {
+    reducedMotion.value = 'reduce'
+    fetchMock.mockResolvedValue(withConfetti({ burst: true, continuous: true, pages: 'all' }))
+    const theme = await loaded()
+    expect(theme.burstDue.value).toBe(false)
+    expect(theme.continuousConfettiAllowed(true)).toBe(false)
+    expect(theme.showBunting.value).toBe(true)
+  })
+
+  it('drops the confetti and the bunting when the visitor turns the effects off', async () => {
+    fetchMock.mockResolvedValue(withConfetti({ burst: true, continuous: true, pages: 'all' }))
+    const theme = await loaded()
+    theme.setEffectsOn(false)
+    expect(theme.burstDue.value).toBe(false)
+    expect(theme.continuousConfettiAllowed(true)).toBe(false)
+    expect(theme.showBunting.value).toBe(false)
+    expect(theme.greeting.value?.text).toBe('Welcome to the new Ghana Audit Service website')
+  })
+
+  it('lets the continuous confetti fall on the home page, or on every page when set', async () => {
+    fetchMock.mockResolvedValue(withConfetti({ burst: false, continuous: true, pages: 'home' }))
+    const homeOnly = await loaded()
+    expect(homeOnly.continuousConfettiAllowed(true)).toBe(true)
+    expect(homeOnly.continuousConfettiAllowed(false)).toBe(false)
+
+    newPageLoad()
+    fetchMock.mockResolvedValue(withConfetti({ burst: false, continuous: true, pages: 'all' }))
+    expect((await loaded()).continuousConfettiAllowed(false)).toBe(true)
+  })
+
+  it('shows no bunting or confetti in high-contrast mode', async () => {
+    highContrast.value = true
+    const theme = await loaded()
+    expect(theme.showBunting.value).toBe(false)
+    expect(theme.burstDue.value).toBe(false)
     expect(theme.hasDecorations.value).toBe(false)
   })
 })
