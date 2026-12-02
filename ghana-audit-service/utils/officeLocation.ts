@@ -2,11 +2,11 @@
  * Where an office is on the map: the latitude and longitude entered at
  * /admin/offices.
  *
- * Visitors get a "View on map" link (Google Maps, in a new tab) for every
- * office on /contact that has both numbers. The admin form previews the point
- * on OpenStreetMap images so the editor can see the pin is in the right
- * place. Neither embeds a third-party frame or script, so the CSP stays as
- * it is: map images are plain `<img>`s (`img-src https:`).
+ * On /contact every office that has both numbers gets a "View on map" link
+ * (Google Maps, in a new tab); the head office's location is also shown on an
+ * embedded OpenStreetMap map, and every other office's on one that loads when
+ * the visitor asks for it ("Show map"). The admin form previews the point on
+ * the same embedded map so the editor can see the pin is in the right place.
  *
  * Shared by the admin form, the server-side validation and the transforms,
  * so they all agree on what counts as a location.
@@ -111,69 +111,32 @@ export function mapLinkUrl(point: Coordinates): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
 }
 
-// ── Map images for the admin preview ──────────────────────────────────────
+// ── Embedded OpenStreetMap ────────────────────────────────────────────────
 //
-// OpenStreetMap serves the world as 256 × 256 images ("tiles") in the Web
-// Mercator projection; at zoom z it is 2^z tiles across and down. The preview
-// lays out the few tiles around the point with the point at its centre.
+// OpenStreetMap's own embeddable map (export/embed.html): pan, zoom, a marker
+// on the point and OSM's attribution, in an <iframe>. The CSP's frame-src
+// allows OSM_EMBED_ORIGIN for it (nuxt.config.ts).
 
-export const MAP_TILE_SIZE = 256
-export const MAP_ZOOM = { min: 5, max: 18, default: 16 } as const
-export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright'
-
-/** Web Mercator stops at about ±85.05° latitude. */
-const MAX_MERCATOR_LATITUDE = 85.05112878
-
-/** The point's position in pixels on the whole-world map at `zoom`. */
-export function worldPixel(point: Coordinates, zoom: number): { x: number; y: number } {
-  const size = MAP_TILE_SIZE * 2 ** zoom
-  const lat = Math.max(-MAX_MERCATOR_LATITUDE, Math.min(MAX_MERCATOR_LATITUDE, point.lat))
-  const sin = Math.sin((lat * Math.PI) / 180)
-  return {
-    x: ((point.lng + 180) / 360) * size,
-    y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size
-  }
-}
-
-export interface MapTile {
-  key: string
-  url: string
-  /** Offset of the tile's top-left corner from the point, in pixels. */
-  left: number
-  top: number
-}
+export const OSM_EMBED_ORIGIN = 'https://www.openstreetmap.org'
 
 /**
- * The tiles that cover `halfWidth` pixels either side of the point and
- * `halfHeight` above and below it, at `zoom`.
+ * Half the width and height of the area an embedded map opens on, in degrees:
+ * about 1.3 km by 0.9 km around the point, a few streets either side.
  */
-export function tilesAround(
-  point: Coordinates,
-  zoom: number,
-  halfWidth: number,
-  halfHeight: number
-): MapTile[] {
-  const { x, y } = worldPixel(point, zoom)
-  const px = Math.round(x)
-  const py = Math.round(y)
-  const count = 2 ** zoom
-  const tiles: MapTile[] = []
-  const firstRow = Math.floor((py - halfHeight) / MAP_TILE_SIZE)
-  const lastRow = Math.floor((py + halfHeight) / MAP_TILE_SIZE)
-  const firstColumn = Math.floor((px - halfWidth) / MAP_TILE_SIZE)
-  const lastColumn = Math.floor((px + halfWidth) / MAP_TILE_SIZE)
-  for (let row = firstRow; row <= lastRow; row++) {
-    if (row < 0 || row >= count) continue
-    for (let column = firstColumn; column <= lastColumn; column++) {
-      // The map repeats east-west, so a column past either edge wraps round.
-      const wrapped = ((column % count) + count) % count
-      tiles.push({
-        key: `${zoom}/${column}/${row}`,
-        url: `https://tile.openstreetmap.org/${zoom}/${wrapped}/${row}.png`,
-        left: column * MAP_TILE_SIZE - px,
-        top: row * MAP_TILE_SIZE - py
-      })
-    }
-  }
-  return tiles
+export const EMBED_HALF_SPAN = { lng: 0.006, lat: 0.004 } as const
+
+/** The OpenStreetMap embed centred on the point, with a marker on it. */
+export function osmEmbedUrl(point: Coordinates): string {
+  const bbox = [
+    point.lng - EMBED_HALF_SPAN.lng,
+    point.lat - EMBED_HALF_SPAN.lat,
+    point.lng + EMBED_HALF_SPAN.lng,
+    point.lat + EMBED_HALF_SPAN.lat
+  ]
+  const params = new URLSearchParams({
+    bbox: bbox.map(formatCoordinate).join(','),
+    layer: 'mapnik',
+    marker: `${formatCoordinate(point.lat)},${formatCoordinate(point.lng)}`
+  })
+  return `${OSM_EMBED_ORIGIN}/export/embed.html?${params}`
 }

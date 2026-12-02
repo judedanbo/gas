@@ -1,11 +1,16 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { Office } from '~/types'
 import OfficeDetails from '~/components/contact/OfficeDetails.vue'
+import UiLocationMap from '~/components/ui/LocationMap.vue'
 
 vi.stubGlobal('computed', computed)
-vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
+vi.stubGlobal('ref', ref)
+vi.stubGlobal('useId', () => 'v-1')
+vi.stubGlobal('useI18n', () => ({
+  t: (key: string, params?: { name?: string }) => (params?.name ? `${key}(${params.name})` : key)
+}))
 
 function office(overrides: Partial<Office> = {}): Office {
   return {
@@ -27,7 +32,10 @@ function office(overrides: Partial<Office> = {}): Office {
 }
 
 function mountDetails(props: { office: Office; compact?: boolean }) {
-  return mount(OfficeDetails, { props, global: { stubs: { Icon: true } } })
+  return mount(OfficeDetails, {
+    props,
+    global: { stubs: { Icon: true }, components: { UiLocationMap } }
+  })
 }
 
 const rows = (wrapper: ReturnType<typeof mountDetails>) =>
@@ -90,14 +98,16 @@ describe('ContactOfficeDetails', () => {
         coordinates: { lat: 7.08, lng: -2.33 }
       })
     })
-    expect(rows(wrapper).slice(0, 4)).toEqual([
-      'Address: Bechem, Ahafo Region',
-      'Digital address: BA-0014-2288',
-      // The link says what it is; screen readers also hear which office.
-      'contact.viewOnMap, Bechem District contact.opensInNewTab',
-      'Postal address: P.O. Box 15'
-    ])
-    const link = wrapper.findAll('a')[0]
+    const labels = rows(wrapper)
+    expect(labels[0]).toBe('Address: Bechem, Ahafo Region')
+    expect(labels[1]).toBe('Digital address: BA-0014-2288')
+    expect(labels[3]).toBe('Postal address: P.O. Box 15')
+
+    // The button and the link say what they are; screen readers also hear which office.
+    const row = wrapper.findAll('p')[2]
+    expect(row.find('button').text()).toBe('contact.showMap, Bechem District')
+    const link = row.find('a')
+    expect(link.text()).toBe('contact.viewOnMap, Bechem District contact.opensInNewTab')
     expect(link.attributes('href')).toBe(
       'https://www.google.com/maps/search/?api=1&query=7.08%2C-2.33'
     )
@@ -107,9 +117,32 @@ describe('ContactOfficeDetails', () => {
     expect(wrapper.findAll('a')[1].attributes('target')).toBeUndefined()
   })
 
-  it('has no map link without a location', () => {
+  it('loads the embedded map only when asked, and hides it again', async () => {
+    const wrapper = mountDetails({ office: office({ coordinates: { lat: 7.08, lng: -2.33 } }) })
+    const button = wrapper.find('button')
+    const panel = wrapper.find(`#${button.attributes('aria-controls')}`)
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(panel.attributes('hidden')).toBeDefined()
+    expect(wrapper.find('iframe').exists()).toBe(false)
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(button.text()).toBe('contact.hideMap, Bechem District')
+    expect(panel.attributes('hidden')).toBeUndefined()
+    const iframe = panel.find('iframe')
+    expect(new URL(iframe.attributes('src')!).searchParams.get('marker')).toBe('7.08,-2.33')
+    expect(iframe.attributes('title')).toBe('contact.mapTitle(Bechem District)')
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+  })
+
+  it('has no map link or map without a location', () => {
     const wrapper = mountDetails({ office: office() })
     expect(wrapper.html()).not.toContain('google.com/maps')
+    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.find('[hidden]').exists()).toBe(false)
   })
 
   it('names each detail for screen readers, since the icons are decorative', () => {

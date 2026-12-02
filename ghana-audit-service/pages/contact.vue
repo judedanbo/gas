@@ -169,6 +169,18 @@
                 </div>
               </div>
             </div>
+
+            <!-- The head office on OpenStreetMap's embedded map, when it has a location -->
+            <div
+              v-if="contact.coordinates"
+              class="mt-8 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700"
+            >
+              <UiLocationMap
+                :point="contact.coordinates"
+                :title="$t('contact.headOfficeMapTitle')"
+                class="h-64 sm:h-72"
+              />
+            </div>
           </div>
 
           <!-- Contact Form -->
