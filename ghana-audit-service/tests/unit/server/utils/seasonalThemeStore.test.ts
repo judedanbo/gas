@@ -43,6 +43,8 @@ describe('seasonalThemeStore', () => {
         effects: {
           snow: { enabled: true, pages: 'home' },
           lights: { enabled: true },
+          confetti: { burst: false, continuous: false, pages: 'home' },
+          bunting: { enabled: false },
           greeting: { enabled: false }
         },
         greetingEn: null,

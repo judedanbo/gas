@@ -39,6 +39,8 @@ const LIVE: PublicSeasonalTheme = {
   endsAt: '2027-01-07T00:00:00.000Z',
   snow: { pages: 'home' },
   lights: true,
+  confetti: null,
+  bunting: false,
   greeting: { en: "Season's Greetings", ak: 'Akan greeting', linkUrl: null }
 }
 

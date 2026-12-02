@@ -66,6 +66,43 @@ describe('seasonalThemeSchema', () => {
     )
   })
 
+  // The confetti and the bunting came with the website launch theme.
+  it('turns the confetti and the bunting off when an older admin page leaves them out', () => {
+    const parsed = seasonalThemeSchema.parse(valid)
+    expect(parsed.effects.confetti).toEqual({ burst: false, continuous: false, pages: 'home' })
+    expect(parsed.effects.bunting).toEqual({ enabled: false })
+  })
+
+  it('takes the launch theme with its confetti and bunting', () => {
+    const launch = {
+      ...valid,
+      theme: 'launch',
+      effects: {
+        ...valid.effects,
+        lights: { enabled: false },
+        confetti: { burst: true, continuous: false, pages: 'home' },
+        bunting: { enabled: true }
+      }
+    }
+    expect(problems(launch)).toEqual([])
+  })
+
+  it('refuses the string lights and the flag bunting together', () => {
+    const both = { ...valid.effects, bunting: { enabled: true } }
+    expect(problems({ ...valid, effects: both })).toContain('effects')
+  })
+
+  it('counts a confetti burst alone as an effect', () => {
+    const burstOnly = {
+      snow: { enabled: false, pages: 'home' },
+      lights: { enabled: false },
+      confetti: { burst: true, continuous: false, pages: 'home' },
+      bunting: { enabled: false },
+      greeting: { enabled: false }
+    }
+    expect(problems({ ...valid, effects: burstOnly })).toEqual([])
+  })
+
   it('refuses themes and snow settings this build does not know', () => {
     expect(problems({ ...valid, theme: 'halloween' })).toContain('theme')
     const everywhere = { ...valid.effects, snow: { enabled: true, pages: 'everywhere' } }
