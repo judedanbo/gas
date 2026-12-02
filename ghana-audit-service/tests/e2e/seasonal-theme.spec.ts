@@ -11,10 +11,27 @@ const LIVE = {
     endsAt: null,
     snow: { pages: 'home' },
     lights: true,
+    confetti: null,
+    bunting: false,
     greeting: { en: "Season's Greetings from the Ghana Audit Service", ak: null, linkUrl: null }
   }
 }
 const GREETING = LIVE.theme.greeting.en
+
+/** The website launch theme as it starts: the arrival burst, the bunting, a welcome. */
+const LAUNCH = {
+  theme: {
+    key: 'launch',
+    season: 'launch-2026',
+    endsAt: null,
+    snow: null,
+    lights: false,
+    confetti: { burst: true, continuous: false, pages: 'home' },
+    bunting: true,
+    greeting: { en: 'Welcome to the new Ghana Audit Service website', ak: null, linkUrl: null }
+  }
+}
+const WELCOME = LAUNCH.theme.greeting.en
 
 // Substring in every Chromium CSP-violation console message (as in csp.spec.ts).
 const CSP_VIOLATION = /content security policy/i
@@ -91,5 +108,55 @@ test.describe('Seasonal theme', () => {
     await page.goto('/')
     await expect(page.getByTestId('seasonal-snow')).toBeAttached()
     expect(violations).toEqual([])
+  })
+})
+
+test.describe('Website launch theme', () => {
+  test('plays the arrival burst for a few seconds, under the flag bunting', async ({ page }) => {
+    await withTheme(page, LAUNCH)
+    await page.goto('/reports')
+    await expect(page.getByText(WELCOME)).toBeVisible()
+    await expect(page.getByTestId('seasonal-bunting')).toBeVisible()
+    await expect(page.getByTestId('seasonal-lights')).toHaveCount(0)
+    await expect(page.getByTestId('seasonal-confetti-burst')).toBeAttached()
+    // Over within 4.5 s of starting (WCAG 2.2.2's limit is 5 s), then gone.
+    await expect(page.getByTestId('seasonal-confetti-burst')).toHaveCount(0, { timeout: 6000 })
+  })
+
+  test('plays the burst once per visit', async ({ page }) => {
+    await withTheme(page, LAUNCH)
+    await page.goto('/')
+    await expect(page.getByTestId('seasonal-confetti-burst')).toBeAttached()
+    expect(await page.evaluate(() => sessionStorage.getItem('gas-seasonal-burst-shown'))).toBe(
+      'launch-2026'
+    )
+
+    await page.reload()
+    await expect(page.getByTestId('seasonal-bunting')).toBeVisible()
+    // The burst would have started as the theme arrived; give its lazy chunk time to show.
+    await page.waitForTimeout(1000)
+    await expect(page.getByTestId('seasonal-confetti-burst')).toHaveCount(0)
+  })
+
+  test('no confetti when the device prefers reduced motion; the still bunting stays', async ({
+    page
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await withTheme(page, LAUNCH)
+    await page.goto('/')
+    await expect(page.getByTestId('seasonal-bunting')).toBeVisible()
+    await page.waitForTimeout(1000)
+    await expect(page.getByTestId('seasonal-confetti-burst')).toHaveCount(0)
+  })
+
+  test('"Festive effects" takes down the bunting and the confetti, not the welcome', async ({
+    page
+  }) => {
+    await withTheme(page, LAUNCH)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Festive effects' }).click()
+    await expect(page.getByTestId('seasonal-bunting')).toHaveCount(0)
+    await expect(page.getByTestId('seasonal-confetti-burst')).toHaveCount(0)
+    await expect(page.getByText(WELCOME)).toBeVisible()
   })
 })

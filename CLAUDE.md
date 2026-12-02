@@ -100,7 +100,7 @@ The Service's other apps and websites are admin-managed at `/admin/apps` (tables
 
 ### Seasonal theme
 
-Festive decorations (Christmas for now: falling snow, string lights along the top bar and a one-line greeting) are switched on, scheduled and switched off at `/admin/seasonal-theme` (singleton table `seasonal_theme`). Like pop-ups, the theme is read in the browser after load (`GET /api/seasonal-theme`, 30 s cache), so cached pages need no change and edits show within ~30 s. Visitors can turn the decorations off ("Festive effects" in the top bar). Snow never runs for reduced-motion or Data Saver visitors, and CitizensEye pages never load the theme. Details in the inner CLAUDE.md, "Seasonal theme"; design and plan in `docs/superpowers/`.
+Festive decorations are switched on, scheduled and switched off at `/admin/seasonal-theme` (singleton table `seasonal_theme`). Two themes so far — Christmas (snow, string lights, greeting) and the website launch (a confetti burst when a visitor arrives or falling confetti, flag bunting, a welcome) — and every effect can be combined with any theme. Like pop-ups, the theme is read in the browser after load (`GET /api/seasonal-theme`, 30 s cache), so cached pages need no change and edits show within ~30 s. Visitors can turn the decorations off ("Festive effects" in the top bar). Snow and confetti never run for reduced-motion or Data Saver visitors, the arrival burst is over within 4.5 s, and CitizensEye pages never load the theme. Details in the inner CLAUDE.md, "Seasonal theme"; design and plan in `docs/superpowers/`.
 
 ### "The Service" page
 
