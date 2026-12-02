@@ -98,6 +98,10 @@ Offices are admin-managed at `/admin/offices`; each can have several phone numbe
 
 The Service's other apps and websites are admin-managed at `/admin/apps` (tables `service_apps` + `service_app_translations`). Each gets a landing page at a top-level address (`/citizenseye`, `/tracker`) via the catch-all `pages/[slug].vue`, and a card on the `/apps` hub, which the header, footer, mobile menu and home page link to. Adding a top-level page means reserving its name in `RESERVED_APP_SLUGS` (`utils/serviceApps.ts`). Details in the inner CLAUDE.md, "Audit Service apps".
 
+### Seasonal theme
+
+Festive decorations (Christmas for now: falling snow, string lights along the top bar and a one-line greeting) are switched on, scheduled and switched off at `/admin/seasonal-theme` (singleton table `seasonal_theme`). Like pop-ups, the theme is read in the browser after load (`GET /api/seasonal-theme`, 30 s cache), so cached pages need no change and edits show within ~30 s. Visitors can turn the decorations off ("Festive effects" in the top bar). Snow never runs for reduced-motion or Data Saver visitors, and CitizensEye pages never load the theme. Details in the inner CLAUDE.md, "Seasonal theme"; design and plan in `docs/superpowers/`.
+
 ### "The Service" page
 
 The text of `/about/the-service` is admin-managed at `/admin/the-service` (table `page_content`, one JSON document per language; shape and built-in text in `ghana-audit-service/utils/theServicePage.ts`). Nothing is stored until the first save — the page shows its built-in text until then. Details in the inner CLAUDE.md, "The Service page".

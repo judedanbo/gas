@@ -32,6 +32,7 @@ export const PATH_MODULE_MAP: Record<string, ModuleKey> = {
   events: 'content',
   tags: 'content',
   popups: 'content',
+  'seasonal-theme': 'content',
   'site-stats': 'content',
   carousel: 'content',
   languages: 'content',

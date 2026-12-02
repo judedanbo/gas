@@ -3,6 +3,7 @@ import type { AppTranslation } from '../utils/serviceApps'
 import type { TheServiceContent } from '../utils/theServicePage'
 import type { SiteStatSection, SiteStatSource } from '../utils/siteStats'
 import type { AuditedEntityInput } from '../utils/departmentAuditedEntities'
+import type { SeasonalThemeSettings } from '../utils/seasonalTheme'
 
 // Admin Dashboard Types
 
@@ -1008,6 +1009,15 @@ export interface PopupInput {
   displaySeconds: number
   isDismissible: boolean
   isActive: boolean
+}
+
+/** The seasonal theme as the admin panel edits it (/api/admin/seasonal-theme). */
+export interface AdminSeasonalTheme {
+  /** False until the first save: `settings` are the built-in defaults. */
+  isStored: boolean
+  /** When it was last saved; null before the first save. */
+  updatedAt: string | null
+  settings: SeasonalThemeSettings
 }
 
 // Home page carousel (/admin/carousel)

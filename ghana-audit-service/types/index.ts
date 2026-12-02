@@ -1,6 +1,7 @@
 import type { AppContent } from '../utils/serviceApps'
 import type { SiteStatSection } from '../utils/siteStats'
 import type { Coordinates } from '../utils/officeLocation'
+import type { SeasonalThemeKey, SnowPages } from '../utils/seasonalTheme'
 
 /**
  * Ghana Audit Service - TypeScript Type Definitions
@@ -218,6 +219,28 @@ export interface SitePopup {
 
 export interface SitePopupResponse {
   popup: SitePopup | null
+}
+
+// ============================================
+// Seasonal theme (festive decorations, /admin/seasonal-theme)
+// ============================================
+
+/** The live seasonal theme as the public site gets it (/api/seasonal-theme). */
+export interface PublicSeasonalTheme {
+  key: SeasonalThemeKey
+  /** e.g. "christmas-2026": a visitor's "turn off" choice lasts this season. */
+  season: string
+  /** When it ends (ISO), so a page left open drops the decorations; null = until switched off. */
+  endsAt: string | null
+  /** Null when there's no snow. */
+  snow: { pages: SnowPages } | null
+  lights: boolean
+  /** Null when there's no greeting. `ak` is null when no Akan text was entered. */
+  greeting: { en: string; ak: string | null; linkUrl: string | null } | null
+}
+
+export interface SeasonalThemeResponse {
+  theme: PublicSeasonalTheme | null
 }
 
 // ============================================
