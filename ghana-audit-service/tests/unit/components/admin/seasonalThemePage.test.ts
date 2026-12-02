@@ -1,9 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref
+} from 'vue'
 import { useUnsavedChanges } from '../../../../composables/useUnsavedChanges'
 import {
+  SEASONAL_THEMES,
   defaultSeasonalThemeSettings,
+  themeDefaultEffects,
   type SeasonalThemeSettings
 } from '../../../../utils/seasonalTheme'
 import type { AdminSeasonalTheme } from '../../../../types/admin'
@@ -17,6 +28,7 @@ let canUpdate = true
 vi.stubGlobal('ref', ref)
 vi.stubGlobal('reactive', reactive)
 vi.stubGlobal('computed', computed)
+vi.stubGlobal('nextTick', nextTick)
 vi.stubGlobal('onMounted', onMounted)
 vi.stubGlobal('onBeforeUnmount', onBeforeUnmount)
 vi.stubGlobal('onBeforeRouteLeave', () => {})
@@ -82,6 +94,16 @@ const stubs = {
   SeasonalSnowfall: defineComponent({
     name: 'SeasonalSnowfall',
     setup: () => () => h('span', { 'data-testid': 'preview-snow' })
+  }),
+  SeasonalBunting: defineComponent({
+    name: 'SeasonalBunting',
+    setup: () => () => h('span', { 'data-testid': 'preview-bunting' })
+  }),
+  SeasonalConfetti: defineComponent({
+    name: 'SeasonalConfetti',
+    props: { mode: { type: String, default: 'continuous' } },
+    emits: ['done'],
+    setup: (props) => () => h('span', { 'data-testid': `preview-confetti-${props.mode}` })
   })
 }
 
@@ -236,5 +258,85 @@ describe('Seasonal Theme admin page', () => {
     expect(wrapper.text()).toContain('You can view these settings but not change them.')
     // The preview stays usable.
     expect(field(wrapper, 'Animate the preview').attributes('disabled')).toBeUndefined()
+  })
+
+  describe('website launch theme', () => {
+    const launch = () =>
+      response({
+        theme: 'launch',
+        effects: themeDefaultEffects('launch'),
+        greetingEn: SEASONAL_THEMES.launch.greeting
+      })
+    const checked = (wrapper: Awaited<ReturnType<typeof mountPage>>, selector: string) =>
+      (wrapper.get(selector).element as HTMLInputElement).checked
+
+    it("brings the launch theme's greeting, effects and dates while the form has Christmas's", async () => {
+      const wrapper = await mountPage(response())
+      await field(wrapper, 'Theme').setValue('launch')
+
+      expect((field(wrapper, 'Greeting (English)').element as HTMLInputElement).value).toBe(
+        'Welcome to the new Ghana Audit Service website'
+      )
+      expect((field(wrapper, 'Starts').element as HTMLInputElement).value).toBe(
+        '2026-12-01T00:00:00.000Z'
+      )
+      expect((field(wrapper, 'Ends').element as HTMLInputElement).value).toBe(
+        '2026-12-15T00:00:00.000Z'
+      )
+      expect(checked(wrapper, '[data-label="Confetti burst when a visitor arrives"] input')).toBe(
+        true
+      )
+      expect(checked(wrapper, '[data-label="Falling snow"] input')).toBe(false)
+      expect(checked(wrapper, 'input[name="seasonal-top-bar"][value="bunting"]')).toBe(true)
+      expect(
+        wrapper
+          .findAll('button')
+          .find((b) => b.text().startsWith('Use the next two weeks'))
+          ?.text()
+      ).toBe('Use the next two weeks (1 Dec – 14 Dec)')
+    })
+
+    it('keeps what the admin changed when the theme is switched', async () => {
+      const wrapper = await mountPage(response())
+      await field(wrapper, 'Greeting (English)').setValue('Welcome, and Merry Christmas')
+      await field(wrapper, 'Falling snow').setValue(false)
+      await field(wrapper, 'Theme').setValue('launch')
+
+      expect((field(wrapper, 'Greeting (English)').element as HTMLInputElement).value).toBe(
+        'Welcome, and Merry Christmas'
+      )
+      expect(checked(wrapper, '[data-label="Confetti burst when a visitor arrives"] input')).toBe(
+        false
+      )
+    })
+
+    it('takes one decoration for the top bar, and saves it as such', async () => {
+      const wrapper = await mountPage(response())
+      expect(checked(wrapper, 'input[name="seasonal-top-bar"][value="lights"]')).toBe(true)
+
+      await wrapper.get('input[name="seasonal-top-bar"][value="bunting"]').setValue()
+      api.put.mockResolvedValue(response())
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      const [, body] = api.put.mock.calls[0] as [string, SeasonalThemeSettings]
+      expect(body.effects.lights.enabled).toBe(false)
+      expect(body.effects.bunting.enabled).toBe(true)
+    })
+
+    it('previews the bunting, and plays the arrival burst again on request', async () => {
+      const wrapper = await mountPage(launch())
+      expect(wrapper.find('[data-testid="preview-bunting"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="preview-lights"]').exists()).toBe(false)
+
+      const play = wrapper.findAll('button').find((b) => b.text() === 'Play the arrival burst')!
+      await play.trigger('click')
+      await nextTick()
+      expect(wrapper.find('[data-testid="preview-confetti-burst"]').exists()).toBe(true)
+
+      wrapper.findComponent({ name: 'SeasonalConfetti' }).vm.$emit('done')
+      await nextTick()
+      expect(wrapper.find('[data-testid="preview-confetti-burst"]').exists()).toBe(false)
+    })
   })
 })

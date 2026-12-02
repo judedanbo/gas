@@ -24,9 +24,10 @@ import {
 } from '../../utils/departmentAuditedEntities'
 import { DEPARTMENT_FUNCTION_MAX_LENGTH } from '../../utils/departmentFunctions'
 import {
+  EFFECT_PAGES,
   SEASONAL_GREETING_MAX_LENGTH,
   SEASONAL_THEME_KEYS,
-  SNOW_PAGES
+  hasAnySeasonalEffect
 } from '../../utils/seasonalTheme'
 
 /**
@@ -594,8 +595,14 @@ export const seasonalThemeSchema = z
     startsAt: popupDateSchema,
     endsAt: popupDateSchema,
     effects: z.object({
-      snow: z.object({ enabled: z.boolean(), pages: z.enum(SNOW_PAGES) }),
+      snow: z.object({ enabled: z.boolean(), pages: z.enum(EFFECT_PAGES) }),
       lights: z.object({ enabled: z.boolean() }),
+      // Added with the website launch theme: an admin page loaded before then
+      // leaves them out, and its save must not fail for that.
+      confetti: z
+        .object({ burst: z.boolean(), continuous: z.boolean(), pages: z.enum(EFFECT_PAGES) })
+        .default({ burst: false, continuous: false, pages: 'home' }),
+      bunting: z.object({ enabled: z.boolean() }).default({ enabled: false }),
       greeting: z.object({ enabled: z.boolean() })
     }),
     greetingEn: seasonalGreetingSchema,
@@ -610,14 +617,15 @@ export const seasonalThemeSchema = z
     path: ['greetingEn'],
     message: 'Enter the greeting, or switch the greeting off'
   })
-  .refine(
-    (val) =>
-      !val.isEnabled ||
-      val.effects.snow.enabled ||
-      val.effects.lights.enabled ||
-      val.effects.greeting.enabled,
-    { path: ['effects'], message: 'Choose at least one effect, or switch the theme off' }
-  )
+  // Both hang from the top bar's bottom edge.
+  .refine((val) => !(val.effects.lights.enabled && val.effects.bunting.enabled), {
+    path: ['effects'],
+    message: 'The string lights and the flag bunting share the top bar: choose one'
+  })
+  .refine((val) => !val.isEnabled || hasAnySeasonalEffect(val.effects), {
+    path: ['effects'],
+    message: 'Choose at least one effect, or switch the theme off'
+  })
 
 // Audit Service apps and websites (/admin/apps). Shape and limits live in
 // utils/serviceApps.ts, shared with the admin form.

@@ -32,6 +32,9 @@ export function toPublicSeasonalTheme(
     endsAt: iso(row.endsAt),
     snow: effects.snow.enabled ? { pages: effects.snow.pages } : null,
     lights: effects.lights.enabled,
+    confetti:
+      effects.confetti.burst || effects.confetti.continuous ? { ...effects.confetti } : null,
+    bunting: effects.bunting.enabled,
     greeting:
       effects.greeting.enabled && greetingEn
         ? {
@@ -41,7 +44,9 @@ export function toPublicSeasonalTheme(
           }
         : null
   }
-  return theme.snow || theme.lights || theme.greeting ? theme : null
+  const showsSomething =
+    theme.snow || theme.lights || theme.confetti || theme.bunting || theme.greeting
+  return showsSomething ? theme : null
 }
 
 /** The settings for the admin page — the built-in defaults until the first save. */

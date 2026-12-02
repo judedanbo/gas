@@ -35,7 +35,8 @@ vi.stubGlobal('useSeasonalTheme', () => ({
   greeting: ref(null),
   hasDecorations: ref(false),
   showLights: ref(false),
-  animateLights: ref(false)
+  animateLights: ref(false),
+  showBunting: ref(false)
 }))
 
 const global = {

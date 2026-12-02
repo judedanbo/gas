@@ -1,7 +1,7 @@
 import type { AppContent } from '../utils/serviceApps'
 import type { SiteStatSection } from '../utils/siteStats'
 import type { Coordinates } from '../utils/officeLocation'
-import type { SeasonalThemeKey, SnowPages } from '../utils/seasonalTheme'
+import type { EffectPages, SeasonalThemeKey } from '../utils/seasonalTheme'
 
 /**
  * Ghana Audit Service - TypeScript Type Definitions
@@ -233,8 +233,16 @@ export interface PublicSeasonalTheme {
   /** When it ends (ISO), so a page left open drops the decorations; null = until switched off. */
   endsAt: string | null
   /** Null when there's no snow. */
-  snow: { pages: SnowPages } | null
+  snow: { pages: EffectPages } | null
+  /** String lights along the top bar (never together with `bunting`). */
   lights: boolean
+  /**
+   * Null when there's no confetti. `burst`: a few seconds when a visitor
+   * arrives, once per visit; `continuous`: falling the whole time, on `pages`.
+   */
+  confetti: { burst: boolean; continuous: boolean; pages: EffectPages } | null
+  /** Flag-colour pennants along the top bar (never together with `lights`). */
+  bunting: boolean
   /** Null when there's no greeting. `ak` is null when no Akan text was entered. */
   greeting: { en: string; ak: string | null; linkUrl: string | null } | null
 }

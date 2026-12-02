@@ -422,3 +422,76 @@ In the sidebar: Content → **Seasonal Theme**, after Pop-ups, with a `sparkles`
    - Add a component and a switch on the admin page.
    - Falling-particle effects can reuse `utils/snowfall.ts` with another shape and set of colours.
 3. No migration is needed: `theme` is a varchar and `effects` is JSON.
+
+## Addendum — Website launch theme (2026-12-02)
+
+A second theme to celebrate the launch of the new website. It follows "Adding a Theme Later", with one change to the model: themes can now be combined.
+
+### Decisions (confirmed 2026-12-02)
+
+| Question | Decision | What it means for the build |
+|---|---|---|
+| Launch effects | **All four:** a confetti burst when a visitor arrives, confetti falling the whole time, flag bunting along the top bar, and a welcome greeting | Two new effects, `confetti` and `bunting`, each switched on or off separately |
+| Overlap with Christmas | **Allow combining** | Every effect works with every theme. The go-live date isn't set yet and may fall inside the Christmas dates. |
+
+### What changed
+
+- **Themes are starting points.** A preset gives the greeting, dates and effects the form starts from, and names the season a visitor's "off" belongs to. Switching theme in the admin brings the new theme's greeting, effects and dates only where the form still has the previous theme's.
+- **`launch` preset ("Website launch"):**
+  - One-off dates: from the start of the day it is set up, for 14 days (`dates.kind: 'event'`).
+  - Greeting: "Welcome to the new Ghana Audit Service website".
+  - Starts with the burst, the bunting and the greeting.
+  - The Christmas preset is unchanged (`dates.kind: 'annual'`).
+- **Effects JSON** gains `confetti: { burst, continuous, pages }` and `bunting: { enabled }`.
+  - If they are missing they read as off.
+  - Validation defaults them, so an admin page loaded before the deploy can still save.
+  - The lights and the bunting hang from the same edge. Validation refuses both together; if both are stored anyway, `normalizeSeasonalEffects()` lets the bunting win.
+  - No migration is needed.
+- **Confetti** (`utils/confetti.ts`, `components/seasonal/Confetti.vue`): pieces in the flag colours (red, gold, green, and the black of the star).
+  - The **burst** has 120 pieces (60 on low-power devices). All are launched within 1.2 s, and each clears the screen within 2.2–2.8 s of its launch, so the burst is over within 4.5 s on any screen.
+  - The component also stops at 4.5 s whatever happens. That keeps the burst under the 5 s after which WCAG 2.2.2 asks for a pause control.
+  - It plays once per visit and season (sessionStorage `gas-seasonal-burst-shown`), on whichever page the visitor lands.
+  - The **continuous** fall has at most 45 pieces (20 on low-power devices), falls at 40–90 px/s, and follows the snow's home-page-or-every-page rule.
+  - It is drawn after any burst has finished.
+- **Bunting** (`components/seasonal/Bunting.vue`):
+  - An SVG pattern of red, gold and green pennants with a dark edge, and the black star on the gold one.
+  - It hangs from the top bar's bottom edge into the header's top padding, so nothing moves.
+  - It never moves, so it needs no motion check.
+- **What each visitor sees** (additions to §6):
+  - Reduced motion or Data Saver: no confetti; the bunting stays.
+  - "Festive effects" turned off: no bunting and no confetti; the greeting stays.
+  - High contrast or forced colours: no decorations at all.
+- **Public DTO:** adds `confetti: { burst, continuous, pages } | null` and `bunting: boolean`.
+- **Admin page:**
+  - The theme select offers "Website launch".
+  - The dates button names each theme's dates: "Use Christmas season dates (15 Dec – 6 Jan)" or "Use the next two weeks (…)".
+  - New switches "Confetti burst when a visitor arrives" and "Falling confetti" (with "where the confetti falls").
+  - "Along the top bar" is one choice: nothing, string lights or flag bunting.
+  - The preview shows the bunting and the confetti, with "Play the arrival burst".
+
+### Accessibility
+
+- **Burst:** under 5 s, plays once per visit, and is skipped with reduced motion. The "Festive effects" button stops it at once.
+- **Bunting:** it never moves. Its dark edges keep the gold visible on the white header (gold on white alone is 1.47:1).
+- **Confetti:** the pieces are small and only turn over as they fall, so there is no flashing (WCAG 2.3.1).
+
+### Testing
+
+- **Unit tests:**
+  - The confetti engine, including whole bursts simulated on four screen sizes at the extremes of their random values. Every one finishes within 4.5 s.
+  - The presets and the launch dates; the normaliser (bunting wins); validation (defaults for older forms, lights with bunting refused, a burst alone counts as an effect); the DTO.
+  - The composable: the burst once per visit, reduced motion, the visitor's off choice, the confetti's pages, high contrast.
+  - The components: confetti, bunting, and `Effects` (burst, then the continuous fall).
+  - The admin page: what a theme switch brings and keeps, the top-bar choice, the preview.
+- **End-to-end** (`tests/e2e/seasonal-theme.spec.ts`, "Website launch theme"):
+  - The burst plays and is gone within 6 s.
+  - It plays once per visit.
+  - Reduced motion: no confetti, and the bunting stays.
+  - "Festive effects" takes down the bunting and the confetti but keeps the welcome.
+
+### Rollout
+
+When the go-live date is set, an editor does one of two things:
+
+- Chooses "Website launch", presses "Use the next two weeks", checks the welcome greeting (and its link, for example to a news article about the new site) and switches it on.
+- If go-live falls inside the Christmas dates, keeps Christmas and adds the burst (or swaps the lights for the bunting) and a combined greeting.

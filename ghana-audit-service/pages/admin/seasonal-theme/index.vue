@@ -72,7 +72,7 @@
               :disabled="!canEdit"
               @click="fillSeasonDates"
             >
-              Use {{ presetLabel }} season dates ({{ seasonLabel }})
+              Use {{ datesLabel }} ({{ seasonLabel }})
             </button>
             <button
               v-if="form.startsAt || form.endsAt"
@@ -105,7 +105,7 @@
               Where the snow falls
             </legend>
             <label
-              v-for="option in SNOW_PAGE_OPTIONS"
+              v-for="option in PAGE_OPTIONS"
               :key="option.value"
               class="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"
             >
@@ -121,12 +121,69 @@
           </fieldset>
 
           <AdminFormAdminSwitch
-            id="seasonal-lights"
-            v-model="form.effects.lights.enabled"
-            label="String lights"
-            description="Slowly glowing bulbs along the bottom of the green bar at the top of every page."
+            id="seasonal-confetti-burst"
+            v-model="form.effects.confetti.burst"
+            label="Confetti burst when a visitor arrives"
+            description="A few seconds of confetti in the flag colours, once per visit. Never shown to visitors whose device asks for less motion."
             :disabled="!canEdit"
           />
+
+          <AdminFormAdminSwitch
+            id="seasonal-confetti"
+            v-model="form.effects.confetti.continuous"
+            label="Falling confetti"
+            description="Confetti drifting down the whole time, like the snow. Never shown to visitors whose device asks for less motion, and visitors can turn it off."
+            :disabled="!canEdit"
+          />
+          <fieldset v-if="form.effects.confetti.continuous" class="ml-14 space-y-2">
+            <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Where the confetti falls
+            </legend>
+            <label
+              v-for="option in PAGE_OPTIONS"
+              :key="option.value"
+              class="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"
+            >
+              <input
+                v-model="form.effects.confetti.pages"
+                type="radio"
+                name="seasonal-confetti-pages"
+                :value="option.value"
+                :disabled="!canEdit"
+              />
+              {{ option.label }}
+            </label>
+          </fieldset>
+
+          <!-- Both hang from the top bar's bottom edge, so it is one or the other. -->
+          <fieldset class="space-y-2">
+            <legend class="text-sm font-medium text-gray-900 dark:text-white">
+              Along the top bar
+            </legend>
+            <label
+              v-for="option in TOP_BAR_OPTIONS"
+              :key="option.value"
+              class="flex items-start gap-2 text-sm text-gray-800 dark:text-gray-200"
+            >
+              <input
+                v-model="topBar"
+                type="radio"
+                name="seasonal-top-bar"
+                class="mt-0.5"
+                :value="option.value"
+                :disabled="!canEdit"
+              />
+              <span>
+                {{ option.label }}
+                <span
+                  v-if="option.description"
+                  class="block text-xs text-gray-600 dark:text-gray-400"
+                >
+                  {{ option.description }}
+                </span>
+              </span>
+            </label>
+          </fieldset>
 
           <AdminFormAdminSwitch
             id="seasonal-greeting"
@@ -186,12 +243,33 @@
                 v-if="form.effects.greeting.enabled && greetingEn"
                 :text="greetingEn"
               />
-              <SeasonalLights v-if="form.effects.lights.enabled" :animated="previewMotion" />
+              <SeasonalLights v-if="topBar === 'lights'" :animated="previewMotion" />
+              <SeasonalBunting v-if="topBar === 'bunting'" />
             </div>
             <div class="relative h-48 bg-white dark:bg-gray-900">
               <SeasonalSnowfall v-if="form.effects.snow.enabled && previewMotion" contained />
+              <SeasonalConfetti
+                v-if="previewBurst && previewMotion"
+                contained
+                mode="burst"
+                @done="previewBurst = false"
+              />
+              <SeasonalConfetti
+                v-else-if="form.effects.confetti.continuous && previewMotion"
+                contained
+                mode="continuous"
+              />
             </div>
           </div>
+          <button
+            v-if="form.effects.confetti.burst"
+            type="button"
+            class="btn btn-outline btn-sm"
+            :disabled="!previewMotion"
+            @click="playBurst"
+          >
+            Play the arrival burst
+          </button>
           <AdminFormAdminSwitch
             id="seasonal-preview-motion"
             v-model="previewMotion"
@@ -224,8 +302,12 @@
     SEASONAL_THEME_KEYS,
     defaultSeasonalThemeSettings,
     isSeasonalThemeKey,
+    normalizeSeasonalEffects,
     seasonDates,
     seasonalThemeStatus,
+    themeDefaultEffects,
+    type SeasonalEffects,
+    type SeasonalThemeKey,
     type SeasonalThemeSettings
   } from '~/utils/seasonalTheme'
 
@@ -237,10 +319,24 @@
   const toast = useToast()
   const canEdit = computed(() => hasPermission('update'))
 
-  const SNOW_PAGE_OPTIONS = [
+  const PAGE_OPTIONS = [
     { value: 'home', label: 'Home page only' },
     { value: 'all', label: 'Every page' }
   ] as const
+  type TopBarDecoration = 'none' | 'lights' | 'bunting'
+  const TOP_BAR_OPTIONS: Array<{ value: TopBarDecoration; label: string; description?: string }> = [
+    { value: 'none', label: 'Nothing' },
+    {
+      value: 'lights',
+      label: 'String lights',
+      description: 'Slowly glowing bulbs (Christmas).'
+    },
+    {
+      value: 'bunting',
+      label: 'Flag bunting',
+      description: 'Red, gold and green pennants that stay still (website launch).'
+    }
+  ]
   const themeOptions = SEASONAL_THEME_KEYS.map((key) => ({
     value: key,
     label: SEASONAL_THEMES[key].label
@@ -250,6 +346,8 @@
   const saving = ref(false)
   const errors = ref<Record<string, string>>({})
   const previewMotion = ref(true)
+  /** The preview's arrival burst is playing. */
+  const previewBurst = ref(false)
   const form = reactive<SeasonalThemeSettings>(defaultSeasonalThemeSettings())
   /** What visitors see now: the saved settings (null before the first save). */
   const saved = ref<SeasonalThemeSettings | null>(null)
@@ -273,9 +371,48 @@
   const themeKey = computed({
     get: () => form.theme,
     set: (value: string | number) => {
-      if (isSeasonalThemeKey(value)) form.theme = value
+      if (isSeasonalThemeKey(value)) switchTheme(value)
     }
   })
+
+  const sameEffects = (a: SeasonalEffects, b: SeasonalEffects) =>
+    JSON.stringify(normalizeSeasonalEffects(a)) === JSON.stringify(normalizeSeasonalEffects(b))
+
+  /**
+   * A new theme brings its greeting, effects and dates — each only where the
+   * form still has the previous theme's, so nothing the admin chose is lost.
+   */
+  function switchTheme(next: SeasonalThemeKey) {
+    const previous = form.theme
+    if (next === previous) return
+    const before = SEASONAL_THEMES[previous]
+    const after = SEASONAL_THEMES[next]
+    if (!form.greetingEn || form.greetingEn === before.greeting) form.greetingEn = after.greeting
+    if (sameEffects(form.effects, before.effects)) form.effects = themeDefaultEffects(next)
+    const usualDates = seasonDates(previous)
+    if (form.startsAt === usualDates.startsAt && form.endsAt === usualDates.endsAt) {
+      Object.assign(form, seasonDates(next))
+    }
+    form.theme = next
+  }
+
+  /** The lights and the bunting hang from the same edge: one choice, two settings. */
+  const topBar = computed<TopBarDecoration>({
+    get: () =>
+      form.effects.bunting.enabled ? 'bunting' : form.effects.lights.enabled ? 'lights' : 'none',
+    set: (value) => {
+      form.effects.lights.enabled = value === 'lights'
+      form.effects.bunting.enabled = value === 'bunting'
+    }
+  })
+
+  function playBurst() {
+    previewBurst.value = false
+    // A fresh canvas on the next tick, so a burst can be replayed.
+    nextTick(() => {
+      previewBurst.value = true
+    })
+  }
 
   // ── Status (re-checked as time passes, so "Scheduled" turns into "Live") ──
   const now = useNow({ interval: 30_000 })
@@ -308,7 +445,7 @@
   const noEndWarning = computed(() => form.isEnabled && !form.endsAt)
 
   // ── Dates ──
-  const presetLabel = computed(() => SEASONAL_THEMES[form.theme].label)
+  const datesLabel = computed(() => SEASONAL_THEMES[form.theme].datesLabel)
   const dayMonth = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',

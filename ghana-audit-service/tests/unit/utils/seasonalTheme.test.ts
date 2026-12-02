@@ -1,13 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import {
   DEFAULT_SEASONAL_GREETING,
+  SEASONAL_THEMES,
   defaultSeasonalThemeSettings,
+  hasAnySeasonalEffect,
   normalizeSeasonalEffects,
   seasonDates,
   seasonKey,
   seasonalGreetingText,
   seasonalThemeExcluded,
-  seasonalThemeStatus
+  seasonalThemeStatus,
+  themeDefaultEffects
 } from '../../../utils/seasonalTheme'
 import { ANONYMIZED_IP_ROUTE_PREFIXES } from '../../../server/utils/analytics/fingerprint'
 
@@ -107,6 +110,8 @@ describe('normalizeSeasonalEffects', () => {
   const off = {
     snow: { enabled: false, pages: 'home' },
     lights: { enabled: false },
+    confetti: { burst: false, continuous: false, pages: 'home' },
+    bunting: { enabled: false },
     greeting: { enabled: false }
   }
 
@@ -114,19 +119,82 @@ describe('normalizeSeasonalEffects', () => {
     expect(normalizeSeasonalEffects(null)).toEqual(off)
     expect(normalizeSeasonalEffects('snow')).toEqual(off)
     expect(normalizeSeasonalEffects({ lights: { enabled: 'yes' } })).toEqual(off)
+    expect(normalizeSeasonalEffects({ confetti: { burst: 1 }, bunting: 'on' })).toEqual(off)
   })
 
-  it('keeps valid values; an unknown snow setting means the home page', () => {
+  it('keeps valid values; an unknown page setting means the home page', () => {
     expect(
-      normalizeSeasonalEffects({ snow: { enabled: true, pages: 'all' }, lights: { enabled: true } })
+      normalizeSeasonalEffects({
+        snow: { enabled: true, pages: 'all' },
+        lights: { enabled: true },
+        confetti: { burst: true, continuous: true, pages: 'all' }
+      })
     ).toEqual({
       snow: { enabled: true, pages: 'all' },
       lights: { enabled: true },
+      confetti: { burst: true, continuous: true, pages: 'all' },
+      bunting: { enabled: false },
       greeting: { enabled: false }
     })
     expect(
       normalizeSeasonalEffects({ snow: { enabled: true, pages: 'everywhere' } }).snow.pages
     ).toBe('home')
+    expect(
+      normalizeSeasonalEffects({ confetti: { continuous: true, pages: 'x' } }).confetti.pages
+    ).toBe('home')
+  })
+
+  // Both hang from the top bar's bottom edge.
+  it('never has the lights and the bunting on together: the bunting wins', () => {
+    const effects = normalizeSeasonalEffects({
+      lights: { enabled: true },
+      bunting: { enabled: true }
+    })
+    expect(effects.lights.enabled).toBe(false)
+    expect(effects.bunting.enabled).toBe(true)
+  })
+})
+
+describe('hasAnySeasonalEffect', () => {
+  it('is true when any one effect is on, false when none is', () => {
+    const none = normalizeSeasonalEffects(null)
+    expect(hasAnySeasonalEffect(none)).toBe(false)
+    expect(hasAnySeasonalEffect({ ...none, confetti: { ...none.confetti, burst: true } })).toBe(
+      true
+    )
+    expect(hasAnySeasonalEffect({ ...none, bunting: { enabled: true } })).toBe(true)
+    expect(hasAnySeasonalEffect({ ...none, greeting: { enabled: true } })).toBe(true)
+  })
+})
+
+describe('website launch theme', () => {
+  it('runs from the start of today (GMT) for two weeks', () => {
+    expect(seasonDates('launch', new Date('2026-12-02T15:40:00.000Z'))).toEqual({
+      startsAt: '2026-12-02T00:00:00.000Z',
+      endsAt: '2026-12-16T00:00:00.000Z'
+    })
+  })
+
+  it('names its season after the year it starts', () => {
+    expect(seasonKey('launch', '2027-01-12T00:00:00.000Z')).toBe('launch-2027')
+    expect(seasonKey('launch', null, new Date('2026-12-02T10:00:00.000Z'))).toBe('launch-2026')
+  })
+
+  it('starts with the confetti burst, the bunting and a welcome greeting', () => {
+    expect(themeDefaultEffects('launch')).toEqual({
+      snow: { enabled: false, pages: 'home' },
+      lights: { enabled: false },
+      confetti: { burst: true, continuous: false, pages: 'home' },
+      bunting: { enabled: true },
+      greeting: { enabled: true }
+    })
+    expect(SEASONAL_THEMES.launch.greeting).toBe('Welcome to the new Ghana Audit Service website')
+  })
+
+  it('hands out copies, so editing one never changes the preset', () => {
+    const effects = themeDefaultEffects('launch')
+    effects.bunting.enabled = false
+    expect(SEASONAL_THEMES.launch.effects.bunting.enabled).toBe(true)
   })
 })
 
@@ -153,7 +221,7 @@ describe('seasonalThemeExcluded', () => {
 })
 
 describe('defaultSeasonalThemeSettings', () => {
-  it("starts switched off, with this season's dates and every effect on", () => {
+  it("starts switched off, with this season's dates and Christmas's effects", () => {
     expect(defaultSeasonalThemeSettings(new Date('2026-12-01T00:00:00.000Z'))).toEqual({
       isEnabled: false,
       theme: 'christmas',
@@ -162,6 +230,8 @@ describe('defaultSeasonalThemeSettings', () => {
       effects: {
         snow: { enabled: true, pages: 'home' },
         lights: { enabled: true },
+        confetti: { burst: false, continuous: false, pages: 'home' },
+        bunting: { enabled: false },
         greeting: { enabled: true }
       },
       greetingEn: DEFAULT_SEASONAL_GREETING,

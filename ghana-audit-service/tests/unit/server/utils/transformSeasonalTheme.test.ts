@@ -14,6 +14,8 @@ const row: SeasonalThemeRow = {
   effects: {
     snow: { enabled: true, pages: 'home' },
     lights: { enabled: true },
+    confetti: { burst: false, continuous: false, pages: 'home' },
+    bunting: { enabled: false },
     greeting: { enabled: true }
   },
   greetingEn: "Season's Greetings",
@@ -32,8 +34,42 @@ describe('toPublicSeasonalTheme', () => {
       endsAt: '2027-01-07T00:00:00.000Z',
       snow: { pages: 'home' },
       lights: true,
+      confetti: null,
+      bunting: false,
       greeting: { en: "Season's Greetings", ak: null, linkUrl: '/media/news/christmas-message' }
     })
+  })
+
+  it('gives the launch effects: the confetti and the bunting', () => {
+    const launch = toPublicSeasonalTheme(
+      {
+        ...row,
+        theme: 'launch',
+        startsAt: new Date('2026-12-14T00:00:00.000Z'),
+        effects: {
+          ...row.effects,
+          lights: { enabled: false },
+          confetti: { burst: true, continuous: true, pages: 'all' },
+          bunting: { enabled: true }
+        }
+      },
+      during
+    )
+    expect(launch).toMatchObject({
+      key: 'launch',
+      season: 'launch-2026',
+      snow: { pages: 'home' },
+      lights: false,
+      confetti: { burst: true, continuous: true, pages: 'all' },
+      bunting: true
+    })
+  })
+
+  it('never sends the lights and the bunting together: the bunting wins', () => {
+    const both = { ...row.effects, bunting: { enabled: true } }
+    const theme = toPublicSeasonalTheme({ ...row, effects: both }, during)
+    expect(theme?.lights).toBe(false)
+    expect(theme?.bunting).toBe(true)
   })
 
   it('is null with no row, when switched off, before the start and from the end', () => {
@@ -48,11 +84,28 @@ describe('toPublicSeasonalTheme', () => {
     const greetingOnly = {
       snow: { enabled: false, pages: 'home' as const },
       lights: { enabled: false },
+      confetti: { burst: false, continuous: false, pages: 'home' as const },
+      bunting: { enabled: false },
       greeting: { enabled: true }
     }
     expect(
       toPublicSeasonalTheme({ ...row, effects: greetingOnly, greetingEn: null }, during)
     ).toBeNull()
+  })
+
+  it('counts a confetti burst alone as something to show', () => {
+    const burstOnly = {
+      snow: { enabled: false, pages: 'home' as const },
+      lights: { enabled: false },
+      confetti: { burst: true, continuous: false, pages: 'home' as const },
+      bunting: { enabled: false },
+      greeting: { enabled: false }
+    }
+    expect(toPublicSeasonalTheme({ ...row, effects: burstOnly }, during)?.confetti).toEqual({
+      burst: true,
+      continuous: false,
+      pages: 'home'
+    })
   })
 
   it('shows nothing for a theme this build does not know', () => {

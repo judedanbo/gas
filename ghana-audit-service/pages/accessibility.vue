@@ -46,9 +46,9 @@
             <li>Text can be resized up to 200% without loss of functionality</li>
             <li>No content flashes more than three times per second</li>
             <li>
-              Seasonal decorations, such as falling snow, can be turned off with the “Festive
-              effects” button at the top of every page, and never move if your device is set to
-              reduce motion
+              Seasonal decorations, such as falling snow or confetti, can be turned off with the
+              “Festive effects” button at the top of every page, and never move if your device is
+              set to reduce motion
             </li>
             <li>Links are visually distinguishable from surrounding text</li>
           </ul>
