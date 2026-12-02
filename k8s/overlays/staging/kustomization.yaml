@@ -10,15 +10,7 @@ resources:
 
 patches:
   - path: patches/configmap.yaml
-  # Staging may run the destructive reset Job (templates/reset-job.staging-only.yaml),
-  # so its pods are allowed to reach MySQL here. Production never adds this.
-  - target:
-      kind: NetworkPolicy
-      name: allow-mysql-ingress
-    patch: |-
-      - op: add
-        path: /spec/ingress/0/from/-
-        value:
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: gas-reset
+  # LAUNCH 2026-12-01 (option B): staging holds the LIVE database, so the
+  # gas-reset NetworkPolicy allowance was removed, and k8s/cluster/deny-db-reset.yaml
+  # denies reset Jobs in gas-staging too. Restore both only for a rebuilt,
+  # separate staging that holds no live data.
