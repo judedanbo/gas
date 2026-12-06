@@ -85,6 +85,41 @@ export function useLocaleDate() {
   }
 
   /**
+   * Format the dates something runs over, e.g. an event:
+   * one date when there is no end or it ends the day it starts
+   * ("18 Feb 2027"), "18 - 20 Feb 2027" within a month, otherwise both dates
+   * in full. Days are compared in UTC, as `formatDate` prints them.
+   */
+  function formatDateRange(
+    start: string | Date,
+    end?: string | Date | null,
+    month: 'short' | 'long' = 'short'
+  ): string {
+    const options: Intl.DateTimeFormatOptions = { day: 'numeric', month, year: 'numeric' }
+    const startText = formatDate(start, options)
+    const endText = end ? formatDate(end, options) : ''
+
+    if (!startText || !endText) return startText
+
+    const startDate = new Date(start)
+    const endDate = new Date(end as string | Date)
+    const sameMonth =
+      startDate.getUTCFullYear() === endDate.getUTCFullYear() &&
+      startDate.getUTCMonth() === endDate.getUTCMonth()
+
+    if (sameMonth && startDate.getUTCDate() === endDate.getUTCDate()) return startText
+
+    // "18 - 20 Feb 2027" only reads right where the day is written first;
+    // Akan's short form is "Ɔgyefoɔ 20, 2027".
+    const dayOnly: Intl.DateTimeFormatOptions = { day: 'numeric' }
+    if (sameMonth && endText.startsWith(formatDate(end as string | Date, dayOnly))) {
+      return `${formatDate(start, dayOnly)} - ${endText}`
+    }
+
+    return `${startText} - ${endText}`
+  }
+
+  /**
    * Format a relative date (e.g., "2 days ago", "in 3 hours")
    */
   function formatRelativeDate(date: string | Date): string {
@@ -137,6 +172,7 @@ export function useLocaleDate() {
     formatDateLong,
     formatDateShort,
     formatDateNumeric,
+    formatDateRange,
     formatRelativeDate
   }
 }
