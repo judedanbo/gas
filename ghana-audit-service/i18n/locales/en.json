@@ -715,7 +715,13 @@
   "seasonal": {
     "effects": "Festive effects",
     "turnOff": "Turn off festive effects",
-    "turnOn": "Turn on festive effects"
+    "turnOn": "Turn on festive effects",
+    "launch": {
+      "effects": "Celebration effects",
+      "turnOff": "Turn off celebration effects",
+      "turnOn": "Turn on celebration effects",
+      "badge": "New website"
+    }
   },
   "apps": {
     "navLabel": "Our Apps",
