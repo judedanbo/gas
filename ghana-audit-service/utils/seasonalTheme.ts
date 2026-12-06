@@ -275,7 +275,7 @@ export function seasonalGreetingText(
 
 /**
  * Stored effects, made safe to use: anything missing or malformed reads as
- * off, and should the lights and the bunting both be on, the bunting wins.
+ * off. Which of them a theme may show is restrictEffectsToTheme's call.
  */
 export function normalizeSeasonalEffects(value: unknown): SeasonalEffects {
   const stored = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
@@ -285,16 +285,15 @@ export function normalizeSeasonalEffects(value: unknown): SeasonalEffects {
   }
   const isOn = (key: string, flag = 'enabled') => part(key)[flag] === true
   const pages = (key: string): EffectPages => (part(key).pages === 'all' ? 'all' : 'home')
-  const bunting = isOn('bunting')
   return {
     snow: { enabled: isOn('snow'), pages: pages('snow') },
-    lights: { enabled: isOn('lights') && !bunting },
+    lights: { enabled: isOn('lights') },
     confetti: {
       burst: isOn('confetti', 'burst'),
       continuous: isOn('confetti', 'continuous'),
       pages: pages('confetti')
     },
-    bunting: { enabled: bunting },
+    bunting: { enabled: isOn('bunting') },
     greeting: { enabled: isOn('greeting') }
   }
 }

@@ -150,13 +150,14 @@ describe('normalizeSeasonalEffects', () => {
     ).toBe('home')
   })
 
-  // Both hang from the top bar's bottom edge.
-  it('never has the lights and the bunting on together: the bunting wins', () => {
+  // The lights are Christmas's and the bunting the launch's: each theme keeps
+  // its own (restrictEffectsToTheme), so neither overrides the other here.
+  it('reads the lights and the bunting as stored', () => {
     const effects = normalizeSeasonalEffects({
       lights: { enabled: true },
       bunting: { enabled: true }
     })
-    expect(effects.lights.enabled).toBe(false)
+    expect(effects.lights.enabled).toBe(true)
     expect(effects.bunting.enabled).toBe(true)
   })
 })
