@@ -31,7 +31,7 @@
             </a>
           </div>
 
-          <!-- Seasonal greeting + "Festive effects" button (admin: /admin/seasonal-theme).
+          <!-- Seasonal greeting (with the launch's "New website" label) + effects button (admin: /admin/seasonal-theme).
                Always rendered, empty until the theme loads in the browser, so nothing
                else in the bar moves when they arrive. Below md it comes last, so the
                controls keep their place at the left edge. -->
@@ -43,6 +43,7 @@
               class="min-w-0"
               :text="seasonalGreeting.text"
               :link-url="seasonalGreeting.linkUrl"
+              :badge="seasonalGreeting.badgeKey ? $t(seasonalGreeting.badgeKey) : null"
             />
             <SeasonalEffectsToggle v-if="hasDecorations" class="shrink-0" />
           </div>

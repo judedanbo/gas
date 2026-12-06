@@ -1020,6 +1020,11 @@ export interface AdminSeasonalTheme {
   settings: SeasonalThemeSettings
 }
 
+/** Every theme's set-up, in SEASONAL_THEME_KEYS order (GET /api/admin/seasonal-theme). */
+export interface AdminSeasonalThemes {
+  themes: AdminSeasonalTheme[]
+}
+
 // Home page carousel (/admin/carousel)
 export type CarouselItemType = 'news' | 'event' | 'report' | 'gallery'
 

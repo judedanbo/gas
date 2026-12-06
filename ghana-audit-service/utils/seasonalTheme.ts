@@ -4,23 +4,28 @@
  * server (validation, the public API) and the browser (the decorations and the
  * admin form), so both read the schedule the same way.
  *
- * A theme is a preset here — Christmas, or the launch of the new website. It
- * gives the greeting, dates and effects the admin form starts from, and names
- * the season a visitor's "turn off" choice belongs to. Every effect works with
- * every theme, so an editor can combine them (snow alongside the launch
- * confetti, say); only the string lights and the flag bunting exclude each
- * other, as both hang from the top bar's bottom edge. Adding a theme is a code
- * change (a key, a preset, any new effect), not a migration: `theme` is a
- * varchar and `effects` is JSON.
+ * A theme is a preset here — Christmas, or the launch of the new website —
+ * and each is its own set-up: its own row (SEASONAL_THEME_IDS), switch, dates,
+ * greeting and effects, of which it offers only its own (`offers`). Each has
+ * its own look too: the visitors' on/off button (`toggle`) and, for the
+ * launch, a "New website" label before the greeting. When several are live at
+ * once, visitors see the one with the highest `priority`. A preset also gives
+ * what its admin form starts from and names the season a visitor's "turn off"
+ * choice belongs to. Adding a theme is a code change (a key, a preset, a row
+ * id, any new effect), not a migration: `theme` is a varchar and `effects` is
+ * JSON.
  */
 import { getPopupStatus } from './popupStatus'
 import { splitLocalePrefix } from './languageCatalog'
 
-/** The settings row — there is only ever one. */
-export const SEASONAL_THEME_ID = 1
-
 export const SEASONAL_THEME_KEYS = ['christmas', 'launch'] as const
 export type SeasonalThemeKey = (typeof SEASONAL_THEME_KEYS)[number]
+
+/** Each theme's row in `seasonal_theme`: fixed, so a save always lands on its own. */
+export const SEASONAL_THEME_IDS: Readonly<Record<SeasonalThemeKey, number>> = {
+  christmas: 1,
+  launch: 2
+}
 
 export function isSeasonalThemeKey(value: unknown): value is SeasonalThemeKey {
   return typeof value === 'string' && (SEASONAL_THEME_KEYS as readonly string[]).includes(value)
@@ -29,6 +34,9 @@ export function isSeasonalThemeKey(value: unknown): value is SeasonalThemeKey {
 /** Where a falling effect (snow, continuous confetti) shows. */
 export const EFFECT_PAGES = ['home', 'all'] as const
 export type EffectPages = (typeof EFFECT_PAGES)[number]
+
+export const SEASONAL_EFFECT_KEYS = ['snow', 'lights', 'confetti', 'bunting', 'greeting'] as const
+export type SeasonalEffectKey = (typeof SEASONAL_EFFECT_KEYS)[number]
 
 export interface SeasonalEffects {
   /** Snow falling over the page, the whole time. */
@@ -82,6 +90,14 @@ export interface SeasonalThemePreset {
   greeting: string
   /** The effects the form starts from. */
   effects: SeasonalEffects
+  /** When several themes are live at once, visitors see the highest priority. */
+  priority: number
+  /** The effects this theme has; any other stays off (restrictEffectsToTheme). */
+  offers: readonly SeasonalEffectKey[]
+  /** The visitors' on/off button: its icon, and the i18n keys of its name and tooltips. */
+  toggle: { icon: string; labelKey: string; turnOffKey: string; turnOnKey: string }
+  /** i18n key of a label shown before the greeting (the launch's "New website"). */
+  greetingBadgeKey?: string
 }
 
 export const DEFAULT_SEASONAL_GREETING = "Season's Greetings from the Ghana Audit Service"
@@ -99,6 +115,14 @@ export const SEASONAL_THEMES: Record<SeasonalThemeKey, SeasonalThemePreset> = {
       confetti: { burst: false, continuous: false, pages: 'home' },
       bunting: { enabled: false },
       greeting: { enabled: true }
+    },
+    priority: 1,
+    offers: ['snow', 'lights', 'greeting'],
+    toggle: {
+      icon: 'heroicons:sparkles',
+      labelKey: 'seasonal.effects',
+      turnOffKey: 'seasonal.turnOff',
+      turnOnKey: 'seasonal.turnOn'
     }
   },
   launch: {
@@ -113,13 +137,49 @@ export const SEASONAL_THEMES: Record<SeasonalThemeKey, SeasonalThemePreset> = {
       confetti: { burst: true, continuous: false, pages: 'home' },
       bunting: { enabled: true },
       greeting: { enabled: true }
-    }
+    },
+    // Shown over Christmas while both are live.
+    priority: 2,
+    offers: ['confetti', 'bunting', 'greeting'],
+    toggle: {
+      icon: 'heroicons:rocket-launch',
+      labelKey: 'seasonal.launch.effects',
+      turnOffKey: 'seasonal.launch.turnOff',
+      turnOnKey: 'seasonal.launch.turnOn'
+    },
+    greetingBadgeKey: 'seasonal.launch.badge'
   }
 }
 
 /** A copy of the effects a theme starts with. */
 export function themeDefaultEffects(theme: SeasonalThemeKey): SeasonalEffects {
   return JSON.parse(JSON.stringify(SEASONAL_THEMES[theme].effects)) as SeasonalEffects
+}
+
+/** The effects as this theme has them: any it doesn't offer is off. */
+export function restrictEffectsToTheme(
+  theme: SeasonalThemeKey,
+  effects: SeasonalEffects
+): SeasonalEffects {
+  const has = (key: SeasonalEffectKey) => SEASONAL_THEMES[theme].offers.includes(key)
+  return {
+    snow: { enabled: has('snow') && effects.snow.enabled, pages: effects.snow.pages },
+    lights: { enabled: has('lights') && effects.lights.enabled },
+    confetti: {
+      burst: has('confetti') && effects.confetti.burst,
+      continuous: has('confetti') && effects.confetti.continuous,
+      pages: effects.confetti.pages
+    },
+    bunting: { enabled: has('bunting') && effects.bunting.enabled },
+    greeting: { enabled: has('greeting') && effects.greeting.enabled }
+  }
+}
+
+/** The theme keys, highest priority first: the order in which a live theme is chosen. */
+export function themesByPriority(): SeasonalThemeKey[] {
+  return [...SEASONAL_THEME_KEYS].sort(
+    (a, b) => SEASONAL_THEMES[b].priority - SEASONAL_THEMES[a].priority
+  )
 }
 
 /** Longest greeting accepted: it has to fit on one line of the top bar. */
@@ -215,7 +275,7 @@ export function seasonalGreetingText(
 
 /**
  * Stored effects, made safe to use: anything missing or malformed reads as
- * off, and should the lights and the bunting both be on, the bunting wins.
+ * off. Which of them a theme may show is restrictEffectsToTheme's call.
  */
 export function normalizeSeasonalEffects(value: unknown): SeasonalEffects {
   const stored = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
@@ -225,16 +285,15 @@ export function normalizeSeasonalEffects(value: unknown): SeasonalEffects {
   }
   const isOn = (key: string, flag = 'enabled') => part(key)[flag] === true
   const pages = (key: string): EffectPages => (part(key).pages === 'all' ? 'all' : 'home')
-  const bunting = isOn('bunting')
   return {
     snow: { enabled: isOn('snow'), pages: pages('snow') },
-    lights: { enabled: isOn('lights') && !bunting },
+    lights: { enabled: isOn('lights') },
     confetti: {
       burst: isOn('confetti', 'burst'),
       continuous: isOn('confetti', 'continuous'),
       pages: pages('confetti')
     },
-    bunting: { enabled: bunting },
+    bunting: { enabled: isOn('bunting') },
     greeting: { enabled: isOn('greeting') }
   }
 }
@@ -244,17 +303,25 @@ export function defaultSeasonalEffects(): SeasonalEffects {
   return themeDefaultEffects('christmas')
 }
 
-/** What the admin form starts from, until the first save. */
-export function defaultSeasonalThemeSettings(now: Date = new Date()): SeasonalThemeSettings {
+/** What a theme's admin form starts from, until its first save. */
+export function defaultSettingsForTheme(
+  theme: SeasonalThemeKey,
+  now: Date = new Date()
+): SeasonalThemeSettings {
   return {
     isEnabled: false,
-    theme: 'christmas',
-    ...seasonDates('christmas', now),
-    effects: defaultSeasonalEffects(),
-    greetingEn: DEFAULT_SEASONAL_GREETING,
+    theme,
+    ...seasonDates(theme, now),
+    effects: themeDefaultEffects(theme),
+    greetingEn: SEASONAL_THEMES[theme].greeting,
     greetingAk: null,
     greetingLinkUrl: null
   }
+}
+
+/** What the Christmas form starts from, until its first save. */
+export function defaultSeasonalThemeSettings(now: Date = new Date()): SeasonalThemeSettings {
+  return defaultSettingsForTheme('christmas', now)
 }
 
 /**

@@ -13,12 +13,12 @@ Visitors can turn the moving decorations off. None of it may get in the way of r
 
 ## Decisions (confirmed)
 
-| Question | Decision | What it means for the build |
-|---|---|---|
-| Scope | A general **seasonal theme**, with Christmas as its first theme | The admin page is called "Seasonal Theme". A theme is a preset in code (`utils/seasonalTheme.ts`), so Independence Day (6 March) or New Year is a later code addition, with no migration. |
-| Who manages it | **Editors with the Content area**, like pop-ups | `read` permission to view and `update` to save, in the `content` module. Every save goes in the audit log. |
-| Effects | **All three**: snowfall, string lights, greeting line | Each effect can be switched off separately in the admin. |
-| Dates this year | **15 Dec 2026 – 6 Jan 2027**, Ghana time (GMT) | Stored as 15 Dec 00:00 → 7 Jan 00:00 GMT (the end is exclusive). Target: in production around 11 December, then scheduled ahead of time. |
+| Question        | Decision                                                        | What it means for the build                                                                                                                                                               |
+| --------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope           | A general **seasonal theme**, with Christmas as its first theme | The admin page is called "Seasonal Theme". A theme is a preset in code (`utils/seasonalTheme.ts`), so Independence Day (6 March) or New Year is a later code addition, with no migration. |
+| Who manages it  | **Editors with the Content area**, like pop-ups                 | `read` permission to view and `update` to save, in the `content` module. Every save goes in the audit log.                                                                                |
+| Effects         | **All three**: snowfall, string lights, greeting line           | Each effect can be switched off separately in the admin.                                                                                                                                  |
+| Dates this year | **15 Dec 2026 – 6 Jan 2027**, Ghana time (GMT)                  | Stored as 15 Dec 00:00 → 7 Jan 00:00 GMT (the end is exclusive). Target: in production around 11 December, then scheduled ahead of time.                                                  |
 
 ## Constraints (verified against the codebase)
 
@@ -33,13 +33,13 @@ Visitors can turn the moving decorations off. None of it may get in the way of r
    - 1.4.3 contrast for the greeting text, and 4.1.2 name, role and value for the visitor control.
 5. **Colours** (WCAG contrast ratios, computed):
 
-   | Pair | Ratio | Consequence |
-   |---|---|---|
-   | White on the green top bar (`#FFFFFF` / `#006B3F`) | 6.61:1 | The greeting text is white. |
-   | Gold on the green top bar (`#FCD116` / `#006B3F`) | 4.49:1 | Fails AA for small text, so gold is not used for the greeting. |
-   | Red on green (`#CE1126` / `#006B3F`) | 1.18:1 | Bulbs need a dark ring to show on the green bar. |
-   | Gold on white (`#FCD116` / `#FFFFFF`) | 1.47:1 | Bulbs need a dark ring to show on the white header. |
-   | White on white | 1:1 | In light mode, flakes need a faint grey edge. |
+   | Pair                                               | Ratio  | Consequence                                                    |
+   | -------------------------------------------------- | ------ | -------------------------------------------------------------- |
+   | White on the green top bar (`#FFFFFF` / `#006B3F`) | 6.61:1 | The greeting text is white.                                    |
+   | Gold on the green top bar (`#FCD116` / `#006B3F`)  | 4.49:1 | Fails AA for small text, so gold is not used for the greeting. |
+   | Red on green (`#CE1126` / `#006B3F`)               | 1.18:1 | Bulbs need a dark ring to show on the green bar.               |
+   | Gold on white (`#FCD116` / `#FFFFFF`)              | 1.47:1 | Bulbs need a dark ring to show on the white header.            |
+   | White on white                                     | 1:1    | In light mode, flakes need a faint grey edge.                  |
 
 6. **Stacking order (z-index):**
    - The sticky header is `z-sticky` (200) and contains the mobile menu and the language dropdown.
@@ -82,32 +82,32 @@ Visitors can turn the moving decorations off. None of it may get in the way of r
 
 Paths are relative to `ghana-audit-service/`.
 
-| File | Change |
-|---|---|
-| `utils/seasonalTheme.ts` | **New.** Theme presets, types, defaults, schedule status, season dates and key, greeting language fallback, pages without the theme |
-| `utils/snowfall.ts` | **New.** The snow's numbers (flake count, movement), separate from the canvas |
-| `server/database/schema/seasonal-theme.ts` (+ `schema/index.ts`) | **New.** Table `seasonal_theme` |
-| `server/database/migrations/0023_seasonal_theme.sql` (+ `meta/`) | **New**, generated by drizzle-kit |
-| `server/utils/seasonalThemeStore.ts` | **New.** Load and upsert the row |
-| `server/utils/transformSeasonalTheme.ts` | **New.** Public and admin DTOs |
-| `server/utils/validation.ts` | `seasonalThemeSchema`; the pop-ups' link rule is extracted so both can use it |
-| `server/api/seasonal-theme.get.ts` | **New.** Public read |
-| `server/api/admin/seasonal-theme/index.ts` | **New.** Admin GET and PUT |
-| `server/utils/modules.ts` | Add `'seasonal-theme': 'content'` |
-| `nuxt.config.ts` | Route rule caching `/api/seasonal-theme` for 30 s |
-| `types/index.ts`, `types/admin.ts` | DTO types |
-| `composables/useSeasonalTheme.ts` | **New.** Shared state, loading, the visitor rules |
-| `components/seasonal/{Effects,Snowfall,Lights,Greeting,EffectsToggle}.vue` | **New** |
-| `layouts/default.vue` | Mount `<SeasonalEffects />` |
-| `components/common/AppHeader.vue` | A slot for the greeting and button, plus the lights, in the top bar |
-| `tailwind.config.ts` | `zIndex.seasonal: '150'` |
-| `i18n/locales/en.json`, `ak.json` | `seasonal.*` strings |
-| `pages/admin/seasonal-theme/index.vue` | **New.** Admin page |
-| `components/admin/layout/AdminSidebar.vue` | Content → "Seasonal Theme" (+ `sparkles` icon) |
-| `composables/useAdminAuth.ts` | `ADMIN_PAGE_MODULES` entry |
-| `pages/accessibility.vue` | One line about seasonal decorations |
-| `CLAUDE.md` (root and app) | Feature notes |
-| Tests | See the Testing Plan |
+| File                                                                       | Change                                                                                                                              |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `utils/seasonalTheme.ts`                                                   | **New.** Theme presets, types, defaults, schedule status, season dates and key, greeting language fallback, pages without the theme |
+| `utils/snowfall.ts`                                                        | **New.** The snow's numbers (flake count, movement), separate from the canvas                                                       |
+| `server/database/schema/seasonal-theme.ts` (+ `schema/index.ts`)           | **New.** Table `seasonal_theme`                                                                                                     |
+| `server/database/migrations/0023_seasonal_theme.sql` (+ `meta/`)           | **New**, generated by drizzle-kit                                                                                                   |
+| `server/utils/seasonalThemeStore.ts`                                       | **New.** Load and upsert the row                                                                                                    |
+| `server/utils/transformSeasonalTheme.ts`                                   | **New.** Public and admin DTOs                                                                                                      |
+| `server/utils/validation.ts`                                               | `seasonalThemeSchema`; the pop-ups' link rule is extracted so both can use it                                                       |
+| `server/api/seasonal-theme.get.ts`                                         | **New.** Public read                                                                                                                |
+| `server/api/admin/seasonal-theme/index.ts`                                 | **New.** Admin GET and PUT                                                                                                          |
+| `server/utils/modules.ts`                                                  | Add `'seasonal-theme': 'content'`                                                                                                   |
+| `nuxt.config.ts`                                                           | Route rule caching `/api/seasonal-theme` for 30 s                                                                                   |
+| `types/index.ts`, `types/admin.ts`                                         | DTO types                                                                                                                           |
+| `composables/useSeasonalTheme.ts`                                          | **New.** Shared state, loading, the visitor rules                                                                                   |
+| `components/seasonal/{Effects,Snowfall,Lights,Greeting,EffectsToggle}.vue` | **New**                                                                                                                             |
+| `layouts/default.vue`                                                      | Mount `<SeasonalEffects />`                                                                                                         |
+| `components/common/AppHeader.vue`                                          | A slot for the greeting and button, plus the lights, in the top bar                                                                 |
+| `tailwind.config.ts`                                                       | `zIndex.seasonal: '150'`                                                                                                            |
+| `i18n/locales/en.json`, `ak.json`                                          | `seasonal.*` strings                                                                                                                |
+| `pages/admin/seasonal-theme/index.vue`                                     | **New.** Admin page                                                                                                                 |
+| `components/admin/layout/AdminSidebar.vue`                                 | Content → "Seasonal Theme" (+ `sparkles` icon)                                                                                      |
+| `composables/useAdminAuth.ts`                                              | `ADMIN_PAGE_MODULES` entry                                                                                                          |
+| `pages/accessibility.vue`                                                  | One line about seasonal decorations                                                                                                 |
+| `CLAUDE.md` (root and app)                                                 | Feature notes                                                                                                                       |
+| Tests                                                                      | See the Testing Plan                                                                                                                |
 
 ## Detailed Design
 
@@ -115,17 +115,17 @@ Paths are relative to `ghana-audit-service/`.
 
 `seasonal_theme` is a singleton table (`id` = 1). No row means the theme is off: the row is written on the first save, and nothing is seeded.
 
-| Column | Type | Notes |
-|---|---|---|
-| `id` | `int` PK | Always 1 (`SEASONAL_THEME_ID`) |
-| `is_enabled` | `boolean` not null, default false | The admin's on/off switch |
-| `theme` | `varchar(40)` not null, default `'christmas'` | A key of `SEASONAL_THEMES`. It is a varchar, so a new theme needs no migration. |
-| `starts_at`, `ends_at` | `datetime` null | GMT. An empty bound means no limit; the start is inclusive and the end exclusive. |
-| `effects` | `json` not null | `{ snow: { enabled, pages: 'home' \| 'all' }, lights: { enabled }, greeting: { enabled } }` |
-| `greeting_en`, `greeting_ak` | `varchar(120)` null | At most 80 characters are accepted (`SEASONAL_GREETING_MAX_LENGTH`); the column leaves room to spare. |
-| `greeting_link_url` | `varchar(500)` null | A path on this site or an http(s) URL (the pop-ups' rule) |
-| `updated_by` | `int` FK → `users.id`, on delete set null | |
-| `updated_at` | `datetime` | Set to the current time on every update |
+| Column                       | Type                                          | Notes                                                                                                 |
+| ---------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `id`                         | `int` PK                                      | Always 1 (`SEASONAL_THEME_ID`)                                                                        |
+| `is_enabled`                 | `boolean` not null, default false             | The admin's on/off switch                                                                             |
+| `theme`                      | `varchar(40)` not null, default `'christmas'` | A key of `SEASONAL_THEMES`. It is a varchar, so a new theme needs no migration.                       |
+| `starts_at`, `ends_at`       | `datetime` null                               | GMT. An empty bound means no limit; the start is inclusive and the end exclusive.                     |
+| `effects`                    | `json` not null                               | `{ snow: { enabled, pages: 'home' \| 'all' }, lights: { enabled }, greeting: { enabled } }`           |
+| `greeting_en`, `greeting_ak` | `varchar(120)` null                           | At most 80 characters are accepted (`SEASONAL_GREETING_MAX_LENGTH`); the column leaves room to spare. |
+| `greeting_link_url`          | `varchar(500)` null                           | A path on this site or an http(s) URL (the pop-ups' rule)                                             |
+| `updated_by`                 | `int` FK → `users.id`, on delete set null     |                                                                                                       |
+| `updated_at`                 | `datetime`                                    | Set to the current time on every update                                                               |
 
 The effects JSON is cleaned up when it is read (`normalizeSeasonalEffects()`), so a malformed or older value can't break a page: anything unreadable counts as off.
 
@@ -147,14 +147,16 @@ These are used both by the server (validation, DTOs) and by the browser (effects
 ### 3. Public API — `GET /api/seasonal-theme`
 
 ```ts
-interface SeasonalThemeResponse { theme: PublicSeasonalTheme | null }
+interface SeasonalThemeResponse {
+  theme: PublicSeasonalTheme | null;
+}
 interface PublicSeasonalTheme {
-  key: 'christmas'
-  season: string                 // 'christmas-2026'
-  endsAt: string | null          // ISO; a page left open drops the decorations at this time
-  snow: { pages: 'home' | 'all' } | null
-  lights: boolean
-  greeting: { en: string; ak: string | null; linkUrl: string | null } | null
+  key: "christmas";
+  season: string; // 'christmas-2026'
+  endsAt: string | null; // ISO; a page left open drops the decorations at this time
+  snow: { pages: "home" | "all" } | null;
+  lights: boolean;
+  greeting: { en: string; ak: string | null; linkUrl: string | null } | null;
 }
 ```
 
@@ -189,15 +191,15 @@ interface PublicSeasonalTheme {
 
 ### 6. What each visitor sees
 
-| Situation | Snow | Lights | Greeting | "Festive effects" button |
-|---|---|---|---|---|
-| Live, default settings | Home page (or every page) | Glowing | Yes | Yes, pressed |
-| The visitor turned the effects off | – | – | Yes | Yes, not pressed |
-| The device prefers reduced motion | – | Still | Yes | Yes |
-| Data Saver is on | – | Still | Yes | Yes |
-| The site's high-contrast mode, or Windows high-contrast (forced colours) | – | – | Yes | – |
-| `/citizenseye` pages | – | – | – | – (no request is made) |
-| Off, scheduled, ended, or the request failed | – | – | – | – |
+| Situation                                                                | Snow                      | Lights  | Greeting | "Festive effects" button |
+| ------------------------------------------------------------------------ | ------------------------- | ------- | -------- | ------------------------ |
+| Live, default settings                                                   | Home page (or every page) | Glowing | Yes      | Yes, pressed             |
+| The visitor turned the effects off                                       | –                         | –       | Yes      | Yes, not pressed         |
+| The device prefers reduced motion                                        | –                         | Still   | Yes      | Yes                      |
+| Data Saver is on                                                         | –                         | Still   | Yes      | Yes                      |
+| The site's high-contrast mode, or Windows high-contrast (forced colours) | –                         | –       | Yes      | –                        |
+| `/citizenseye` pages                                                     | –                         | –       | –        | – (no request is made)   |
+| Off, scheduled, ended, or the request failed                             | –                         | –       | –        | –                        |
 
 - The greeting is ordinary text, so it stays even when the decorations are off.
 - A page left open past `endsAt` drops everything at that time; the browser checks its clock once a minute. The server stops returning the theme at the end regardless.
@@ -332,18 +334,18 @@ In the sidebar: Content → **Seasonal Theme**, after Pop-ups, with a `sparkles`
 
 ## Accessibility Checklist
 
-| WCAG | How it is met |
-|---|---|
-| 1.1.1 Non-text content | Decorations are `aria-hidden`; the button has a text name |
-| 1.4.3 Contrast (minimum) | The greeting is white on green, 6.61:1 |
+| WCAG                              | How it is met                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 1.1.1 Non-text content            | Decorations are `aria-hidden`; the button has a text name                                                     |
+| 1.4.3 Contrast (minimum)          | The greeting is white on green, 6.61:1                                                                        |
 | 1.4.4 Resize text / 1.4.10 Reflow | The greeting stays on one line and is cut short at narrow widths; the decorations add no horizontal scrolling |
-| 2.1.1 Keyboard | Native button; the decorations ignore the pointer and never take focus |
-| 2.2.2 Pause, Stop, Hide | The "Festive effects" button in the sticky header, plus reduced motion respected automatically |
-| 2.3.1 Three Flashes | A 4.8 s glow cycle on small areas, with no blinking |
-| 2.4.4 Link purpose (in context) | The admin form asks for greeting wording that names the link's destination |
-| 2.4.7 Focus visible | The same focus ring as the other top-bar controls |
-| 4.1.2 Name, role, value | A fixed name plus `aria-pressed` |
-| 2.5.8 Target size (WCAG 2.2) | A 24 px box with a 44 px hit area |
+| 2.1.1 Keyboard                    | Native button; the decorations ignore the pointer and never take focus                                        |
+| 2.2.2 Pause, Stop, Hide           | The "Festive effects" button in the sticky header, plus reduced motion respected automatically                |
+| 2.3.1 Three Flashes               | A 4.8 s glow cycle on small areas, with no blinking                                                           |
+| 2.4.4 Link purpose (in context)   | The admin form asks for greeting wording that names the link's destination                                    |
+| 2.4.7 Focus visible               | The same focus ring as the other top-bar controls                                                             |
+| 4.1.2 Name, role, value           | A fixed name plus `aria-pressed`                                                                              |
+| 2.5.8 Target size (WCAG 2.2)      | A 24 px box with a 44 px hit area                                                                             |
 
 ## Scope Exclusions
 
@@ -429,10 +431,10 @@ A second theme to celebrate the launch of the new website. It follows "Adding a 
 
 ### Decisions (confirmed 2026-12-02)
 
-| Question | Decision | What it means for the build |
-|---|---|---|
-| Launch effects | **All four:** a confetti burst when a visitor arrives, confetti falling the whole time, flag bunting along the top bar, and a welcome greeting | Two new effects, `confetti` and `bunting`, each switched on or off separately |
-| Overlap with Christmas | **Allow combining** | Every effect works with every theme. The go-live date isn't set yet and may fall inside the Christmas dates. |
+| Question               | Decision                                                                                                                                       | What it means for the build                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Launch effects         | **All four:** a confetti burst when a visitor arrives, confetti falling the whole time, flag bunting along the top bar, and a welcome greeting | Two new effects, `confetti` and `bunting`, each switched on or off separately                                |
+| Overlap with Christmas | **Allow combining**                                                                                                                            | Every effect works with every theme. The go-live date isn't set yet and may fall inside the Christmas dates. |
 
 ### What changed
 
@@ -495,3 +497,52 @@ When the go-live date is set, an editor does one of two things:
 
 - Chooses "Website launch", presses "Use the next two weeks", checks the welcome greeting (and its link, for example to a news article about the new site) and switches it on.
 - If go-live falls inside the Christmas dates, keeps Christmas and adds the burst (or swaps the lights for the bunting) and a combined greeting.
+
+## Addendum — The launch as its own theme (2026-12-06)
+
+The product owner decided that the "Website launch" theme must be different from Christmas in three ways. This **replaces** the 2026-12-02 decision to combine any effect with any theme, and with it the rule that the lights and the bunting exclude each other.
+
+| Decision                       | What changed                                                                                                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Its own settings and dates** | Each theme is its own set-up: its own row in `seasonal_theme` (`SEASONAL_THEME_IDS`: christmas 1, launch 2), switch, dates, greeting and effects.                            |
+| **Only its own effects**       | Christmas offers snow, lights and a greeting. The launch offers confetti (burst and/or continuous), bunting and a greeting.                                                  |
+| **Its own look**               | The launch has its own visitor button ("Celebration effects", a rocket). Its greeting starts with a gold "New website" label, and its confetti includes streamers and stars. |
+
+### Data and API
+
+- **Migration `0024`:**
+  - First moves a launch row saved under the old single row to its own id (`UPDATE … SET id = 2 WHERE id = 1 AND theme = 'launch'`).
+  - Then makes `theme` unique.
+- **The admin API:**
+  - `GET /api/admin/seasonal-theme` returns every theme (`{ themes: AdminSeasonalTheme[] }`, in `SEASONAL_THEME_KEYS` order). A theme that has never been saved shows its defaults (`defaultSettingsForTheme`).
+  - `PUT` saves only the theme named in its body.
+  - The audit entry is recorded against that theme's row: `create` on its first save, `update` after.
+- **Effects a theme doesn't offer** are switched off on save and on read (`restrictEffectsToTheme`). So a form loaded before this change, or a stale row, can't show them.
+- **`GET /api/seasonal-theme`** keeps its shape. It returns the live theme with the highest `priority` that still shows something (`themesByPriority()`), so the launch wins over Christmas while both are live.
+
+### Public site
+
+- **The visitor button** takes its icon, name and tooltips from the live theme's preset (`toggle`). It keeps a fixed name per theme, with `aria-pressed` for the state.
+- **The greeting** takes an optional gold label (`badge`, from `greetingBadgeKey`):
+  - Gray-900 on gold, 11.9:1. It turns white in the site's high-contrast mode, where the gold darkens.
+  - It is no taller than the top-bar controls, so the bar doesn't grow.
+- **A visitor's "off"** is kept per season as a short list in localStorage (the old single value is still read). So turning off Christmas doesn't hide the launch.
+- **Confetti** comes in rectangles, streamers and stars (about 60/25/15%):
+  - The stars are black or gold only, as on the flag.
+  - The burst's timing uses each piece's longest side, so the 4.5 s guarantee holds for streamers too.
+
+### Admin page
+
+- **A summary** of both themes' status, with the note "If both are live at the same time, visitors see the website launch."
+- **Accessible tabs** ("Christmas", "Website launch"; arrow keys; `?theme=launch`). Each tab has:
+  - its own switch;
+  - its dates, with its own fill button;
+  - only its own effects (the launch's greeting is labelled "Welcome banner");
+  - its own preview (the launch's with the label, the bunting and a replayable burst);
+  - its own Save and "Unsaved" marker.
+- **Removed:** the theme select, the theme-switch logic and the top-bar choice.
+
+### Not done yet
+
+- The Akan wording of the launch's button, tooltips and label (`seasonal.launch.*`) isn't in `ak.json`, so Akan pages show English.
+- Migration `0024` hasn't yet run against a real database; deploying to staging runs it.

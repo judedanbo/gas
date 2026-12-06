@@ -112,6 +112,37 @@ test.describe('Seasonal theme', () => {
 })
 
 test.describe('Website launch theme', () => {
+  test('has its own "Celebration effects" button and a "New website" label', async ({ page }) => {
+    await withTheme(page, LAUNCH)
+    await page.goto('/reports')
+    await expect(page.getByText(WELCOME)).toBeVisible()
+    const badge = page.getByTestId('seasonal-badge')
+    await expect(badge).toHaveText('New website')
+    await expect(page.getByRole('button', { name: 'Celebration effects' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await expect(page.getByRole('button', { name: 'Festive effects' })).toHaveCount(0)
+    // No taller than the 24 px controls beside it, so the bar doesn't grow.
+    const box = await badge.boundingBox()
+    expect(box?.height).toBeLessThanOrEqual(24)
+  })
+
+  test('turning off Christmas does not turn off the launch', async ({ page }) => {
+    await withTheme(page)
+    await page.goto('/reports')
+    await page.getByRole('button', { name: 'Festive effects' }).click()
+
+    await page.unroute('**/api/seasonal-theme')
+    await withTheme(page, LAUNCH)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Celebration effects' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await expect(page.getByTestId('seasonal-bunting')).toBeVisible()
+  })
+
   test('plays the arrival burst for a few seconds, under the flag bunting', async ({ page }) => {
     await withTheme(page, LAUNCH)
     await page.goto('/reports')
@@ -149,12 +180,12 @@ test.describe('Website launch theme', () => {
     await expect(page.getByTestId('seasonal-confetti-burst')).toHaveCount(0)
   })
 
-  test('"Festive effects" takes down the bunting and the confetti, not the welcome', async ({
+  test('"Celebration effects" takes down the bunting and the confetti, not the welcome', async ({
     page
   }) => {
     await withTheme(page, LAUNCH)
     await page.goto('/')
-    await page.getByRole('button', { name: 'Festive effects' }).click()
+    await page.getByRole('button', { name: 'Celebration effects' }).click()
     await expect(page.getByTestId('seasonal-bunting')).toHaveCount(0)
     await expect(page.getByTestId('seasonal-confetti-burst')).toHaveCount(0)
     await expect(page.getByText(WELCOME)).toBeVisible()
