@@ -36,7 +36,13 @@ vi.stubGlobal('useSeasonalTheme', () => ({
   hasDecorations: ref(false),
   showLights: ref(false),
   animateLights: ref(false),
-  showBunting: ref(false)
+  showBunting: ref(false),
+  toggle: ref({
+    icon: 'heroicons:sparkles',
+    labelKey: 'seasonal.effects',
+    turnOffKey: 'seasonal.turnOff',
+    turnOnKey: 'seasonal.turnOn'
+  })
 }))
 
 const global = {

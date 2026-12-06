@@ -8,7 +8,25 @@
 /** Ghana's flag: red, gold and green, and the black of the star. */
 export const CONFETTI_COLORS = ['#CE1126', '#FCD116', '#006B3F', '#000000'] as const
 
+/** Stars are the flag's star: black, or gold. */
+export const STAR_COLORS = ['#000000', '#FCD116'] as const
+
+/**
+ * - `rect`: a small paper rectangle that turns over as it falls;
+ * - `streamer`: a long, thin ribbon, drawn as a gentle curve;
+ * - `star`: a five-pointed star.
+ */
+export type ConfettiShape = 'rect' | 'streamer' | 'star'
+
+/** How often each shape comes up. */
+export const CONFETTI_SHAPE_SHARES: Readonly<Record<ConfettiShape, number>> = {
+  rect: 0.6,
+  streamer: 0.25,
+  star: 0.15
+}
+
 export interface ConfettiPiece {
+  shape: ConfettiShape
   x: number
   y: number
   /** px */
@@ -65,11 +83,41 @@ export function burstCount(lowPower: boolean): number {
   return lowPower ? BURST_PIECES_LOW_POWER : BURST_PIECES
 }
 
+function pick<T>(list: readonly T[], random: () => number): T {
+  return list[Math.min(list.length - 1, Math.floor(random() * list.length))]
+}
+
+function chooseShape(random: () => number): ConfettiShape {
+  const value = random()
+  if (value < CONFETTI_SHAPE_SHARES.rect) return 'rect'
+  if (value < CONFETTI_SHAPE_SHARES.rect + CONFETTI_SHAPE_SHARES.streamer) return 'streamer'
+  return 'star'
+}
+
+function shapeSize(shape: ConfettiShape, random: () => number) {
+  switch (shape) {
+    case 'streamer':
+      return { width: 2 + random(), height: 14 + random() * 8 } // 2–3 × 14–22 px
+    case 'star': {
+      const size = 9 + random() * 5 // 9–14 px across
+      return { width: size, height: size }
+    }
+    default:
+      return { width: 6 + random() * 6, height: 3 + random() * 3 } // 6–12 × 3–6 px
+  }
+}
+
+/** Its longest side: a turning piece is off screen once it is this far past the edge. */
+export function pieceSize(piece: Pick<ConfettiPiece, 'width' | 'height'>): number {
+  return Math.max(piece.width, piece.height)
+}
+
 function pieceShape(random: () => number) {
+  const shape = chooseShape(random)
   return {
-    width: 6 + random() * 6, // 6–12 px
-    height: 3 + random() * 3, // 3–6 px
-    color: CONFETTI_COLORS[Math.floor(random() * CONFETTI_COLORS.length)],
+    shape,
+    ...shapeSize(shape, random),
+    color: pick(shape === 'star' ? STAR_COLORS : CONFETTI_COLORS, random),
     drift: 10 + random() * 20,
     phase: random() * Math.PI * 2,
     rotation: random() * Math.PI * 2,
@@ -88,7 +136,7 @@ export function createPiece(
   return {
     ...shape,
     x: random() * width,
-    y: fromTop ? -shape.width - random() * 20 : random() * height,
+    y: fromTop ? -pieceSize(shape) - random() * 20 : random() * height,
     speed: 40 + random() * 50, // 40–90 px/s: gentle
     delay: 0
   }
@@ -105,14 +153,15 @@ export function createBurstPiece(
   random: () => number = Math.random
 ): ConfettiPiece {
   const shape = pieceShape(random)
-  const y = -shape.width - random() * 30
+  const size = pieceSize(shape)
+  const y = -size - random() * 30
   const fallSeconds =
     BURST_FALL_SECONDS.min + random() * (BURST_FALL_SECONDS.max - BURST_FALL_SECONDS.min)
   return {
     ...shape,
     x: random() * width,
     y,
-    speed: (height - y + shape.width) / fallSeconds,
+    speed: (height - y + size) / fallSeconds,
     delay: random() * BURST_SPREAD_SECONDS
   }
 }
@@ -141,7 +190,7 @@ export function stepPieces(
       continue
     }
     // Its longest side, so a turning piece is fully off screen before it counts as gone.
-    const size = Math.max(piece.width, piece.height)
+    const size = pieceSize(piece)
     if (piece.y - size <= height) {
       piece.phase += dt * 3
       piece.rotation += piece.spin * dt
@@ -158,4 +207,74 @@ export function stepPieces(
     }
   }
   return active
+}
+
+/** The part of a canvas 2D context drawPiece() uses. */
+export type ConfettiContext = Pick<
+  CanvasRenderingContext2D,
+  | 'save'
+  | 'restore'
+  | 'translate'
+  | 'rotate'
+  | 'scale'
+  | 'beginPath'
+  | 'moveTo'
+  | 'lineTo'
+  | 'quadraticCurveTo'
+  | 'closePath'
+  | 'fill'
+  | 'stroke'
+  | 'fillRect'
+  | 'fillStyle'
+  | 'strokeStyle'
+  | 'lineWidth'
+  | 'lineCap'
+>
+
+/** A five-pointed star, centred on 0,0, `size` across. */
+function traceStar(context: ConfettiContext, size: number) {
+  const outer = size / 2
+  const inner = outer * 0.45
+  context.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const radius = i % 2 === 0 ? outer : inner
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5
+    const x = Math.cos(angle) * radius
+    const y = Math.sin(angle) * radius
+    if (i === 0) context.moveTo(x, y)
+    else context.lineTo(x, y)
+  }
+  context.closePath()
+}
+
+/** Draw one piece where it is now. Pieces still waiting to launch are not drawn. */
+export function drawPiece(context: ConfettiContext, piece: ConfettiPiece) {
+  if (piece.delay > 0) return
+  context.save()
+  context.translate(piece.x, piece.y)
+  context.rotate(piece.rotation)
+  if (piece.shape === 'streamer') {
+    // A ribbon along its length, bowed gently one way and then the other as it flutters.
+    const half = piece.height / 2
+    const bow = Math.sin(piece.phase) * piece.height * 0.25
+    context.strokeStyle = piece.color
+    context.lineWidth = piece.width
+    context.lineCap = 'round'
+    context.beginPath()
+    context.moveTo(0, -half)
+    context.quadraticCurveTo(bow, 0, 0, half)
+    context.stroke()
+  } else if (piece.shape === 'star') {
+    // Turns over as it falls, like the paper pieces, but never quite flat.
+    context.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(piece.phase)))
+    context.fillStyle = piece.color
+    traceStar(context, piece.width)
+    context.fill()
+  } else {
+    // The piece turns over as it falls.
+    context.scale(1, Math.cos(piece.phase))
+    context.fillStyle = piece.color
+    context.fillRect(-piece.width / 2, -piece.height / 2, piece.width, piece.height)
+  }
+  context.restore()
 }

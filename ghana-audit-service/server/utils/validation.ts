@@ -28,7 +28,8 @@ import {
   EFFECT_PAGES,
   SEASONAL_GREETING_MAX_LENGTH,
   SEASONAL_THEME_KEYS,
-  hasAnySeasonalEffect
+  hasAnySeasonalEffect,
+  restrictEffectsToTheme
 } from '../../utils/seasonalTheme'
 
 /**
@@ -610,6 +611,9 @@ export const seasonalThemeSchema = z
     greetingAk: seasonalGreetingSchema,
     greetingLinkUrl: optionalLinkSchema
   })
+  // Each theme has only its own effects: any other is switched off, so an
+  // admin page from before themes were separated can't store them.
+  .transform((val) => ({ ...val, effects: restrictEffectsToTheme(val.theme, val.effects) }))
   .refine(
     (val) => !val.startsAt || !val.endsAt || Date.parse(val.endsAt) > Date.parse(val.startsAt),
     { path: ['endsAt'], message: 'End must be after the start' }
@@ -618,11 +622,7 @@ export const seasonalThemeSchema = z
     path: ['greetingEn'],
     message: 'Enter the greeting, or switch the greeting off'
   })
-  // Both hang from the top bar's bottom edge.
-  .refine((val) => !(val.effects.lights.enabled && val.effects.bunting.enabled), {
-    path: ['effects'],
-    message: 'The string lights and the flag bunting share the top bar: choose one'
-  })
+  // Counts only the theme's own effects (the others are off by now).
   .refine((val) => !val.isEnabled || hasAnySeasonalEffect(val.effects), {
     path: ['effects'],
     message: 'Choose at least one effect, or switch the theme off'

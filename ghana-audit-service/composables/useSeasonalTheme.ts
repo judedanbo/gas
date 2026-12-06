@@ -1,8 +1,22 @@
 import type { PublicSeasonalTheme, SeasonalThemeResponse } from '~/types'
-import { seasonalGreetingText, seasonalThemeExcluded } from '~/utils/seasonalTheme'
+import {
+  SEASONAL_THEMES,
+  isSeasonalThemeKey,
+  seasonalGreetingText,
+  seasonalThemeExcluded,
+  type SeasonalThemePreset
+} from '~/utils/seasonalTheme'
 
-/** localStorage: the season (e.g. "christmas-2026") this visitor turned the effects off for. */
+/**
+ * localStorage: the seasons (e.g. ["christmas-2026", "launch-2026"]) this
+ * visitor turned the effects off for, as a JSON list — one per season, so
+ * turning off Christmas doesn't hide the launch, or the reverse. An earlier
+ * version kept a single season as plain text; that is still read.
+ */
 export const SEASONAL_OPT_OUT_KEY = 'gas-seasonal-effects-off'
+
+/** Seasons kept in that list, most recent last: older ones are long over. */
+export const SEASONAL_OPT_OUT_LIMIT = 5
 
 /** sessionStorage: the season whose arrival confetti this visit has already had. */
 export const SEASONAL_BURST_KEY = 'gas-seasonal-burst-shown'
@@ -16,11 +30,34 @@ export function resetSeasonalTheme() {
   loadStarted = false
 }
 
-function readOptOut(): string | null {
+/** The stored list, or the single season an earlier version stored; [] when unreadable. */
+export function parseOptOuts(stored: string | null): string[] {
+  if (!stored) return []
+  if (!stored.startsWith('[')) return [stored]
   try {
-    return localStorage.getItem(SEASONAL_OPT_OUT_KEY)
+    const list: unknown = JSON.parse(stored)
+    return Array.isArray(list)
+      ? list.filter((item): item is string => typeof item === 'string')
+      : []
   } catch {
-    return null
+    return []
+  }
+}
+
+function readOptOuts(): string[] {
+  try {
+    return parseOptOuts(localStorage.getItem(SEASONAL_OPT_OUT_KEY))
+  } catch {
+    return []
+  }
+}
+
+function writeOptOuts(seasons: string[]) {
+  try {
+    if (seasons.length) localStorage.setItem(SEASONAL_OPT_OUT_KEY, JSON.stringify(seasons))
+    else localStorage.removeItem(SEASONAL_OPT_OUT_KEY)
+  } catch {
+    // Storage unavailable (private mode): the choice lasts until the next page load.
   }
 }
 
@@ -51,11 +88,11 @@ function prefersSavingData(): boolean {
  * the arrival burst once per visit; lights stay still without motion, and the
  * bunting never moves; high-contrast and forced-colours modes get no
  * decorations; the greeting is text and stays; the visitor's "off" lasts the
- * season; CitizensEye pages get nothing.
+ * season, each theme's apart; CitizensEye pages get nothing.
  */
 export function useSeasonalTheme() {
   const theme = useState<PublicSeasonalTheme | null>('seasonal-theme', () => null)
-  const optedOutSeason = useState<string | null>('seasonal-theme-opt-out', () => null)
+  const optedOutSeasons = useState<string[]>('seasonal-theme-opt-outs', () => [])
   const burstShownSeason = useState<string | null>('seasonal-theme-burst-shown', () => null)
   const route = useRoute()
   const { locale } = useI18n()
@@ -77,8 +114,17 @@ export function useSeasonalTheme() {
   const plainDisplay = computed(() => highContrast.value || forcedColors.value)
   const motionAllowed = computed(() => reducedMotion.value !== 'reduce' && !prefersSavingData())
   const optedOut = computed(
-    () => Boolean(theme.value) && optedOutSeason.value === theme.value?.season
+    () => Boolean(theme.value) && optedOutSeasons.value.includes(theme.value?.season ?? '')
   )
+
+  /** The live theme's preset (Christmas's when none is live or the key is unknown). */
+  const preset = computed<SeasonalThemePreset>(() => {
+    const key = theme.value?.key
+    return SEASONAL_THEMES[isSeasonalThemeKey(key) ? key : 'christmas']
+  })
+
+  /** The visitors' on/off button for this theme: its icon, and the i18n keys of its name and tooltips. */
+  const toggle = computed(() => preset.value.toggle)
 
   const decorated = computed(() => active.value && !plainDisplay.value)
   /** Decorations could show here: the "Festive effects" button is offered. */
@@ -140,13 +186,18 @@ export function useSeasonalTheme() {
   const greeting = computed(() => {
     const value = theme.value?.greeting
     if (!active.value || !value) return null
-    return { text: seasonalGreetingText(value, locale.value), linkUrl: value.linkUrl }
+    return {
+      text: seasonalGreetingText(value, locale.value),
+      linkUrl: value.linkUrl,
+      /** i18n key of the label before the text (the launch's "New website"), or null. */
+      badgeKey: preset.value.greetingBadgeKey ?? null
+    }
   })
 
   async function load() {
     if (loadStarted || excludedHere.value) return
     loadStarted = true
-    optedOutSeason.value = readOptOut()
+    optedOutSeasons.value = readOptOuts()
     burstShownSeason.value = readBurstShown()
     try {
       theme.value = (await $fetch<SeasonalThemeResponse>('/api/seasonal-theme')).theme
@@ -155,17 +206,20 @@ export function useSeasonalTheme() {
     }
   }
 
-  /** The "Festive effects" button: off for the rest of this season, or on again. */
+  /**
+   * The effects button: off for the rest of this season, or on again. Other
+   * seasons' choices are kept, so the reverse holds when a different theme is live.
+   */
   function setEffectsOn(on: boolean) {
     const season = theme.value?.season
     if (!season) return
-    optedOutSeason.value = on ? null : season
-    try {
-      if (on) localStorage.removeItem(SEASONAL_OPT_OUT_KEY)
-      else localStorage.setItem(SEASONAL_OPT_OUT_KEY, season)
-    } catch {
-      // Storage unavailable (private mode): the choice lasts until the next page load.
-    }
+    // Read again: another tab may have changed the list since this page loaded.
+    const others = [...new Set([...readOptOuts(), ...optedOutSeasons.value])].filter(
+      (item) => item !== season
+    )
+    const seasons = (on ? others : [...others, season]).slice(-SEASONAL_OPT_OUT_LIMIT)
+    optedOutSeasons.value = seasons
+    writeOptOuts(seasons)
   }
 
   return {
@@ -182,6 +236,7 @@ export function useSeasonalTheme() {
     burstDue,
     markBurstShown,
     greeting,
+    toggle,
     load,
     setEffectsOn
   }
