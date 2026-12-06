@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import type { AdminSeasonalTheme } from '~/types/admin'
+import type { AdminSeasonalTheme, AdminSeasonalThemes } from '~/types/admin'
 
 // The handler with its store mocked: these tests are about permissions,
 // validation and the audit trail (the store has its own tests).
 const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), audit: vi.fn() }))
 
 vi.mock('~/server/utils/seasonalThemeStore', () => ({
-  loadSeasonalTheme: mocks.load,
+  loadSeasonalThemes: mocks.load,
   saveSeasonalTheme: mocks.save
 }))
 
@@ -33,7 +33,7 @@ type Event = {
   context: { auth: { user: { id: number; role: string } } }
 }
 
-let handler: (event: Event) => Promise<AdminSeasonalTheme>
+let handler: (event: Event) => Promise<AdminSeasonalTheme & AdminSeasonalThemes>
 
 beforeAll(async () => {
   handler = (await import('~/server/api/admin/seasonal-theme/index'))
@@ -46,7 +46,7 @@ const as = (role: string, method: string, body?: unknown): Event => ({
   context: { auth: { user: { id: 7, role } } }
 })
 
-const body = {
+const body: Record<string, unknown> & { effects: Record<string, unknown> } = {
   isEnabled: true,
   theme: 'christmas',
   startsAt: '2026-12-15T00:00:00.000Z',
@@ -65,12 +65,37 @@ function storedRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 1,
     ...body,
-    startsAt: new Date(body.startsAt),
-    endsAt: new Date(body.endsAt),
+    startsAt: new Date(body.startsAt as string),
+    endsAt: new Date(body.endsAt as string),
     updatedBy: 7,
     updatedAt: new Date('2026-12-10T08:00:00.000Z'),
     ...overrides
   }
+}
+
+const launchBody = {
+  ...body,
+  theme: 'launch',
+  startsAt: '2026-12-14T00:00:00.000Z',
+  endsAt: '2026-12-28T00:00:00.000Z',
+  effects: {
+    snow: { enabled: false, pages: 'home' },
+    lights: { enabled: false },
+    confetti: { burst: true, continuous: false, pages: 'home' },
+    bunting: { enabled: true },
+    greeting: { enabled: true }
+  },
+  greetingEn: 'Welcome to the new website'
+}
+
+function launchRow(overrides: Record<string, unknown> = {}) {
+  return storedRow({
+    ...launchBody,
+    id: 2,
+    startsAt: new Date(launchBody.startsAt),
+    endsAt: new Date(launchBody.endsAt),
+    ...overrides
+  })
 }
 
 beforeEach(() => {
@@ -80,11 +105,24 @@ beforeEach(() => {
 })
 
 describe('/api/admin/seasonal-theme', () => {
-  it('shows a viewer the built-in defaults before the first save', async () => {
-    mocks.load.mockResolvedValue(null)
-    const result = await handler(as('viewer', 'GET'))
-    expect(result.isStored).toBe(false)
-    expect(result.settings.isEnabled).toBe(false)
+  it('shows a viewer every theme, with built-in defaults for those not yet saved', async () => {
+    mocks.load.mockResolvedValue([])
+    const { themes } = await handler(as('viewer', 'GET'))
+    expect(themes.map((t) => [t.settings.theme, t.isStored, t.settings.isEnabled])).toEqual([
+      ['christmas', false, false],
+      ['launch', false, false]
+    ])
+  })
+
+  it('returns both themes as saved', async () => {
+    mocks.load.mockResolvedValue([launchRow(), storedRow()])
+    const { themes } = await handler(as('viewer', 'GET'))
+    expect(themes).toHaveLength(2)
+    expect(themes[0]).toMatchObject({ isStored: true, settings: { theme: 'christmas' } })
+    expect(themes[1]).toMatchObject({
+      isStored: true,
+      settings: { theme: 'launch', greetingEn: 'Welcome to the new website' }
+    })
   })
 
   it('does not let a viewer save', async () => {
@@ -100,25 +138,52 @@ describe('/api/admin/seasonal-theme', () => {
     expect(mocks.save).not.toHaveBeenCalled()
   })
 
-  it("saves an editor's first set-up and logs it as created", async () => {
-    mocks.load.mockResolvedValueOnce(null).mockResolvedValueOnce(storedRow())
+  it("saves an editor's first Christmas set-up and logs it as created, against row 1", async () => {
+    mocks.load.mockResolvedValueOnce([]).mockResolvedValueOnce([storedRow()])
     const result = await handler(as('editor', 'PUT', body))
     expect(mocks.save).toHaveBeenCalledWith(
-      expect.objectContaining({ isEnabled: true, greetingEn: "Season's Greetings" }),
+      expect.objectContaining({ theme: 'christmas', greetingEn: "Season's Greetings" }),
       7
     )
     expect(result.isStored).toBe(true)
-    expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), 'create', 'seasonal_theme', null, {
+    expect(result.settings.theme).toBe('christmas')
+    expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), 'create', 'seasonal_theme', 1, {
       after: result.settings
     })
   })
 
+  it('saves only the launch, returns its entry and logs it against row 2', async () => {
+    // Christmas is stored already; the launch has never been saved.
+    mocks.load
+      .mockResolvedValueOnce([storedRow()])
+      .mockResolvedValueOnce([storedRow(), launchRow()])
+    const result = await handler(as('editor', 'PUT', launchBody))
+    expect(mocks.save).toHaveBeenCalledTimes(1)
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ theme: 'launch' }), 7)
+    expect(result).toMatchObject({ isStored: true, settings: { theme: 'launch' } })
+    expect(result).not.toHaveProperty('themes')
+    // Christmas's row being stored doesn't make this the launch's update.
+    expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), 'create', 'seasonal_theme', 2, {
+      after: result.settings
+    })
+  })
+
+  it("switches off, on save, effects the theme doesn't offer", async () => {
+    mocks.load.mockResolvedValue([])
+    const withSnow = {
+      ...launchBody,
+      effects: { ...launchBody.effects, snow: { enabled: true, pages: 'all' } }
+    }
+    await handler(as('editor', 'PUT', withSnow))
+    expect(mocks.save.mock.calls[0][0].effects.snow.enabled).toBe(false)
+  })
+
   it('logs only what changed on a later save', async () => {
     mocks.load
-      .mockResolvedValueOnce(storedRow())
-      .mockResolvedValueOnce(storedRow({ isEnabled: false }))
-    await handler(as('editor', 'PUT', { ...body, isEnabled: false }))
-    expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), 'update', 'seasonal_theme', null, {
+      .mockResolvedValueOnce([storedRow(), launchRow()])
+      .mockResolvedValueOnce([storedRow(), launchRow({ isEnabled: false })])
+    await handler(as('editor', 'PUT', { ...launchBody, isEnabled: false }))
+    expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), 'update', 'seasonal_theme', 2, {
       before: { isEnabled: true },
       after: { isEnabled: false }
     })
