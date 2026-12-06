@@ -79,6 +79,7 @@ describe('seasonalThemeSchema', () => {
       theme: 'launch',
       effects: {
         ...valid.effects,
+        snow: { enabled: false, pages: 'home' },
         lights: { enabled: false },
         confetti: { burst: true, continuous: false, pages: 'home' },
         bunting: { enabled: true }
@@ -87,12 +88,78 @@ describe('seasonalThemeSchema', () => {
     expect(problems(launch)).toEqual([])
   })
 
-  it('refuses the string lights and the flag bunting together', () => {
-    const both = { ...valid.effects, bunting: { enabled: true } }
-    expect(problems({ ...valid, effects: both })).toContain('effects')
+  // Each theme has only its own effects, so an older admin page can't store others.
+  it("switches off the effects Christmas doesn't offer", () => {
+    const parsed = seasonalThemeSchema.parse({
+      ...valid,
+      effects: {
+        ...valid.effects,
+        confetti: { burst: true, continuous: true, pages: 'all' },
+        bunting: { enabled: true }
+      }
+    })
+    expect(parsed.effects).toEqual({
+      snow: { enabled: true, pages: 'home' },
+      lights: { enabled: true },
+      confetti: { burst: false, continuous: false, pages: 'all' },
+      bunting: { enabled: false },
+      greeting: { enabled: true }
+    })
   })
 
-  it('counts a confetti burst alone as an effect', () => {
+  it("switches off the effects the launch doesn't offer", () => {
+    const parsed = seasonalThemeSchema.parse({
+      ...valid,
+      theme: 'launch',
+      effects: {
+        ...valid.effects,
+        confetti: { burst: true, continuous: false, pages: 'home' },
+        bunting: { enabled: true }
+      }
+    })
+    expect(parsed.effects).toEqual({
+      snow: { enabled: false, pages: 'home' },
+      lights: { enabled: false },
+      confetti: { burst: true, continuous: false, pages: 'home' },
+      bunting: { enabled: true },
+      greeting: { enabled: true }
+    })
+  })
+
+  // They now belong to different themes, so asking for both is not a conflict.
+  it('no longer refuses the string lights with the flag bunting', () => {
+    const both = { ...valid.effects, bunting: { enabled: true } }
+    expect(problems({ ...valid, effects: both })).toEqual([])
+    expect(seasonalThemeSchema.parse({ ...valid, effects: both }).effects.bunting.enabled).toBe(
+      false
+    )
+  })
+
+  it("counts only the theme's own effects towards 'at least one'", () => {
+    const launchOnly = {
+      snow: { enabled: false, pages: 'home' },
+      lights: { enabled: false },
+      confetti: { burst: true, continuous: true, pages: 'home' },
+      bunting: { enabled: true },
+      greeting: { enabled: false }
+    }
+    expect(problems({ ...valid, effects: launchOnly })).toContain('effects')
+    expect(problems({ ...valid, theme: 'launch', effects: launchOnly })).toEqual([])
+
+    const christmasOnly = {
+      snow: { enabled: true, pages: 'all' },
+      lights: { enabled: true },
+      confetti: { burst: false, continuous: false, pages: 'home' },
+      bunting: { enabled: false },
+      greeting: { enabled: false }
+    }
+    expect(problems({ ...valid, theme: 'launch', effects: christmasOnly })).toContain('effects')
+    expect(
+      problems({ ...valid, theme: 'launch', isEnabled: false, effects: christmasOnly })
+    ).toEqual([])
+  })
+
+  it('counts a confetti burst alone as an effect of the launch', () => {
     const burstOnly = {
       snow: { enabled: false, pages: 'home' },
       lights: { enabled: false },
@@ -100,7 +167,7 @@ describe('seasonalThemeSchema', () => {
       bunting: { enabled: false },
       greeting: { enabled: false }
     }
-    expect(problems({ ...valid, effects: burstOnly })).toEqual([])
+    expect(problems({ ...valid, theme: 'launch', effects: burstOnly })).toEqual([])
   })
 
   it('refuses themes and snow settings this build does not know', () => {
