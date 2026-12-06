@@ -28,6 +28,7 @@ import {
   type CarouselItemType
 } from './carousel'
 import { logError } from './logger'
+import { cleanPhotoDescription } from '~/utils/galleryPhotos'
 
 type Db = ReturnType<typeof getDatabase>
 
@@ -396,13 +397,19 @@ async function fetchGallerySlides(
 
   return pickedIds.map((id) => {
     const img = byId.get(id)!
-    const t = translations[id]?.[locale] || translations[id]?.en
+    // The picture's description, Akan falling back to English, else the
+    // album's title. Not the stored `alt`: the bulk uploader put the file
+    // name there (utils/galleryPhotos.ts).
+    const description =
+      cleanPhotoDescription(translations[id]?.[locale]?.caption) ??
+      cleanPhotoDescription(translations[id]?.en?.caption) ??
+      albumTitle
     return transformGalleryToSlide(
       {
         id: String(img.id),
         url: img.url,
-        alt: t?.alt || albumTitle,
-        caption: t?.caption || albumTitle,
+        alt: description,
+        caption: description,
         uploadedAt: img.uploadedAt.toISOString().split('T')[0]
       },
       album.slug
@@ -595,7 +602,7 @@ export async function fetchCarouselAlbumImages(albumId: number, db: Db = getData
   const translations = await db
     .select({
       imageId: schema.galleryImageTranslations.imageId,
-      alt: schema.galleryImageTranslations.alt
+      description: schema.galleryImageTranslations.caption
     })
     .from(schema.galleryImageTranslations)
     .where(
@@ -607,12 +614,13 @@ export async function fetchCarouselAlbumImages(albumId: number, db: Db = getData
         eq(schema.galleryImageTranslations.locale, 'en')
       )
     )
-  const altById = new Map(translations.map((t) => [t.imageId, t.alt]))
+  const descriptionById = new Map(translations.map((t) => [t.imageId, t.description]))
 
+  // Labels each photo in the picker: its description, never its file name.
   return images.map((img, index) => ({
     id: img.id,
     url: img.url,
-    alt: altById.get(img.id) || `Photo ${index + 1}`
+    alt: cleanPhotoDescription(descriptionById.get(img.id)) || `Photo ${index + 1}`
   }))
 }
 

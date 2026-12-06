@@ -8,6 +8,7 @@ import {
   createValidationError
 } from '../../../utils/validation'
 import { safeError } from '../../../utils/errors'
+import { photoTextToStore } from '../../../../utils/galleryPhotos'
 
 export default defineEventHandler(async (event) => {
   requirePermission(event, 'create')
@@ -45,13 +46,14 @@ export default defineEventHandler(async (event) => {
       const imageId = (result as { insertId: number }).insertId
       createdIds.push(imageId)
 
+      // A picture needs no text at all; its optional description is `caption`.
       for (const [locale, trans] of Object.entries(img.translations)) {
-        if (trans && (trans.alt || trans.caption)) {
-          await connection.execute(
-            `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
-            [imageId, locale, trans.alt ?? '', trans.caption || null]
-          )
-        }
+        const text = photoTextToStore(trans)
+        if (!text) continue
+        await connection.execute(
+          `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
+          [imageId, locale, text.alt, text.caption]
+        )
       }
     }
 

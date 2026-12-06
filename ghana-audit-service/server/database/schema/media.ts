@@ -83,6 +83,12 @@ export const galleryImages = mysqlTable(
 
 /**
  * Gallery image translations table
+ *
+ * `caption` is the picture's description — optional, NULL when there is none
+ * (utils/galleryPhotos.ts). A row is only written for a language that has one.
+ * `alt` is legacy: the bulk uploader used to fill it with the file name, so it
+ * is no longer written or shown anywhere; it stays because it is NOT NULL and
+ * older rows have it.
  */
 export const galleryImageTranslations = mysqlTable(
   'gallery_image_translations',

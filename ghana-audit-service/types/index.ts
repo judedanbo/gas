@@ -426,8 +426,10 @@ export interface HeroSlide {
 export interface GalleryImage {
   id: string
   url: string
+  /** Text alternative: the picture's description, else its album's title. Never a file name. */
   alt: string
-  caption?: string
+  /** What an admin wrote about this picture, when they wrote anything. */
+  description?: string
   category?: string
   uploadedAt: string
 }

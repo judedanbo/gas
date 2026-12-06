@@ -42,7 +42,7 @@
           </div>
 
           <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Image Details</h2>
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Description</h2>
             <AdminFormAdminTranslationTabs
               v-model="form.translations"
               :fields="translationFields"
@@ -79,6 +79,7 @@
 
 <script setup lang="ts">
   import type { AdminGalleryImage, GalleryImageInput } from '~/types/admin'
+  import { PHOTO_DESCRIPTION_MAX_LENGTH } from '~/utils/galleryPhotos'
   definePageMeta({ layout: 'admin' })
 
   const router = useRouter()
@@ -88,21 +89,23 @@
   const form = reactive<GalleryImageInput>({
     url: '',
     category: '',
-    translations: { en: { alt: '', caption: '' } }
+    translations: { en: { caption: '' } }
   })
 
   const validationRules = {
     url: [rules.required]
   }
 
+  // A picture's one piece of text, and optional (utils/galleryPhotos.ts).
   const translationFields = [
     {
-      key: 'alt',
-      label: 'Alt Text',
-      type: 'input' as const,
-      placeholder: 'Describe the image for accessibility'
-    },
-    { key: 'caption', label: 'Caption', type: 'textarea' as const, rows: 2 }
+      key: 'caption',
+      label: 'Description',
+      type: 'textarea' as const,
+      rows: 3,
+      placeholder: 'e.g. The Auditor-General presenting long-service awards to staff',
+      helpText: `Optional — up to ${PHOTO_DESCRIPTION_MAX_LENGTH} characters. Visitors see it under the picture and screen readers read it out; a picture without one shows its album's description.`
+    }
   ]
 
   const translationErrors = computed(() => {
