@@ -5,6 +5,7 @@ import { requirePermission, isAdmin } from '../../../utils/adminHelpers'
 import { logAuditAction, createChangesObject, sanitizeForAudit } from '../../../utils/auditLogger'
 import { galleryImageSchema, validateBody } from '../../../utils/validation'
 import { safeError } from '../../../utils/errors'
+import { photoTextToStore } from '../../../../utils/galleryPhotos'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -100,20 +101,24 @@ async function handleUpdate(event: H3Event, id: number) {
       )
     }
 
-    for (const [locale, trans] of Object.entries(input.translations)) {
-      if (trans) {
-        const existingTrans = existingTransMap[locale]
-        if (existingTrans) {
-          await connection.execute(
-            `UPDATE gallery_image_translations SET alt = ?, caption = ? WHERE id = ?`,
-            [trans.alt ?? '', trans.caption || null, existingTrans.id]
-          )
-        } else {
-          await connection.execute(
-            `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
-            [id, locale, trans.alt ?? '', trans.caption || null]
-          )
-        }
+    // A picture's one piece of text is its optional description (`caption`).
+    // photoTextToStore() decides what each language's row gets: an emptied
+    // language loses its description, and the legacy `alt` is left as stored.
+    for (const locale of ['en', 'ak'] as const) {
+      const existingTrans = existingTransMap[locale]
+      const text = photoTextToStore(input.translations[locale], existingTrans)
+      if (!text) continue
+
+      if (existingTrans) {
+        await connection.execute(
+          `UPDATE gallery_image_translations SET alt = ?, caption = ? WHERE id = ?`,
+          [text.alt, text.caption, existingTrans.id]
+        )
+      } else {
+        await connection.execute(
+          `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
+          [id, locale, text.alt, text.caption]
+        )
       }
     }
 

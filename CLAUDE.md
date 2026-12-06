@@ -98,6 +98,10 @@ Offices are admin-managed at `/admin/offices`; each can have several phone numbe
 
 The Service's other apps and websites are admin-managed at `/admin/apps` (tables `service_apps` + `service_app_translations`). Each gets a landing page at a top-level address (`/citizenseye`, `/tracker`) via the catch-all `pages/[slug].vue`, and a card on the `/apps` hub, which the header, footer, mobile menu and home page link to. Adding a top-level page means reserving its name in `RESERVED_APP_SLUGS` (`utils/serviceApps.ts`). Details in the inner CLAUDE.md, "Audit Service apps".
 
+### Photo gallery
+
+Albums and their pictures are admin-managed at `/admin/gallery`. Opening a picture on `/media/gallery/[slug]` shows it in a viewer the size of the site's pop-ups, on a stage that is the same for every picture (scaled to fit, never cropped), with the picture's description — or the album's, when the picture has none — and its place in the album ("3 / 24"). A picture's description is optional and is its only text (`gallery_image_translations.caption`); admins write it on the album page or while uploading, and file names are never shown. Details in the inner CLAUDE.md, "Photo gallery".
+
 ### Seasonal theme
 
 Festive decorations are switched on, scheduled and switched off at `/admin/seasonal-theme` (singleton table `seasonal_theme`). Two themes so far — Christmas (snow, string lights, greeting) and the website launch (a confetti burst when a visitor arrives or falling confetti, flag bunting, a welcome) — and every effect can be combined with any theme. Like pop-ups, the theme is read in the browser after load (`GET /api/seasonal-theme`, 30 s cache), so cached pages need no change and edits show within ~30 s. Visitors can turn the decorations off ("Festive effects" in the top bar). Snow and confetti never run for reduced-motion or Data Saver visitors, the arrival burst is over within 4.5 s, and CitizensEye pages never load the theme. Details in the inner CLAUDE.md, "Seasonal theme"; design and plan in `docs/superpowers/`.

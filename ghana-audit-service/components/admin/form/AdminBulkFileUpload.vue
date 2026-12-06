@@ -77,11 +77,8 @@
           :key="item.localId"
           class="flex gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800"
         >
-          <img
-            :src="item.previewUrl"
-            :alt="item.file.name"
-            class="h-16 w-16 flex-shrink-0 rounded object-cover"
-          />
+          <!-- The file's name is printed next to it. -->
+          <img :src="item.previewUrl" alt="" class="h-16 w-16 flex-shrink-0 rounded object-cover" />
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
               <p class="truncate text-sm font-medium text-gray-900 dark:text-white">
@@ -94,17 +91,20 @@
             <p class="text-xs text-gray-500">
               {{ formatSize(item.file.size) }}
             </p>
-            <div v-if="showFields" class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <!--
+              Optional, and empty to begin with: it is what visitors read under
+              the picture, so it is never filled in from the file name.
+            -->
+            <div v-if="showFields && item.previewUrl" class="mt-2">
+              <label :for="`${inputId}-description-${item.localId}`" class="sr-only">
+                Description of {{ item.file.name }} (optional)
+              </label>
               <input
-                v-model="item.alt"
+                :id="`${inputId}-description-${item.localId}`"
+                v-model="item.description"
                 type="text"
-                placeholder="Alt text (accessibility)"
-                class="form-input text-xs"
-              />
-              <input
-                v-model="item.caption"
-                type="text"
-                placeholder="Caption (optional)"
+                :maxlength="PHOTO_DESCRIPTION_MAX_LENGTH"
+                placeholder="Description (optional) — what the picture shows"
                 class="form-input text-xs"
               />
             </div>
@@ -151,6 +151,7 @@
 
 <script setup lang="ts">
   import type { NotificationTask } from '~/composables/useAdminNotifications'
+  import { PHOTO_DESCRIPTION_MAX_LENGTH, cleanPhotoDescription } from '~/utils/galleryPhotos'
 
   type Status = 'queued' | 'uploading' | 'done' | 'error'
 
@@ -161,8 +162,8 @@
     status: Status
     error: string | null
     url: string | null
-    alt: string
-    caption: string
+    /** What the picture shows. Optional — see utils/galleryPhotos.ts. */
+    description: string
   }
 
   interface Props {
@@ -179,7 +180,8 @@
     complete: [
       payload: {
         url: string
-        translations: { en: { alt: string | null; caption: string | null } }
+        /** `caption` is the picture's optional description. */
+        translations: { en: { caption: string | null } }
       }[],
       /**
        * The batch's notification-center entry, left at "Saving…" when there
@@ -241,8 +243,7 @@
           status: 'error',
           error: 'Unsupported file type',
           url: null,
-          alt: '',
-          caption: ''
+          description: ''
         })
         continue
       }
@@ -254,8 +255,7 @@
           status: 'error',
           error: `File exceeds ${formatSize(maxSize)}`,
           url: null,
-          alt: '',
-          caption: ''
+          description: ''
         })
         continue
       }
@@ -266,17 +266,9 @@
         status: 'queued',
         error: null,
         url: null,
-        alt: deriveDefaultAlt(file.name),
-        caption: ''
+        description: ''
       })
     }
-  }
-
-  function deriveDefaultAlt(filename: string): string {
-    return filename
-      .replace(/\.[^.]+$/, '')
-      .replace(/[-_]+/g, ' ')
-      .trim()
   }
 
   function handleFileSelect(event: Event) {
@@ -332,7 +324,7 @@
         .map((i) => ({
           url: i.url as string,
           translations: {
-            en: { alt: i.alt || null, caption: i.caption || null }
+            en: { caption: cleanPhotoDescription(i.description) }
           }
         }))
 

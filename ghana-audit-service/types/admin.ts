@@ -605,7 +605,9 @@ export interface AdminGalleryImage {
   updatedAt: string
   deletedAt: string | null
   translations: Translations<{
+    /** Legacy, no longer asked for or shown (it held file names). */
     alt?: string | null
+    /** The picture's description. Optional — utils/galleryPhotos.ts. */
     caption?: string | null
   }>
 }
@@ -831,7 +833,9 @@ export interface GalleryImageInput {
   category?: string | null
   albumId?: number | null
   translations: Translations<{
+    /** Legacy, no longer asked for or shown (it held file names). */
     alt?: string | null
+    /** The picture's description. Optional — utils/galleryPhotos.ts. */
     caption?: string | null
   }>
 }

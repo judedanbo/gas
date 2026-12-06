@@ -1,4 +1,5 @@
 import type { GalleryImage, GalleryAlbumPublic } from '~/types'
+import { cleanPhotoDescription } from '~/utils/galleryPhotos'
 
 type SupportedLocale = 'en' | 'ak'
 
@@ -44,21 +45,27 @@ function formatDateTime(date: Date | string | null): string {
   return d.toISOString()
 }
 
+/**
+ * A picture for the public site. Its only text is the description an admin
+ * may have given it (the `caption` column), Akan falling back to English.
+ *
+ * The stored `alt` is deliberately not passed on: the bulk uploader filled it
+ * with the file name, so it is not something to show or read out. `alt` here
+ * is the description, or the album's title when there is none.
+ */
 export function transformGalleryImage(
   image: GalleryImageWithTranslations,
   locale: SupportedLocale = 'en'
 ): GalleryImage {
-  const translation = image.translations[locale] ||
-    image.translations.en || {
-      alt: '',
-      caption: null
-    }
+  const description =
+    cleanPhotoDescription(image.translations[locale]?.caption) ??
+    cleanPhotoDescription(image.translations.en?.caption)
 
   return {
     id: String(image.id),
     url: image.url,
-    alt: translation.alt,
-    caption: translation.caption || undefined,
+    alt: description || image.albumTitle || '',
+    description: description || undefined,
     category: image.albumTitle || image.category || undefined,
     uploadedAt: formatDate(image.uploadedAt)
   }

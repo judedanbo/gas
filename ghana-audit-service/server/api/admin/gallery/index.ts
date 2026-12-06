@@ -10,6 +10,7 @@ import {
 import { logAuditAction, sanitizeForAudit } from '../../../utils/auditLogger'
 import { galleryImageSchema, validateBody } from '../../../utils/validation'
 import { safeError } from '../../../utils/errors'
+import { photoTextToStore } from '../../../../utils/galleryPhotos'
 
 export default defineEventHandler(async (event) => {
   const method = event.method
@@ -44,7 +45,7 @@ async function handleList(event: H3Event) {
     }
   }
 
-  // Optional alt/caption search via translations subquery
+  // Optional search of the pictures' descriptions (and the legacy alt text)
   if (typeof query.search === 'string' && query.search.trim()) {
     const term = `%${query.search.trim()}%`
     const matched = await db
@@ -124,13 +125,14 @@ async function handleCreate(event: H3Event) {
 
     const imageId = (result as { insertId: number }).insertId
 
+    // A picture needs no text at all; its optional description is `caption`.
     for (const [locale, trans] of Object.entries(input.translations)) {
-      if (trans) {
-        await connection.execute(
-          `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
-          [imageId, locale, trans.alt ?? '', trans.caption || null]
-        )
-      }
+      const text = photoTextToStore(trans)
+      if (!text) continue
+      await connection.execute(
+        `INSERT INTO gallery_image_translations (image_id, locale, alt, caption) VALUES (?, ?, ?, ?)`,
+        [imageId, locale, text.alt, text.caption]
+      )
     }
 
     await connection.commit()

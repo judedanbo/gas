@@ -94,6 +94,15 @@
     "liveNowA11y": "Dwumadi yi rekɔ so seesei ara",
     "streamingNow": "Ɛrekɔ so seesei"
   },
+  "gallery": {
+    "viewer": "Mfonini hwɛbea",
+    "photo": "Mfonini",
+    "photoOf": "Mfonini {current} wɔ {total} mu",
+    "viewPhoto": "Hwɛ mfonini {current} wɔ {total} mu",
+    "previous": "Mfonini a ɛdi kan",
+    "next": "Mfonini a ɛdi akyiri",
+    "close": "To mfonini hwɛbea no mu"
+  },
   "slideshow": {
     "ariaLabel": "Nsɛm titiriw a ɛwɔ hɔ",
     "carouselLabel": "nneɛma a ɛsesa",

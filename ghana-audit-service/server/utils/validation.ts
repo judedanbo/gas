@@ -23,6 +23,7 @@ import {
   AUDITED_ENTITY_NAME_MAX_LENGTH
 } from '../../utils/departmentAuditedEntities'
 import { DEPARTMENT_FUNCTION_MAX_LENGTH } from '../../utils/departmentFunctions'
+import { PHOTO_DESCRIPTION_MAX_LENGTH } from '../../utils/galleryPhotos'
 import {
   EFFECT_PAGES,
   SEASONAL_GREETING_MAX_LENGTH,
@@ -1001,15 +1002,23 @@ export const officeSchema = z.object({
   )
 })
 
-// Gallery Images
+// Gallery Images. A picture's one piece of text is its optional description,
+// stored as `caption` (utils/galleryPhotos.ts). `alt` is no longer asked for;
+// it is still accepted so a page loaded before that change can save.
+const galleryImageTranslationFields = {
+  alt: z.string().max(255).optional().nullable(),
+  caption: z
+    .string()
+    .max(PHOTO_DESCRIPTION_MAX_LENGTH, `At most ${PHOTO_DESCRIPTION_MAX_LENGTH} characters`)
+    .optional()
+    .nullable()
+}
+
 export const galleryImageSchema = z.object({
   url: z.string().max(500),
   category: z.string().max(100).optional().nullable(),
   albumId: z.number().int().positive().optional().nullable(),
-  translations: translationsSchema({
-    alt: z.string().max(255).optional().nullable(),
-    caption: z.string().max(500).optional().nullable()
-  })
+  translations: translationsSchema(galleryImageTranslationFields)
 })
 
 // Home page carousel (whole configuration, replaced on every save)
@@ -1103,10 +1112,7 @@ export const galleryBulkImageSchema = z.object({
     .array(
       z.object({
         url: z.string().min(1).max(500),
-        translations: translationsSchema({
-          alt: z.string().max(255).optional().nullable(),
-          caption: z.string().max(500).optional().nullable()
-        })
+        translations: translationsSchema(galleryImageTranslationFields)
       })
     )
     .min(1)

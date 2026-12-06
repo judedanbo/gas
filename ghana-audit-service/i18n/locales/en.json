@@ -94,6 +94,15 @@
     "liveNowA11y": "This event is live now",
     "streamingNow": "Streaming now"
   },
+  "gallery": {
+    "viewer": "Photo viewer",
+    "photo": "Photo",
+    "photoOf": "Photo {current} of {total}",
+    "viewPhoto": "View photo {current} of {total}",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "close": "Close photo viewer"
+  },
   "slideshow": {
     "ariaLabel": "Featured content slideshow",
     "carouselLabel": "carousel",

@@ -105,104 +105,126 @@
         </div>
 
         <div v-else class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          <div
-            v-for="image in images"
-            :key="image.id"
-            class="group relative aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800"
-          >
-            <UiBaseImage
-              :src="image.url"
-              :alt="image.translations?.en?.alt || ''"
-              class="h-full w-full object-cover"
-            />
+          <div v-for="(image, index) in images" :key="image.id" class="min-w-0">
             <div
-              v-if="album && !isUnassigned && album.coverImageId === image.id"
-              class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white"
+              class="group relative aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800"
             >
-              <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.922-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.196-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.293z"
-                />
-              </svg>
-              Cover
+              <UiBaseImage
+                :src="image.url"
+                :alt="descriptionOf(image) || `Image ${index + 1}`"
+                class="h-full w-full object-cover"
+              />
+              <div
+                v-if="album && !isUnassigned && album.coverImageId === image.id"
+                class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white"
+              >
+                <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                  <path
+                    d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.922-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.196-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.293z"
+                  />
+                </svg>
+                Cover
+              </div>
+
+              <div
+                class="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+              >
+                <button
+                  type="button"
+                  title="View"
+                  aria-label="View image"
+                  class="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30"
+                  @click="viewingImage = image"
+                >
+                  <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                    />
+                  </svg>
+                </button>
+                <button
+                  v-if="!isUnassigned && album && album.coverImageId !== image.id"
+                  type="button"
+                  title="Set as cover"
+                  aria-label="Set as album cover"
+                  class="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30"
+                  :disabled="settingCoverId === image.id"
+                  @click="setAsCover(image)"
+                >
+                  <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.922-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.196-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L4.98 8.719c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"
+                    />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  title="Move to album"
+                  aria-label="Move to album"
+                  class="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30"
+                  @click="openMove(image)"
+                >
+                  <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M8 7h12m0 0l-4-4m4 4l-4 4m-4 6H4m0 0l4-4m-4 4l4 4"
+                    />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  title="Delete"
+                  aria-label="Delete image"
+                  class="rounded-lg bg-red-500/80 p-2 text-white hover:bg-red-600"
+                  @click="confirmDeleteImage(image)"
+                >
+                  <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
 
-            <div
-              class="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100"
+            <!-- The picture's description (optional), and where to write one -->
+            <button
+              type="button"
+              class="mt-1.5 block w-full rounded px-1 py-0.5 text-left text-xs hover:bg-gray-100 dark:hover:bg-gray-700"
+              :aria-label="
+                descriptionOf(image)
+                  ? `Edit the description of image ${index + 1}: ${descriptionOf(image)}`
+                  : `Add a description to image ${index + 1}`
+              "
+              @click="openDescribe(image)"
             >
-              <button
-                type="button"
-                title="View"
-                aria-label="View image"
-                class="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30"
-                @click="viewingImage = image"
+              <span
+                v-if="descriptionOf(image)"
+                class="line-clamp-2 text-gray-700 dark:text-gray-300"
               >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                  />
-                </svg>
-              </button>
-              <button
-                v-if="!isUnassigned && album && album.coverImageId !== image.id"
-                type="button"
-                title="Set as cover"
-                aria-label="Set as album cover"
-                class="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30"
-                :disabled="settingCoverId === image.id"
-                @click="setAsCover(image)"
-              >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.922-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.196-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L4.98 8.719c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"
-                  />
-                </svg>
-              </button>
-              <button
-                type="button"
-                title="Move to album"
-                aria-label="Move to album"
-                class="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30"
-                @click="openMove(image)"
-              >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M8 7h12m0 0l-4-4m4 4l-4 4m-4 6H4m0 0l4-4m-4 4l4 4"
-                  />
-                </svg>
-              </button>
-              <button
-                type="button"
-                title="Delete"
-                aria-label="Delete image"
-                class="rounded-lg bg-red-500/80 p-2 text-white hover:bg-red-600"
-                @click="confirmDeleteImage(image)"
-              >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
-                </svg>
-              </button>
-            </div>
+                {{ descriptionOf(image) }}
+              </span>
+              <span v-else class="font-medium text-primary dark:text-primary-200">
+                + Add description
+              </span>
+            </button>
           </div>
         </div>
 
@@ -255,11 +277,11 @@
         </button>
         <UiBaseImage
           :src="viewingImage.url"
-          :alt="viewingImage.translations?.en?.alt || ''"
+          :alt="descriptionOf(viewingImage)"
           class="max-h-[80vh] max-w-full rounded-lg"
         />
-        <div v-if="viewingImage.translations?.en?.caption" class="mt-2 text-center text-white">
-          {{ viewingImage.translations.en.caption }}
+        <div v-if="descriptionOf(viewingImage)" class="mt-2 text-center text-white">
+          {{ descriptionOf(viewingImage) }}
         </div>
       </div>
     </div>
@@ -279,12 +301,19 @@
       :current-album-id="movingImage?.albumId ?? null"
       @moved="handleMoved"
     />
+
+    <AdminUiAdminGalleryDescriptionDialog
+      v-model="showDescribeDialog"
+      :image-id="describingImage?.id ?? null"
+      @saved="handleDescribed"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
   import type { NotificationTask } from '~/composables/useAdminNotifications'
   import type { AdminGalleryAlbum, AdminGalleryImage, GalleryAlbumInput } from '~/types/admin'
+  import { cleanPhotoDescription } from '~/utils/galleryPhotos'
 
   definePageMeta({ layout: 'admin' })
 
@@ -455,6 +484,25 @@
     imagesMeta.value.total = Math.max(0, imagesMeta.value.total - 1)
   }
 
+  // ------------------------------------------------------------------ Describe
+
+  // A picture's one piece of text: optional, stored as `caption`.
+  function descriptionOf(image: AdminGalleryImage): string {
+    return cleanPhotoDescription(image.translations?.en?.caption) ?? ''
+  }
+
+  const showDescribeDialog = ref(false)
+  const describingImage = ref<AdminGalleryImage | null>(null)
+
+  function openDescribe(image: AdminGalleryImage) {
+    describingImage.value = image
+    showDescribeDialog.value = true
+  }
+
+  function handleDescribed(updated: AdminGalleryImage) {
+    images.value = images.value.map((image) => (image.id === updated.id ? updated : image))
+  }
+
   // ------------------------------------------------------------------ Delete image
 
   const showDeleteImage = ref(false)
@@ -494,7 +542,7 @@
   async function handleBulkComplete(
     payload: {
       url: string
-      translations: { en: { alt: string | null; caption: string | null } }
+      translations: { en: { caption: string | null } }
     }[],
     task: NotificationTask | null
   ) {

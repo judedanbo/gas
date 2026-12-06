@@ -39,7 +39,11 @@
         </div>
 
         <template v-else>
-          <MediaGalleryGrid :images="images" />
+          <MediaGalleryGrid
+            :images="images"
+            :album-title="album?.title"
+            :album-description="album?.description"
+          />
 
           <div class="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
             <NuxtLink

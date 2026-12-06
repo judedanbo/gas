@@ -104,7 +104,7 @@
   async function handleComplete(
     payload: {
       url: string
-      translations: { en: { alt: string | null; caption: string | null } }
+      translations: { en: { caption: string | null } }
     }[],
     task: NotificationTask | null
   ) {
