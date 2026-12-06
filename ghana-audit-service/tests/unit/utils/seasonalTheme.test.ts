@@ -10,7 +10,13 @@ import {
   seasonalGreetingText,
   seasonalThemeExcluded,
   seasonalThemeStatus,
-  themeDefaultEffects
+  themeDefaultEffects,
+  SEASONAL_THEME_IDS,
+  SEASONAL_THEME_KEYS,
+  defaultSettingsForTheme,
+  restrictEffectsToTheme,
+  themesByPriority,
+  type SeasonalEffects
 } from '../../../utils/seasonalTheme'
 import { ANONYMIZED_IP_ROUTE_PREFIXES } from '../../../server/utils/analytics/fingerprint'
 
@@ -238,5 +244,67 @@ describe('defaultSeasonalThemeSettings', () => {
       greetingAk: null,
       greetingLinkUrl: null
     })
+  })
+})
+
+describe('each theme is its own set-up', () => {
+  const everything: SeasonalEffects = {
+    snow: { enabled: true, pages: 'all' },
+    lights: { enabled: true },
+    confetti: { burst: true, continuous: true, pages: 'all' },
+    bunting: { enabled: true },
+    greeting: { enabled: true }
+  }
+
+  it('has its own row and its own effects, and the launch shows over Christmas', () => {
+    expect(SEASONAL_THEME_IDS).toEqual({ christmas: 1, launch: 2 })
+    expect(SEASONAL_THEMES.christmas.offers).toEqual(['snow', 'lights', 'greeting'])
+    expect(SEASONAL_THEMES.launch.offers).toEqual(['confetti', 'bunting', 'greeting'])
+    expect(themesByPriority()).toEqual(['launch', 'christmas'])
+  })
+
+  it('switches off the effects a theme does not offer', () => {
+    expect(restrictEffectsToTheme('christmas', everything)).toEqual({
+      ...everything,
+      confetti: { burst: false, continuous: false, pages: 'all' },
+      bunting: { enabled: false }
+    })
+    expect(restrictEffectsToTheme('launch', everything)).toEqual({
+      ...everything,
+      snow: { enabled: false, pages: 'all' },
+      lights: { enabled: false }
+    })
+  })
+
+  it('starts every theme with only the effects it offers', () => {
+    for (const key of SEASONAL_THEME_KEYS) {
+      expect(restrictEffectsToTheme(key, themeDefaultEffects(key))).toEqual(
+        themeDefaultEffects(key)
+      )
+    }
+  })
+
+  it('gives the launch its own button and the "New website" label', () => {
+    expect(SEASONAL_THEMES.launch.toggle).toEqual({
+      icon: 'heroicons:rocket-launch',
+      labelKey: 'seasonal.launch.effects',
+      turnOffKey: 'seasonal.launch.turnOff',
+      turnOnKey: 'seasonal.launch.turnOn'
+    })
+    expect(SEASONAL_THEMES.launch.greetingBadgeKey).toBe('seasonal.launch.badge')
+    expect(SEASONAL_THEMES.christmas.toggle.labelKey).toBe('seasonal.effects')
+    expect(SEASONAL_THEMES.christmas.greetingBadgeKey).toBeUndefined()
+  })
+
+  it('starts each set-up switched off, with its own dates, effects and greeting', () => {
+    const launch = defaultSettingsForTheme('launch', new Date('2026-12-06T09:00:00.000Z'))
+    expect(launch).toMatchObject({
+      isEnabled: false,
+      theme: 'launch',
+      startsAt: '2026-12-06T00:00:00.000Z',
+      endsAt: '2026-12-20T00:00:00.000Z',
+      greetingEn: 'Welcome to the new Ghana Audit Service website'
+    })
+    expect(launch.effects).toEqual(themeDefaultEffects('launch'))
   })
 })
