@@ -5,6 +5,8 @@ import {
   BURST_PIECES_LOW_POWER,
   BURST_SPREAD_SECONDS,
   CONFETTI_COLORS,
+  CONFETTI_SHAPE_SHARES,
+  STAR_COLORS,
   MAX_PIECES,
   MAX_PIECES_LOW_POWER,
   MIN_PIECES,
@@ -12,7 +14,9 @@ import {
   confettiCount,
   createBurstPiece,
   createPiece,
+  drawPiece,
   stepPieces,
+  type ConfettiContext,
   type ConfettiPiece
 } from '../../../utils/confetti'
 
@@ -25,6 +29,7 @@ const piece = (overrides: Partial<ConfettiPiece> = {}): ConfettiPiece => ({
   width: 8,
   height: 4,
   color: CONFETTI_COLORS[0],
+  shape: 'rect',
   speed: 50,
   drift: 0,
   phase: 0,
@@ -33,6 +38,17 @@ const piece = (overrides: Partial<ConfettiPiece> = {}): ConfettiPiece => ({
   delay: 0,
   ...overrides
 })
+
+/** A seeded stand-in for Math.random (mulberry32), for counting shapes. */
+function seeded(seed: number): () => number {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 
 /** Run a burst to the end at 30 frames a second; returns how long it took. */
 function burstSeconds(width: number, height: number, random: () => number): number {
@@ -84,6 +100,57 @@ describe('createPiece', () => {
   })
 })
 
+describe('confetti shapes', () => {
+  it('mixes rectangles, streamers and stars, about 60/25/15', () => {
+    expect(CONFETTI_SHAPE_SHARES).toEqual({ rect: 0.6, streamer: 0.25, star: 0.15 })
+    const random = seeded(42)
+    const counts = { rect: 0, streamer: 0, star: 0 }
+    const total = 4000
+    for (let i = 0; i < total; i++) counts[createBurstPiece(1000, 800, random).shape]++
+    expect(counts.rect / total).toBeCloseTo(0.6, 1)
+    expect(counts.streamer / total).toBeCloseTo(0.25, 1)
+    expect(counts.star / total).toBeCloseTo(0.15, 1)
+  })
+
+  it('makes stars black or gold only, like the star on the flag', () => {
+    expect([...STAR_COLORS]).toEqual(['#000000', '#FCD116'])
+    const random = seeded(7)
+    let stars = 0
+    for (let i = 0; i < 2000; i++) {
+      const made = createPiece(1000, 800, random)
+      if (made.shape !== 'star') continue
+      stars++
+      expect(STAR_COLORS).toContain(made.color)
+    }
+    expect(stars).toBeGreaterThan(0)
+  })
+
+  it('makes streamers long and thin: 2–3 px by 14–22 px', () => {
+    const random = seeded(3)
+    let streamers = 0
+    for (let i = 0; i < 2000; i++) {
+      const made = createBurstPiece(1000, 800, random)
+      if (made.shape !== 'streamer') continue
+      streamers++
+      expect(made.width).toBeGreaterThanOrEqual(2)
+      expect(made.width).toBeLessThanOrEqual(3)
+      expect(made.height).toBeGreaterThanOrEqual(14)
+      expect(made.height).toBeLessThanOrEqual(22)
+    }
+    expect(streamers).toBeGreaterThan(0)
+  })
+
+  it('keeps the rectangles in every flag colour', () => {
+    const random = seeded(11)
+    const colours = new Set<string>()
+    for (let i = 0; i < 2000; i++) {
+      const made = createPiece(1000, 800, random)
+      if (made.shape === 'rect') colours.add(made.color)
+    }
+    expect([...colours].sort()).toEqual([...CONFETTI_COLORS].sort())
+  })
+})
+
 describe('createBurstPiece', () => {
   it('starts above the top edge, launched within the spread', () => {
     const late = createBurstPiece(1000, 800, always(0.999))
@@ -100,9 +167,10 @@ describe('createBurstPiece', () => {
       [1920, 1080],
       [2560, 1440]
     ]) {
-      for (const value of [0, 0.5, 0.999]) {
+      for (const value of [0, 0.5, 0.7, 0.999]) {
         expect(burstSeconds(width, height, always(value))).toBeLessThanOrEqual(BURST_MAX_SECONDS)
       }
+      expect(burstSeconds(width, height, seeded(width))).toBeLessThanOrEqual(BURST_MAX_SECONDS)
     }
   })
 })
@@ -139,5 +207,67 @@ describe('stepPieces', () => {
   it('counts a fallen piece as gone in a burst', () => {
     const pieces = [piece({ y: 810 }), piece({ y: 100 })]
     expect(stepPieces(pieces, 0.1, 1000, 800, { respawn: false })).toBe(1)
+  })
+})
+
+describe('drawPiece', () => {
+  /** A canvas context that records what is drawn. */
+  function recorder() {
+    const calls: string[] = []
+    const record =
+      (name: string) =>
+      (..._args: unknown[]) => {
+        calls.push(name)
+      }
+    const context = {
+      calls,
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      save: record('save'),
+      restore: record('restore'),
+      translate: record('translate'),
+      rotate: record('rotate'),
+      scale: record('scale'),
+      beginPath: record('beginPath'),
+      moveTo: record('moveTo'),
+      lineTo: record('lineTo'),
+      quadraticCurveTo: record('quadraticCurveTo'),
+      closePath: record('closePath'),
+      fill: record('fill'),
+      stroke: record('stroke'),
+      fillRect: record('fillRect')
+    }
+    return context as unknown as ConfettiContext & { calls: string[] }
+  }
+
+  it('fills a rectangle for the paper pieces', () => {
+    const context = recorder()
+    drawPiece(context, piece())
+    expect(context.calls).toContain('fillRect')
+    expect(context.fillStyle).toBe(CONFETTI_COLORS[0])
+  })
+
+  it('strokes a streamer as a curve, as wide as the piece', () => {
+    const context = recorder()
+    drawPiece(context, piece({ shape: 'streamer', width: 2.5, height: 18, phase: 1 }))
+    expect(context.calls).toEqual(expect.arrayContaining(['quadraticCurveTo', 'stroke']))
+    expect(context.calls).not.toContain('fillRect')
+    expect(context.lineWidth).toBe(2.5)
+  })
+
+  it('fills a five-pointed star', () => {
+    const context = recorder()
+    drawPiece(context, piece({ shape: 'star', width: 12, height: 12, color: STAR_COLORS[1] }))
+    expect(context.calls.filter((name) => name === 'lineTo')).toHaveLength(9)
+    expect(context.calls).toContain('fill')
+    expect(context.fillStyle).toBe('#FCD116')
+  })
+
+  it('draws nothing for a piece still waiting to launch', () => {
+    const context = recorder()
+    drawPiece(context, piece({ delay: 0.5 }))
+    expect(context.calls).toEqual([])
   })
 })
