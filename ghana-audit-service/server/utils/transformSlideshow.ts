@@ -78,7 +78,7 @@ export function transformEventToSlide(event: SlideshowEvent): HeroSlide {
     imageAlt: event.title,
     title: event.title,
     excerpt: htmlToExcerpt(event.description, 120),
-    linkUrl: `/events/${event.slug}`,
+    linkUrl: `/media/events/${event.slug}`,
     linkLabel: 'slideshow.viewEvent',
     categoryLabel: 'slideshow.event',
     publishedAt: event.startDate
