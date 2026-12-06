@@ -15,12 +15,14 @@
     confettiCount,
     createBurstPiece,
     createPiece,
+    drawPiece,
     stepPieces,
     type ConfettiPiece
   } from '~/utils/confetti'
 
   /**
-   * Confetti in the Ghana flag colours (seasonal theme). Decorative: hidden from
+   * Confetti in the Ghana flag colours (seasonal theme): paper rectangles,
+   * thin streamers and black or gold stars (the flag's star). Decorative: hidden from
    * screen readers, ignores the pointer, never printed. Mount it only when
    * motion is allowed — useSeasonalTheme() decides; the global
    * prefers-reduced-motion CSS rule does not reach a canvas.
@@ -87,17 +89,7 @@
   function draw() {
     if (!context) return
     context.clearRect(0, 0, width, height)
-    for (const piece of pieces) {
-      if (piece.delay > 0) continue
-      context.save()
-      context.translate(piece.x, piece.y)
-      context.rotate(piece.rotation)
-      // The piece turns over as it falls.
-      context.scale(1, Math.cos(piece.phase))
-      context.fillStyle = piece.color
-      context.fillRect(-piece.width / 2, -piece.height / 2, piece.width, piece.height)
-      context.restore()
-    }
+    for (const piece of pieces) drawPiece(context, piece)
   }
 
   function finish() {
