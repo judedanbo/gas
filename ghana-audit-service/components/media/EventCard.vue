@@ -104,31 +104,13 @@
 
   const isPast = computed(() => new Date(props.event.startDate) < new Date())
 
+  const { formatDate, formatDateRange } = useLocaleDate()
+
   function formatDay(dateStr: string): string {
-    return new Date(dateStr).getDate().toString()
+    return formatDate(dateStr, { day: 'numeric' })
   }
 
   function formatMonth(dateStr: string): string {
-    return new Date(dateStr).toLocaleDateString('en-GB', { month: 'short' })
-  }
-
-  function formatDateRange(start: string, end?: string): string {
-    const startDate = new Date(start)
-    const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }
-
-    if (!end) {
-      return startDate.toLocaleDateString('en-GB', options)
-    }
-
-    const endDate = new Date(end)
-
-    if (
-      startDate.getMonth() === endDate.getMonth() &&
-      startDate.getFullYear() === endDate.getFullYear()
-    ) {
-      return `${startDate.getDate()} - ${endDate.toLocaleDateString('en-GB', options)}`
-    }
-
-    return `${startDate.toLocaleDateString('en-GB', options)} - ${endDate.toLocaleDateString('en-GB', options)}`
+    return formatDate(dateStr, { month: 'short' })
   }
 </script>
