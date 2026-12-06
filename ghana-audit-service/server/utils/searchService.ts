@@ -550,7 +550,7 @@ async function searchGallery(db: Db, opts: SearchOptions, pattern: string): Prom
       type: 'gallery',
       title: row.title,
       body: row.body ?? '',
-      url: `/media/gallery?album=${row.slug ?? ''}`,
+      url: row.slug ? `/media/gallery/${row.slug}` : '/media/gallery',
       publishedAt: toISODate(row.publishedAt),
       score
     })

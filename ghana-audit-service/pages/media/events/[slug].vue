@@ -65,7 +65,7 @@
                     d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                   />
                 </svg>
-                <span>{{ formatDateRange(eventData.startDate, eventData.endDate) }}</span>
+                <span>{{ eventDates }}</span>
               </div>
               <div v-if="eventData.location" class="flex items-center gap-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -160,7 +160,7 @@
                       Date
                     </dt>
                     <dd class="text-sm text-gray-900 dark:text-white mt-1">
-                      {{ formatDateRange(eventData.startDate, eventData.endDate) }}
+                      {{ eventDates }}
                     </dd>
                   </div>
                   <div v-if="eventData.location">
@@ -364,12 +364,19 @@
   import { sanitizeHtml } from '~/utils/sanitizeHtml'
 
   const route = useRoute()
+  const { formatDateRange } = useLocaleDate()
 
   const {
     data: eventData,
     pending,
     error
   } = await useFetch<Event>(`/api/events/${route.params.slug}`)
+
+  const eventDates = computed(() =>
+    eventData.value
+      ? formatDateRange(eventData.value.startDate, eventData.value.endDate, 'long')
+      : ''
+  )
 
   const isPast = computed(() => {
     if (!eventData.value) return false
@@ -411,24 +418,4 @@
     title: () => (eventData.value ? `${eventData.value.title}` : 'Event'),
     description: () => eventData.value?.description || 'Event from the Ghana Audit Service'
   })
-
-  function formatDateRange(start: string, end?: string): string {
-    const startDate = new Date(start)
-    const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }
-
-    if (!end) {
-      return startDate.toLocaleDateString('en-GB', options)
-    }
-
-    const endDate = new Date(end)
-
-    if (
-      startDate.getMonth() === endDate.getMonth() &&
-      startDate.getFullYear() === endDate.getFullYear()
-    ) {
-      return `${startDate.getDate()} - ${endDate.toLocaleDateString('en-GB', options)}`
-    }
-
-    return `${startDate.toLocaleDateString('en-GB', options)} - ${endDate.toLocaleDateString('en-GB', options)}`
-  }
 </script>

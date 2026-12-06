@@ -65,4 +65,59 @@ describe('useLocaleDate', () => {
       expect(formatDateNumeric('2024-12-15')).toBe('15/12/2024')
     })
   })
+
+  describe('formatDateRange', () => {
+    it('prints the start date alone when there is no end date', () => {
+      const { formatDateRange } = useLocaleDate()
+      expect(formatDateRange('2027-02-18')).toBe('18 Feb 2027')
+      expect(formatDateRange('2027-02-18', undefined, 'long')).toBe('18 February 2027')
+      expect(formatDateRange('2027-02-18', null)).toBe('18 Feb 2027')
+      expect(formatDateRange('2027-02-18', '')).toBe('18 Feb 2027')
+    })
+
+    it('prints one date when it ends the day it starts', () => {
+      const { formatDateRange } = useLocaleDate()
+      // What the events API sends for 18 Feb 09:00 - 16:00: the day, twice.
+      expect(formatDateRange('2027-02-18', '2027-02-18')).toBe('18 Feb 2027')
+      expect(formatDateRange('2027-02-18', '2027-02-18', 'long')).toBe('18 February 2027')
+      expect(formatDateRange('2027-02-18T09:00:00Z', '2027-02-18T16:00:00Z', 'long')).toBe(
+        '18 February 2027'
+      )
+    })
+
+    it('prints the day span and the month once for several days in one month', () => {
+      const { formatDateRange } = useLocaleDate()
+      expect(formatDateRange('2027-02-18', '2027-02-20')).toBe('18 - 20 Feb 2027')
+      expect(formatDateRange('2027-02-18', '2027-02-20', 'long')).toBe('18 - 20 February 2027')
+    })
+
+    it('prints both dates in full across months and years', () => {
+      const { formatDateRange } = useLocaleDate()
+      expect(formatDateRange('2027-02-27', '2027-03-02')).toBe('27 Feb 2027 - 2 Mar 2027')
+      expect(formatDateRange('2026-12-30', '2027-01-02', 'long')).toBe(
+        '30 December 2026 - 2 January 2027'
+      )
+      // Same day of the month is not the same day.
+      expect(formatDateRange('2027-02-18', '2027-03-18')).toBe('18 Feb 2027 - 18 Mar 2027')
+      expect(formatDateRange('2026-02-18', '2027-02-18')).toBe('18 Feb 2026 - 18 Feb 2027')
+    })
+
+    it('ignores an end date it cannot read', () => {
+      const { formatDateRange } = useLocaleDate()
+      expect(formatDateRange('2027-02-18', 'not-a-date')).toBe('18 Feb 2027')
+    })
+
+    it('prints both dates in full where the month is written before the day', () => {
+      // As Akan's short dates are; en-US stands in because every ICU build has it.
+      const format = Date.prototype.toLocaleDateString
+      const spy = vi.spyOn(Date.prototype, 'toLocaleDateString')
+      spy.mockImplementation(function (this: Date, _locale, options) {
+        return format.call(this, 'en-US', options)
+      })
+      const { formatDateRange } = useLocaleDate()
+      expect(formatDateRange('2027-02-18', '2027-02-20')).toBe('Feb 18, 2027 - Feb 20, 2027')
+      expect(formatDateRange('2027-02-18', '2027-02-18')).toBe('Feb 18, 2027')
+      spy.mockRestore()
+    })
+  })
 })
