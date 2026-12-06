@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { computed, reactive, ref, type Ref } from 'vue'
 import type { PublicSeasonalTheme } from '~/types'
+import { SEASONAL_THEMES } from '~/utils/seasonalTheme'
 import {
   SEASONAL_BURST_KEY,
   SEASONAL_OPT_OUT_KEY,
+  SEASONAL_OPT_OUT_LIMIT,
   resetSeasonalTheme,
   useSeasonalTheme
 } from '~/composables/useSeasonalTheme'
@@ -91,7 +93,11 @@ describe('useSeasonalTheme', () => {
     expect(theme.showLights.value).toBe(true)
     expect(theme.animateLights.value).toBe(true)
     expect(theme.hasDecorations.value).toBe(true)
-    expect(theme.greeting.value).toEqual({ text: "Season's Greetings", linkUrl: null })
+    expect(theme.greeting.value).toEqual({
+      text: "Season's Greetings",
+      linkUrl: null,
+      badgeKey: null
+    })
   })
 
   it('drops the snow and stills the lights when the device prefers reduced motion', async () => {
@@ -132,7 +138,9 @@ describe('useSeasonalTheme', () => {
   it('remembers "off" for this season only', async () => {
     const theme = await loaded()
     theme.setEffectsOn(false)
-    expect(localStorage.getItem(SEASONAL_OPT_OUT_KEY)).toBe('christmas-2026')
+    expect(JSON.parse(localStorage.getItem(SEASONAL_OPT_OUT_KEY) as string)).toEqual([
+      'christmas-2026'
+    ])
     expect(theme.optedOut.value).toBe(true)
     expect(theme.snowAllowed(true)).toBe(false)
     expect(theme.showLights.value).toBe(false)
@@ -152,6 +160,41 @@ describe('useSeasonalTheme', () => {
     theme.setEffectsOn(true)
     expect(localStorage.getItem(SEASONAL_OPT_OUT_KEY)).toBeNull()
     expect(theme.optedOut.value).toBe(false)
+  })
+
+  it('still reads an "off" kept as a single season by an earlier version', async () => {
+    localStorage.setItem(SEASONAL_OPT_OUT_KEY, 'christmas-2026')
+    const theme = await loaded()
+    expect(theme.optedOut.value).toBe(true)
+
+    theme.setEffectsOn(true)
+    expect(theme.optedOut.value).toBe(false)
+    expect(localStorage.getItem(SEASONAL_OPT_OUT_KEY)).toBeNull()
+  })
+
+  it('ignores a stored "off" it cannot read', async () => {
+    localStorage.setItem(SEASONAL_OPT_OUT_KEY, '{"not":"a list"}')
+    expect((await loaded()).optedOut.value).toBe(false)
+  })
+
+  it(`keeps only the last ${SEASONAL_OPT_OUT_LIMIT} seasons turned off`, async () => {
+    const older = ['christmas-2020', 'christmas-2021', 'christmas-2022', 'christmas-2023', 'x-1']
+    localStorage.setItem(SEASONAL_OPT_OUT_KEY, JSON.stringify(older))
+    const theme = await loaded()
+    theme.setEffectsOn(false)
+    const kept = JSON.parse(localStorage.getItem(SEASONAL_OPT_OUT_KEY) as string)
+    expect(kept).toHaveLength(SEASONAL_OPT_OUT_LIMIT)
+    expect(kept.at(-1)).toBe('christmas-2026')
+    expect(kept).not.toContain('christmas-2020')
+  })
+
+  it("offers Christmas's button: its icon, name and tooltips", async () => {
+    const theme = await loaded()
+    expect(theme.toggle.value).toEqual(SEASONAL_THEMES.christmas.toggle)
+  })
+
+  it("falls back to Christmas's button when there is no theme", () => {
+    expect(useSeasonalTheme().toggle.value).toEqual(SEASONAL_THEMES.christmas.toggle)
   })
 
   it('shows the Akan greeting on Akan pages', async () => {
@@ -201,6 +244,39 @@ describe('useSeasonalTheme — website launch', () => {
     expect(theme.showLights.value).toBe(false)
     expect(theme.hasDecorations.value).toBe(true)
     expect(theme.burstDue.value).toBe(true)
+  })
+
+  it('has its own button and a "New website" label before the greeting', async () => {
+    const theme = await loaded()
+    expect(theme.toggle.value).toEqual(SEASONAL_THEMES.launch.toggle)
+    expect(theme.toggle.value.labelKey).toBe('seasonal.launch.effects')
+    expect(theme.greeting.value?.badgeKey).toBe('seasonal.launch.badge')
+  })
+
+  it('keeps "off" apart from Christmas, both ways', async () => {
+    fetchMock.mockResolvedValue({ theme: LIVE })
+    ;(await loaded()).setEffectsOn(false)
+
+    newPageLoad()
+    fetchMock.mockResolvedValue({ theme: LAUNCH })
+    const launch = await loaded()
+    expect(launch.optedOut.value).toBe(false)
+    launch.setEffectsOn(false)
+    expect(JSON.parse(localStorage.getItem(SEASONAL_OPT_OUT_KEY) as string)).toEqual([
+      'christmas-2026',
+      'launch-2026'
+    ])
+
+    newPageLoad()
+    fetchMock.mockResolvedValue({ theme: LIVE })
+    const christmas = await loaded()
+    expect(christmas.optedOut.value).toBe(true)
+    christmas.setEffectsOn(true)
+    expect(christmas.optedOut.value).toBe(false)
+
+    newPageLoad()
+    fetchMock.mockResolvedValue({ theme: LAUNCH })
+    expect((await loaded()).optedOut.value).toBe(true)
   })
 
   it('plays the burst once per visit, and again on the next visit', async () => {
