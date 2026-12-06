@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-import { loadSeasonalTheme, saveSeasonalTheme } from '~/server/utils/seasonalThemeStore'
+import { loadSeasonalThemes, saveSeasonalTheme } from '~/server/utils/seasonalThemeStore'
 
 // The real store on the real Drizzle query builder; only the MySQL driver is
 // replaced, and every statement it is sent is recorded.
@@ -26,38 +26,48 @@ beforeEach(() => {
   mocks.queries = []
 })
 
+const christmas = {
+  isEnabled: true,
+  theme: 'christmas' as const,
+  startsAt: '2026-12-15T00:00:00.000Z',
+  endsAt: null,
+  effects: {
+    snow: { enabled: true, pages: 'home' as const },
+    lights: { enabled: true },
+    confetti: { burst: false, continuous: false, pages: 'home' as const },
+    bunting: { enabled: false },
+    greeting: { enabled: false }
+  },
+  greetingEn: null,
+  greetingAk: null,
+  greetingLinkUrl: null
+}
+
 describe('seasonalThemeStore', () => {
-  it('reads the one settings row, and gives null before the first save', async () => {
-    expect(await loadSeasonalTheme()).toBeNull()
+  it("reads every theme's row, and gives none before the first save", async () => {
+    expect(await loadSeasonalThemes()).toEqual([])
+    expect(mocks.queries).toHaveLength(1)
     expect(mocks.queries[0].sql).toContain('from `seasonal_theme`')
-    expect(mocks.queries[0].params).toContain(1)
+    expect(mocks.queries[0].sql).not.toContain('where')
   })
 
-  it('saves with a single upsert of row 1', async () => {
-    await saveSeasonalTheme(
-      {
-        isEnabled: true,
-        theme: 'christmas',
-        startsAt: '2026-12-15T00:00:00.000Z',
-        endsAt: null,
-        effects: {
-          snow: { enabled: true, pages: 'home' },
-          lights: { enabled: true },
-          confetti: { burst: false, continuous: false, pages: 'home' },
-          bunting: { enabled: false },
-          greeting: { enabled: false }
-        },
-        greetingEn: null,
-        greetingAk: null,
-        greetingLinkUrl: null
-      },
-      7
-    )
+  it('saves Christmas with a single upsert of its own row (1)', async () => {
+    await saveSeasonalTheme(christmas, 7)
     expect(mocks.queries).toHaveLength(1)
     const [{ sql, params }] = mocks.queries
     expect(sql).toMatch(/^insert into `seasonal_theme`/)
     expect(sql).toContain('on duplicate key update')
     expect(params[0]).toBe(1)
+    expect(params).toContain('christmas')
     expect(params).toContain(7)
+  })
+
+  it('saves the launch with a single upsert of its own row (2)', async () => {
+    await saveSeasonalTheme({ ...christmas, theme: 'launch' }, 7)
+    expect(mocks.queries).toHaveLength(1)
+    const [{ sql, params }] = mocks.queries
+    expect(sql).toContain('on duplicate key update')
+    expect(params[0]).toBe(2)
+    expect(params).toContain('launch')
   })
 })

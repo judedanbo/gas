@@ -18,9 +18,6 @@
 import { getPopupStatus } from './popupStatus'
 import { splitLocalePrefix } from './languageCatalog'
 
-/** @deprecated The Christmas row: use SEASONAL_THEME_IDS, one row per theme. */
-export const SEASONAL_THEME_ID = 1
-
 export const SEASONAL_THEME_KEYS = ['christmas', 'launch'] as const
 export type SeasonalThemeKey = (typeof SEASONAL_THEME_KEYS)[number]
 
