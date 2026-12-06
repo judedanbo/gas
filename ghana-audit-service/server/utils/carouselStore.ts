@@ -405,7 +405,7 @@ async function fetchGallerySlides(
         caption: t?.caption || albumTitle,
         uploadedAt: img.uploadedAt.toISOString().split('T')[0]
       },
-      albumTitle
+      album.slug
     )
   })
 }

@@ -647,7 +647,7 @@ describe('Search API', () => {
       expect(result.data[0].url).toBe('/media/videos')
     })
 
-    it('searches gallery albums with an ?album=:slug deep link', async () => {
+    it('searches gallery albums and links to /media/gallery/:slug', async () => {
       const schema = await importSchemaTags()
       tableResults.set(schema.galleryAlbums, [
         {
@@ -665,7 +665,7 @@ describe('Search API', () => {
       const result = await handler(createMockEvent())
 
       expect(result.data).toHaveLength(1)
-      expect(result.data[0].url).toBe('/media/gallery?album=audit-week')
+      expect(result.data[0].url).toBe('/media/gallery/audit-week')
     })
 
     it('searches management team and links to /about/management-team/:slug', async () => {

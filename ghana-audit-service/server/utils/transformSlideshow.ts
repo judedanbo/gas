@@ -85,13 +85,15 @@ export function transformEventToSlide(event: SlideshowEvent): HeroSlide {
   }
 }
 
+/**
+ * `albumSlug` is the album the photo belongs to; the slide links to that
+ * album's page, or to the gallery when no album is known.
+ */
 export function transformGalleryToSlide(
   image: SlideshowGalleryImage,
-  albumTitle?: string
+  albumSlug?: string
 ): HeroSlide {
-  const linkUrl = albumTitle
-    ? `/media/gallery?album=${encodeURIComponent(albumTitle)}`
-    : '/media/gallery'
+  const linkUrl = albumSlug ? `/media/gallery/${albumSlug}` : '/media/gallery'
 
   return {
     id: `gallery-${image.id}`,
